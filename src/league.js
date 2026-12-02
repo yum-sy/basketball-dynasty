@@ -109,7 +109,12 @@ export function setOpponent(s){
       let eligible;
       if(s.phase==='regular'){
         const [lo,hi]=rules.opponentBands.find(([through])=>s.games<through).slice(1);
-        eligible=records.filter(row=>{const pct=row.wins/(row.wins+row.losses);return pct>=lo&&pct<=hi;});
+        const distance=row=>{
+          const pct=row.wins/(row.wins+row.losses);
+          return Math.max(0,lo-pct,pct-hi);
+        };
+        const closest=Math.min(...records.map(distance));
+        eligible=records.filter(row=>distance(row)===closest);
       }else{
         const tier=towerCandidates(franchiseSeasons,s.floor).filter(row=>teamSet.has(row.team));
         const different=tier.filter(row=>row.team!==s.opponent);
