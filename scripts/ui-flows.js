@@ -166,6 +166,80 @@ try {
   await page.waitForURL("**/#career/home");
   await nav("roster");
   assert.equal(await page.locator("tbody tr").count(), saved.roster.length);
+  // A seeded season supplies a complete 30-team awards ballot. The minor
+  // injury and low morale are deliberate fixtures for otherwise rare UI paths.
+  const scenario = await page.evaluate(async () => {
+    const { createGame, command } = await import("/src/game.js");
+    const { save } = await import("/src/storage.js");
+    const { freshHealth } = await import("/src/health.js");
+    const { offerFor } = await import("/src/events.js");
+    const { events } = await import("/data/events.js");
+    const { players, profileName, seasonDetailsFor } =
+      await import("/src/data.js");
+    let s = createGame("career", "BOS", 890);
+    for (let i = 0; i < 12; i++) s = command(s, "emergency");
+    for (let i = 0; i < 29; i++) s = command(s, "skip");
+    const p = s.roster.find((p) => p.pos === "PG");
+    p.morale = 40;
+    p.injury = 0;
+    p.health = freshHealth(p);
+    const definition = events.find((e) => e.kind === "role-PG-confidence");
+    s.event = offerFor(s, definition);
+    const target = s.event.targets[0];
+    const medical = s.roster.find((r) => r.id === target.id);
+    medical.injury = 1;
+    medical.health = {
+      ...freshHealth(medical),
+      kind: "minor",
+      daysRemaining: 3,
+    };
+    await save(s);
+    const observed =
+      profileName === "historical"
+        ? players.find(
+            (p) => seasonDetailsFor(p.id)?.shooting?.avg_dist_fga != null,
+          )
+        : null;
+    return {
+      id: target.id,
+      offer: s.event.title,
+      year: s.seasonAwards.season,
+      observed: observed ? { id: observed.id, name: observed.name } : null,
+    };
+  });
+  await page.reload();
+  await nav("home");
+  await page.getByRole("heading", { name: scenario.offer }).waitFor();
+  await click("event", "[data-choice=pass]");
+  await nav("records");
+  await page.getByRole("heading", { name: "시즌 시상식" }).waitFor();
+  assert.equal(
+    await page.locator("#awardYear").inputValue(),
+    String(scenario.year),
+  );
+  assert((await page.locator("main").innerText()).includes("AI 시즌 추정"));
+  await nav("achievements");
+  await page.selectOption("#milestoneTeam", "CHI");
+  assert((await page.locator("main").innerText()).includes("CHI · "));
+  await nav("roster");
+  await click("player", '[data-id="' + scenario.id + '"]');
+  await page.getByText("컨디션 및 건강", { exact: true }).click();
+  await click("availability");
+  if (
+    !(await page.locator("#dialogbody details").last().getAttribute("open"))
+  ) {
+    await page.getByText("컨디션 및 건강", { exact: true }).click();
+  }
+  await page.getByText("출전 허용", { exact: true }).waitFor();
+  await dismiss();
+  if (scenario.observed) {
+    await click("archive");
+    await page.locator("#archiveSearch").fill(scenario.observed.name);
+    await click("archivePlayer", '[data-id="' + scenario.observed.id + '"]');
+    await page.getByText("역사적 시즌 기록", { exact: true }).click();
+    await page.getByText("평균 슛 거리", { exact: true }).waitFor();
+    await dismiss();
+  }
   assert.deepEqual(errors, []);
   console.log(
     "Passed",
