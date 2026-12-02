@@ -1660,7 +1660,12 @@ async function click(a) {
     id = a.dataset.id,
     m = a.dataset.mode,
     choice = a.dataset.choice;
-  if (writingGame && ["matchCoaching","matchStats","matchPlayers","watchOptions","moreNav"].includes(act)) await waitForGameWrite();
+  if (writingGame && ["play","step","skip","timeout","matchCoaching","matchStats","matchPlayers","watchOptions","moreNav"].includes(act)) {
+    const mode = state.mode;
+    const played = state.games;
+    await waitForGameWrite();
+    if (mode !== state?.mode || (act !== "moreNav" && (!state.match || state.games !== played))) return;
+  }
   if (busy) return;
   if (act === "settings") {
     settings();

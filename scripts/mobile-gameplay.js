@@ -1,0 +1,58 @@
+import assert from "node:assert/strict";
+import { chromium } from "@playwright/test";
+import { createServer } from "vite";
+
+const server = await createServer({ logLevel:"error", server:{ host:"127.0.0.1", port:0 } });
+let browser;
+try {
+  await server.listen();
+  browser = await chromium.launch(process.env.CHROME_BIN ? {executablePath:process.env.CHROME_BIN} : {});
+  for (const lang of ["ko","en"]) {
+    const context = await browser.newContext({viewport:{width:360,height:640},reducedMotion:"reduce"});
+    const page = await context.newPage();
+    const act = name => page.locator(`[data-act="${name}"]`).first();
+    const controlFits = async selector => {
+      const visible = await page.locator(selector).first().evaluate(el => {
+        const rect = el.getBoundingClientRect();
+        const shell = document.querySelector(".game-page").getBoundingClientRect();
+        return rect.top >= shell.top && rect.bottom <= shell.bottom + 1 &&
+          document.documentElement.scrollHeight === innerHeight;
+      });
+      assert(visible,lang+" phone should show "+selector+" without scrolling");
+    };
+    await page.goto(server.resolvedUrls.local[0]);
+    await page.locator(".hero").waitFor();
+    if (lang === "en") {
+      await page.locator("#settings").click();
+      await page.locator('[name=language][value=en]').check();
+      await page.locator(".dialoghead button").click();
+    }
+    await act("choose").click(); await act("start").click();
+    await page.locator(".fixture").waitFor();
+    await controlFits('[data-act="openmatch"]');
+    await act("openmatch").click();
+    await page.waitForFunction(()=>document.querySelector(".score strong")?.textContent && document.querySelector(".score strong").textContent!=="12:00");
+    await controlFits("#quickOffense"); await controlFits("#quickDefense");
+    await controlFits('[data-act="matchStats"]');
+    await act("skip").click();
+    await page.locator(".live-match").waitFor({state:"detached"});
+    await page.locator('nav a[href$="/gacha"]').click();
+    await page.locator('[data-act="draw"][data-count="10"]').click();
+    await act("revealAll").click();
+    await page.locator('[data-act="reveal"][data-index="3"]').click();
+    assert.equal(await page.locator(".scoutSheet").count(),1);
+    assert.equal(await page.locator(".scoutStat").count(),6);
+    await controlFits('[data-choice="sign"]');
+    const selected = await page.locator(".scoutPlayer h3").textContent();
+    await page.locator(".scoutDetails > summary").click();
+    assert(await page.locator(".scoutDetails").evaluate(el=>el.scrollHeight>el.clientHeight));
+    await page.reload();
+    await page.locator(".scoutSheet").waitFor();
+    assert.equal(await page.locator(".scoutPlayer h3").textContent(),selected);
+    await context.close();
+  }
+  console.log("360×640 Korean and English: one-tap tip-off, live coaching, scouting and resume passed.");
+} finally {
+  await browser?.close();
+  await server.close();
+}

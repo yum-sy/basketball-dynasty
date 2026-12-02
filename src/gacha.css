@@ -427,3 +427,14 @@
 }
 .recruitDesk .scoutDetails[open] {max-height:min(33dvh,220px);overflow:auto;overscroll-behavior:contain}
 .recruitDesk .scoutDetails[open] > summary {position:sticky;top:0;background:var(--paper);z-index:1}
+@media(max-width:700px){
+ .game-page .recruitDesk .trayHead h2{margin:0;padding:0}
+ .recruitDesk .recruitTray{margin:4px 0;gap:3px}.recruitDesk .scoutSheet{margin-top:5px}
+ .recruitDesk .scoutPaper{padding:7px}.recruitDesk .scoutHeading{padding-bottom:3px}
+ .recruitDesk .scoutPlayer{padding:4px 0;gap:6px}.recruitDesk .scoutStats{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 8px;padding:5px 0}
+ .recruitDesk .scoutStat{font-size:12px;gap:2px;line-height:1.2}.recruitDesk .scoutDetails{margin:2px 0}
+ .recruitDesk .scoutPaper:has(.scoutDetails[open]) .scoutStats{display:none}
+ .recruitDesk .scoutDecision{gap:4px;padding-top:4px}.game-page .recruitDesk .scoutDecision .field{margin:0;font-size:12px}
+ .game-page .scoutDecision .field:has(select[id^=years]){display:flex;align-items:center;justify-content:space-between}
+ .scoutDecision select[id^=years]{width:64px}.recruitDesk .scoutActions button{min-height:40px}
+}
