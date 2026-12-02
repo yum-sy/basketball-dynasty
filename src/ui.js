@@ -1,4 +1,13 @@
 import {
+  modeName,
+  phaseName,
+  versionName,
+  screens,
+  cities,
+  attrNames,
+  tacticLabels,
+} from "./ko.js";
+import {
   createGame,
   command,
   luxuryTax,
@@ -26,81 +35,6 @@ const num = (value) =>
   Number.isFinite(Number(value))
     ? Number(value).toLocaleString("ko-KR", { maximumFractionDigits: 1 })
     : "—";
-const modeName = { career: "커리어 모드", legendary: "레전더리 시즌" };
-const phaseName = {
-  regular: "정규 시즌",
-  playoffs: "플레이오프",
-  offseason: "오프시즌",
-  tower: "레전더리 타워",
-  ended: "종료",
-};
-const versionName = {
-  ROOKIE: "루키",
-  STANDARD: "일반",
-  PRIME: "전성기",
-  VETERAN: "베테랑",
-};
-const attack = [
-  "Pick and Roll",
-  "Triangle Offense",
-  "Five Out",
-  "Run and Gun",
-  "Isolation",
-  "Post Up",
-  "Motion Offense",
-];
-const defense = [
-  "Man to Man",
-  "2-3 Zone",
-  "3-2 Zone",
-  "Switch Defense",
-  "Full Court Press",
-  "Double Team",
-  "Drop Coverage",
-];
-const screens = {
-  home: "감독실",
-  match: "경기",
-  roster: "선수단",
-  gacha: "영입",
-  tactics: "전술",
-  training: "훈련",
-  club: "구단",
-  records: "기록",
-  achievements: "업적",
-};
-const cities = {
-  ATL: "애틀랜타",
-  BOS: "보스턴",
-  BKN: "브루클린",
-  CHA: "샬럿",
-  CHI: "시카고",
-  CLE: "클리블랜드",
-  DAL: "댈러스",
-  DEN: "덴버",
-  DET: "디트로이트",
-  GSW: "골든스테이트",
-  HOU: "휴스턴",
-  IND: "인디애나",
-  LAC: "로스앤젤레스 C",
-  LAL: "로스앤젤레스 L",
-  MEM: "멤피스",
-  MIA: "마이애미",
-  MIL: "밀워키",
-  MIN: "미네소타",
-  NOP: "뉴올리언스",
-  NYK: "뉴욕",
-  OKC: "오클라호마시티",
-  ORL: "올랜도",
-  PHI: "필라델피아",
-  PHX: "피닉스",
-  POR: "포틀랜드",
-  SAC: "새크라멘토",
-  SAS: "샌안토니오",
-  TOR: "토론토",
-  UTA: "유타",
-  WAS: "워싱턴",
-};
 const teamLabel = (t) => cities[t] ?? String(t ?? "—");
 const select = (values, selected, labels = {}) =>
   values
@@ -264,12 +198,45 @@ function render() {
 }
 function dashboard() {
   const cap = isCareer() ? 29 : 82;
-  return `<div class="metrics">${metric("시즌", isCareer() ? seasonLabel(state.season) : "도전 시즌")}${metric("진행 경기", state.games + " / " + cap)}${metric("전적", state.wins + "승 " + state.losses + "패")}${metric("순위", ranking(state).indexOf(state.team) + 1 + " / 30")}${isCareer() ? metric("운영 자금", num(state.money) + " M") : metric("타워", num(state.towerFloor ?? state.floor ?? 0) + " / 15")}</div><div class="two space"><section class="panel"><span class="tag">MATCH CENTER</span><h2>다음 경기</h2>${matchPanel()}<canvas class="court space" data-arena="preview" aria-label="다음 경기 코트"></canvas></section>${panel("구단 현황", list("선수단", state.roster.length + "명") + list("부상 선수", state.roster.filter((p) => p.injury > 0).length + "명") + list("영입 결정 대기", pending() + "명") + list("공격 전술", state.tactics.offense) + list("수비 전술", state.tactics.defense) + `<div class="actions space">${link("roster", "선수단 보기")}${link("gacha", "선수 영입")}</div>`)}</div>${isCareer() ? eventPanel() : ""}`;
+  const theme = specialOptions(state);
+  const themeNote = theme
+    ? list("스페셜 머신", theme.label + " · " + theme.remaining + "경기")
+    : "";
+
+  return `<div class="metrics">${metric("시즌", isCareer() ? seasonLabel(state.season) : "도전 시즌")}${metric("진행 경기", state.games + " / " + cap)}${metric("전적", state.wins + "승 " + state.losses + "패")}${metric("순위", ranking(state).indexOf(state.team) + 1 + " / 30")}${isCareer() ? metric("운영 자금", num(state.money) + " M") : metric("타워", num(state.towerFloor ?? state.floor ?? 0) + " / 15")}</div><div class="two space"><section class="panel"><span class="tag">MATCH CENTER</span><h2>다음 경기</h2>${matchPanel()}<canvas class="court space" data-arena="preview" aria-label="다음 경기 코트"></canvas></section>${panel("구단 현황", themeNote + list("선수단", state.roster.length + "명") + list("부상 선수", state.roster.filter((p) => p.injury > 0).length + "명") + list("영입 결정 대기", pending() + "명") + list("공격 전술", tacticLabels[state.tactics.offense] ?? state.tactics.offense) + list("수비 전술", tacticLabels[state.tactics.defense] ?? state.tactics.defense) + `<div class="actions space">${link("roster", "선수단 보기")}${link("gacha", "선수 영입")}</div>`)}</div>${isCareer() ? eventPanel() : ""}`;
 }
 function seasonLabel(year) {
   return Number.isInteger(year)
     ? `${year}–${String(year + 1).slice(-2)}`
     : String(year ?? "—");
+}
+function fixture() {
+  if (state.phase === "tower") return "타워 " + num(state.floor) + "단계";
+  if (state.phase === "playoffs") {
+    const series = state.playoffs?.series.find(
+      (x) => x.a === state.team || x.b === state.team,
+    );
+    return (
+      "플레이오프 " +
+      num(state.playoffs.round) +
+      "라운드" +
+      (series
+        ? " · 시리즈 " +
+          (series.a === state.team
+            ? [series.aw, series.bw]
+            : [series.bw, series.aw]
+          ).join(" – ")
+        : "")
+    );
+  }
+  return (
+    (isCareer()
+      ? seasonLabel(state.season)
+      : (state.opponentYear ?? "") + " 상대 시즌") +
+    " · 정규 시즌 " +
+    num(state.games + 1) +
+    "차전"
+  );
 }
 function matchPanel() {
   if (pending())
@@ -280,9 +247,12 @@ function matchPanel() {
   if (state.phase === "ended")
     return isCareer()
       ? "<p>구단 운영이 종료되었습니다.</p>"
-      : field("계승 선수", "inheritId", playerOptions()) +
-          btn("inherit", "선수 계승 후 다시 도전", "primary");
-  return `<p>${h(teamLabel(state.team))} <b>vs</b> ${h(teamLabel(state.opponent))}</p><div class="actions space">${btn("openmatch", state.match ? "경기 이어보기" : "경기 시작 →", "primary")}${link("tactics", "전술 설정")}</div>`;
+      : field(
+          "계승 선수",
+          "inheritId",
+          '<option value="">계승 없이 도전</option>' + playerOptions(),
+        ) + btn("inherit", "선수 계승 후 다시 도전", "primary");
+  return `<p class="small">${h(fixture())}</p><p>${h(teamLabel(state.team))} <b>vs</b> ${h(teamLabel(state.opponent))}</p><div class="actions space">${btn("openmatch", state.match ? "경기 이어보기" : "경기 시작 →", "primary")}${link("tactics", "전술 설정")}</div>`;
 }
 function playerOptions() {
   return state.roster
@@ -327,7 +297,7 @@ function matchScreen() {
       (state.lastMatch ? lastMatch(state.lastMatch) : "")
     );
   const simple = !isCareer() && state.phase === "regular";
-  return `<div class="score"><div>${h(teamLabel(state.team))}<b>${m.score[0]}</b></div><div><small>${m.quarter > 4 ? "OT " + (m.quarter - 4) : "Q" + m.quarter}</small><strong style="display:block">${clockLabel(m.clock)}</strong></div><div>${h(teamLabel(m.opponent ?? state.opponent))}<b>${m.score[1]}</b></div></div><canvas data-arena="match" class="court" aria-label="포제션별 경기 상황"></canvas><div class="call" aria-live="off">${h(m.last?.text ?? "경기 시작을 기다립니다.")}</div>${possessionPanel(m)}<div class="controls space">${btn("play", !watching ? "▶ 관전" : "Ⅱ 일시정지", "primary")}${simple ? "" : btn("step", "다음 포제션")}${btn("skip", "결과까지 스킵")}${simple ? "" : btn("timeout", "타임아웃")}${simple ? "" : field("관전 속도", "watch", select(["FAST", "SMART", "LIVE"], watch))}${simple ? "" : '<label><input type="checkbox" id="clutch" ' + (clutch ? "checked" : "") + "> 클러치 집중</label>"}</div>${simple ? "" : tacticsScreen()}${boxScore(m)}`;
+  return `<div class="score"><div>${h(teamLabel(state.team))}<b>${num(m.score[0])}</b></div><div><small>${m.quarter > 4 ? "OT " + (m.quarter - 4) : "Q" + num(m.quarter)}</small><strong style="display:block">${clockLabel(m.clock)}</strong></div><div>${h(teamLabel(m.opponent ?? state.opponent))}<b>${num(m.score[1])}</b></div></div><canvas data-arena="match" class="court" aria-label="포제션별 경기 상황"></canvas><div class="call" aria-live="off">${h(m.last?.text ?? "경기 시작을 기다립니다.")}</div>${possessionPanel(m)}${liveLineup(m)}<div class="controls space">${btn("play", !watching ? "▶ 관전" : "Ⅱ 일시정지", "primary")}${simple ? "" : btn("step", "다음 포제션")}${btn("skip", "결과까지 스킵")}${simple ? "" : btn("timeout", "타임아웃")}${simple ? "" : field("관전 속도", "watch", select(["FAST", "SMART", "LIVE"], watch))}${simple ? "" : '<label><input type="checkbox" id="clutch" ' + (clutch ? "checked" : "") + "> 클러치 집중</label>"}</div>${simple ? "" : tacticsScreen()}${boxScore(m)}`;
 }
 function boxScore(m) {
   if (!m?.box) return "";
@@ -343,12 +313,73 @@ function boxScore(m) {
     })
     .join("");
 }
+function highLights(m) {
+  const events = m.events ?? [];
+  const highlights = events
+    .filter(
+      (e) =>
+        e.points >= 3 ||
+        e.type === "block" ||
+        e.type === "steal" ||
+        (e.points > 0 && e.quarter >= 4 && e.clock <= 120),
+    )
+    .slice(-12);
+  return panel(
+    "경기 하이라이트",
+    highlights
+      .map((e) =>
+        list(
+          "Q" + e.quarter + " " + clockLabel(e.clock) + " · " + e.text,
+          e.score.join(" – "),
+        ),
+      )
+      .join("") || "<p>아직 주요 장면이 없습니다.</p>",
+  );
+}
+function liveLineup(m) {
+  if (!m.active?.some((line) => line.length)) return "";
+  return (
+    '<details><summary>코트 위 라인업</summary><div class="two">' +
+    m.active
+      .map((ids, side) =>
+        panel(
+          side === 0 ? teamLabel(state.team) : teamLabel(m.opponent),
+          ids
+            .map((id) => {
+              const p = m.sides[side].find((v) => v.id === id);
+              if (!p) return "";
+              return list(
+                p.pos + " · " + p.name,
+                "피로 " + num(p.fatigue) + " · 파울 " + num(m.box[side][id].pf),
+              );
+            })
+            .join(""),
+        ),
+      )
+      .join("") +
+    "</div></details>"
+  );
+}
 function lastMatch(m) {
+  const quarters = m.periods
+    .map((score, i) =>
+      list(i < 4 ? "Q" + (i + 1) : "연장 " + (i - 3), score.join(" – ")),
+    )
+    .join("");
   return (
     panel(
       "최근 경기",
-      `<strong>${h(teamLabel(state.team))} ${h(m.score?.join(" – "))} ${h(teamLabel(m.opponent))}</strong>`,
-    ) + boxScore(m)
+      "<strong>" +
+        h(teamLabel(state.team)) +
+        " " +
+        h(m.score?.join(" – ")) +
+        " " +
+        h(teamLabel(m.opponent)) +
+        "</strong>" +
+        quarters,
+    ) +
+    highLights(m) +
+    boxScore(m)
   );
 }
 function rosterScreen() {
@@ -357,33 +388,6 @@ function rosterScreen() {
     `<div class="actions">${isCareer() && state.roster.length < 12 ? btn("emergency", "긴급 선수 영입") : ""}${link("gacha", "영입 센터")}${state.roster.length ? btn("lineup", "선발 라인업 설정") : ""}</div>${state.roster.length ? `<div class="tableWrap space"><table><thead><tr><th>선수</th><th>역할</th><th>OVR</th><th>별</th><th>상태</th>${isCareer() ? "<th>계약</th>" : ""}</tr></thead><tbody>${state.roster.map((p, i) => `<tr><td>${btn("player", `<canvas width="42" height="38" data-person="${h(p.identityId)}"></canvas>${h(p.name)}`, "playerLink", `data-id="${h(p.id)}"`)}</td><td>${h(p.pos)} · ${i < 5 ? "선발" : "벤치"}</td><td><strong>${num(p.ovr)}</strong></td><td>${num(p.stars)}★</td><td>${p.injury ? "부상 " + num(p.injury) + "경기" : "피로 " + num(p.fatigue)}</td>${isCareer() ? `<td>${num(p.salary)} M / ${num(p.years)}년</td>` : ""}</tr>`).join("")}</tbody></table></div>` : '<p class="empty">선수 영입 또는 긴급 영입으로 첫 선수단을 구성하세요.</p>'}`,
   );
 }
-const attrNames = {
-  insideScoring: "골밑 득점",
-  midrange: "중거리",
-  threePoint: "3점",
-  freeThrow: "자유투",
-  driving: "돌파",
-  postScoring: "포스트 득점",
-  passing: "패스",
-  ballHandling: "볼 핸들링",
-  offBallMovement: "오프볼",
-  perimeterDefense: "외곽 수비",
-  interiorDefense: "골밑 수비",
-  steal: "스틸",
-  block: "블록",
-  offensiveRebound: "공격 리바운드",
-  defensiveRebound: "수비 리바운드",
-  speed: "속도",
-  strength: "힘",
-  vertical: "점프",
-  stamina: "지구력",
-  basketballIQ: "농구 IQ",
-  workEthic: "훈련 성향",
-  durability: "내구도",
-  recovery: "회복력",
-  immunity: "면역력",
-  potential: "잠재력",
-};
 function playerDetail(id) {
   const p = state.roster.find((v) => v.id === id),
     source = data.players.find(
@@ -392,7 +396,7 @@ function playerDetail(id) {
   if (!p) return;
   modal(
     p.name,
-    `<div class="player"><canvas data-person="${h(p.identityId)}"></canvas><b>${h(p.pos)} · OVR ${num(p.ovr)} · ${p.stars}★</b></div>${list("연령 / 잠재력", num(p.age) + "세 / " + num(p.potential))}${list("시즌 버전", versionName[p.version ?? source?.version] ?? "생성 선수")}${list("피로 / 부상", num(p.fatigue) + " / " + num(p.injury) + "경기")}${p.legendary ? list("명예의 전당", p.passive?.name ?? p.passive ?? "헌액") : ""}${isCareer() ? list("연봉 / 계약", num(p.salary) + " M / " + num(p.years) + "년") : ""}${p.styles?.length ? list("플레이 스타일", p.styles.join(", ")) : ""}${p.awards?.length ? list("수상", p.awards.join(", ")) : ""}${list("성장", num(p.growth))}<details><summary>선수 능력치</summary>${
+    `<div class="player"><canvas data-person="${h(p.identityId)}"></canvas><b>${h(p.pos)} · OVR ${num(p.ovr)} · ${num(p.stars)}★</b></div>${list("연령 / 잠재력", num(p.age) + "세 / " + num(p.potential))}${list("시즌 버전", versionName[p.version ?? source?.version] ?? "생성 선수")}${list("피로 / 부상", num(p.fatigue) + " / " + num(p.injury) + "경기")}${p.legendary ? list("명예의 전당", p.passive?.name ?? p.passive ?? "헌액") : ""}${isCareer() ? list("연봉 / 계약", num(p.salary) + " M / " + num(p.years) + "년") : ""}${p.styles?.length ? list("플레이 스타일", p.styles.join(", ")) : ""}${p.awards?.length ? list("수상", p.awards.join(", ")) : ""}${list("성장", num(p.growth))}<details><summary>선수 능력치</summary>${
       Object.entries(
         p.currentAttributes ?? p.attributes ?? source?.attributes ?? {},
       )
@@ -486,7 +490,7 @@ function tacticsScreen() {
 
   return panel(
     "감독 전술",
-    `<div class="inputGrid">${field("공격 전술", "offense", select(attack, t.offense))}${field("수비 전술", "defense", select(defense, t.defense))}${field("공격 템포", "tempo", select(["-1", "0", "1"], String(t.tempo ?? 0), { "-1": "느리게", 0: "균형", 1: "빠르게" }))}${field("외곽 공격 비중", "outside", select(["-1", "0", "1"], String(t.outside ?? 0), { "-1": "골밑 중심", 0: "균형", 1: "외곽 중심" }))}${field("공격 중심 선수", "focus", select(["", ...state.roster.map((p) => p.id)], t.focusId ?? "", { "": "팀 중심", ...Object.fromEntries(state.roster.map((p) => [p.id, p.name])) }))}</div><div class="actions space">${btn("tactics", "전술 적용", "primary")}${state.roster.length ? btn("lineup", "라인업 설정") : ""}${rotation}</div>${matchup}`,
+    `<div class="inputGrid">${field("공격 전술", "offense", select(rules.offense, t.offense, tacticLabels))}${field("수비 전술", "defense", select(rules.defense, t.defense, tacticLabels))}${field("공격 템포", "tempo", select(["-1", "0", "1"], String(t.tempo ?? 0), { "-1": "느리게", 0: "균형", 1: "빠르게" }))}${field("외곽 공격 비중", "outside", select(["-1", "0", "1"], String(t.outside ?? 0), { "-1": "골밑 중심", 0: "균형", 1: "외곽 중심" }))}${field("공격 중심 선수", "focus", select(["", ...state.roster.map((p) => p.id)], t.focusId ?? "", { "": "팀 중심", ...Object.fromEntries(state.roster.map((p) => [p.id, p.name])) }))}</div><div class="actions space">${btn("tactics", "전술 적용", "primary")}${state.roster.length ? btn("lineup", "라인업 설정") : ""}${rotation}</div>${matchup}`,
   );
 }
 function trainingScreen() {
