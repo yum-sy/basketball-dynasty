@@ -32,6 +32,7 @@ try{
   await page.waitForFunction(()=>!document.getElementById('modal').open);
   const state=await readStored();
   assert.deepEqual(state,expected);
+  await page.waitForFunction(()=>document.documentElement.dataset.offline==="ready" && !!navigator.serviceWorker.controller);
   await context.setOffline(true);await page.reload();await page.locator('nav').waitFor();
   assert.equal((await readStored()).season,expected.season);
   console.log(JSON.stringify({bytes:bytes.length,season:expected.season,history:expected.history.length,importAndReloadMs:Math.round(performance.now()-start)}));
