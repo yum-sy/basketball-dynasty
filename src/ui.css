@@ -116,3 +116,8 @@ body.reduced *,body.reduced *:before,body.reduced *:after{animation:none!importa
   .metrics:has(>.metric:nth-child(4):last-child)>.metric{flex-basis:45%}
   .metrics .metric b{font-size:clamp(15px,4.5vw,19px)}
 }
+.language-switch{display:flex;gap:8px;align-items:center;margin:0 0 18px;padding:10px 12px 14px;border:2px solid var(--ink);background:#e8dfc0}
+.language-switch legend{padding:0 5px;font-weight:700}
+.language-switch label{display:flex;align-items:center;justify-content:center;gap:7px;flex:1;min-height:44px;cursor:pointer;border:2px solid var(--ink);background:var(--panel);box-shadow:2px 2px var(--ink)}
+.language-switch label:has(:checked){background:var(--orange);font-weight:700}
+.language-switch input{accent-color:var(--ink)}

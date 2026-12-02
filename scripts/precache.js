@@ -35,6 +35,7 @@ self.addEventListener('install', event => {
         loaded++;
         for(const client of clients)client.postMessage({type:'offline-progress',loaded,total:assets.length});
       }));
+      await self.skipWaiting();
     } catch(error) {await caches.delete(cacheName);throw error;}
   })());
 });
@@ -42,6 +43,9 @@ self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     for (const key of await caches.keys()) if (key.startsWith(prefix) && key !== cacheName) await caches.delete(key);
     await self.clients.claim();
+    for (const tab of await self.clients.matchAll({type:'window'})) {
+      if (new URL(tab.url).searchParams.has('settings') && tab.url.startsWith(self.registration.scope)) void tab.navigate(tab.url).catch(() => {});
+    }
   })());
 });
 self.addEventListener('fetch', event => {
