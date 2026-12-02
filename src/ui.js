@@ -1560,9 +1560,17 @@ async function commit(next) {
   saves[next.mode] = next;
   state = next;
 }
+let writeReady = Promise.resolve();
+let writingGame = false;
+async function waitForGameWrite() {
+  while (writingGame) await writeReady;
+}
 async function apply(type, payload = {}, refresh = true) {
   if (busy) return false;
   busy = true;
+  writingGame = true;
+  let finish;
+  writeReady = new Promise(resolve => { finish = resolve; });
   try {
     const next = command(state, type, payload);
     await commit(next);
@@ -1574,6 +1582,8 @@ async function apply(type, payload = {}, refresh = true) {
     return false;
   } finally {
     busy = false;
+    writingGame = false;
+    finish();
   }
 }
 let watching = false;
@@ -1650,13 +1660,17 @@ async function click(a) {
     id = a.dataset.id,
     m = a.dataset.mode,
     choice = a.dataset.choice;
+  if (writingGame && ["matchCoaching","matchStats","matchPlayers","watchOptions","moreNav"].includes(act)) await waitForGameWrite();
   if (busy) return;
   if (act === "settings") {
     settings();
     return;
   }
   if (act === "moreNav") {
-    const nav = a.closest("nav");
+    stop();
+    const play = document.querySelector('[data-act="play"]');
+    if (play) play.textContent = localize("▶ 관전");
+    const nav = document.querySelector("nav.tabs");
     const open = nav.classList.toggle("show-more");
     a.setAttribute("aria-expanded",String(open));
     return;
@@ -2041,7 +2055,10 @@ document.addEventListener("change", async (e) => {
     if (el.id === "quickOffense" || el.id === "quickDefense") {
       stop();
       const key = el.id === "quickOffense" ? "offense" : "defense";
-      if (await apply("tactics", { [key]: el.value })) toast("전술을 적용했습니다.");
+      const mode = state.mode, match = state.match?.opponent, value = el.value;
+      await waitForGameWrite();
+      if (state?.mode !== mode || !state.match || state.match.opponent !== match) return;
+      if (await apply("tactics", { [key]: value })) toast("전술을 적용했습니다.");
       return;
     }
     if (el.id === "awardYear") {

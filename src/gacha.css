@@ -425,3 +425,5 @@
   color: #465649;
   margin-right: auto;
 }
+.recruitDesk .scoutDetails[open] {max-height:min(33dvh,220px);overflow:auto;overscroll-behavior:contain}
+.recruitDesk .scoutDetails[open] > summary {position:sticky;top:0;background:var(--paper);z-index:1}

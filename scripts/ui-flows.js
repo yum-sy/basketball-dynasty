@@ -35,6 +35,7 @@ try {
   const click = (name, attributes = "") => action(name, attributes).click();
   const nav = async (screen) => {
     const target = page.locator(`nav a[href$="/${screen}"]`);
+    await target.waitFor({state:"attached"});
     if (!(await target.isVisible())) await page.locator(".more-tab").click();
     await target.click();
     await page.locator(`main[data-screen="${screen}"]`).waitFor();
