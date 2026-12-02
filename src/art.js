@@ -202,6 +202,10 @@ export function sprite(
 const arenaWidth = 944;
 const viewWidth = 480;
 const viewHeight = 220;
+// Keep game controls in place while filling the existing canvas with a closer shot.
+const broadcastZoom = 1.2;
+const shotWidth = viewWidth / broadcastZoom;
+const shotHeight = viewHeight / broadcastZoom;
 const cameraStates = new WeakMap();
 const standColors = ["#40576b", "#995d5a", "#b38156", "#688792", "#5b716b", "#a6a2a0", "#686780", "#804f5c"];
 const floorInk = "#fff1c9";
@@ -345,8 +349,8 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
   const worldX = x => switchedEnds ? 1 - x : x;
   const ballPoint = project(worldX(frame.ball.x),frame.ball.y);
   const halfCenter = project(worldX(side ? .24 : .76), .5)[0];
-  const focus = Math.max(ballPoint[0]-150, Math.min(ballPoint[0]+150, halfCenter*.78 + ballPoint[0]*.22));
-  const target = Math.max(0, Math.min(arenaWidth-viewWidth, focus - viewWidth/2));
+  const focus = Math.max(ballPoint[0]-112, Math.min(ballPoint[0]+112, halfCenter*.65 + ballPoint[0]*.35));
+  const target = Math.max(0, Math.min(arenaWidth-shotWidth, focus - shotWidth/2));
   const time = options.time ?? performance.now();
   let camera = options.camera ?? cameraStates.get(canvas);
   if (!camera) { camera={}; cameraStates.set(canvas,camera); }
@@ -354,12 +358,17 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
   camera.x = reduced || !Number.isFinite(camera.x) ? target :
     camera.x + (target-camera.x)*(1-Math.exp(-elapsed/165));
   camera.time = time;
+  // Let the camera lag behind play without losing the ball during a fast outlet.
+  camera.x = Math.max(ballPoint[0]-shotWidth+20, Math.min(ballPoint[0]-20,camera.x));
   const offset = Math.round(camera.x);
-  c.drawImage(background(),offset,0,viewWidth,viewHeight,0,0,viewWidth,viewHeight);
+  const ballHeight = ballPoint[1]-frame.ball.z*200;
+  const top = Math.round(Math.max(0,Math.min(viewHeight-shotHeight,ballHeight-10)));
+  c.drawImage(background(),offset,top,shotWidth,shotHeight,0,0,viewWidth,viewHeight);
   c.save();
-  c.translate(-offset,0);
+  c.scale(broadcastZoom,broadcastZoom);
+  c.translate(-offset,-top);
   for (const fan of spectators) {
-    if (fan.x + 6 < offset || fan.x > offset + viewWidth) continue;
+    if (fan.x + 6 < offset || fan.x > offset + shotWidth) continue;
     const wave = (time / 1000 + fan.x * .014 + fan.y * .07) % 2.6;
     const lift = !reduced && wave < .55 ? 1 : 0;
     fanSprite(c,fan.x,fan.y-lift,fan.shirt,fan.face);
@@ -369,7 +378,7 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
   items.sort((a,b)=>a.depth-b.depth);
   for (const item of items) {
     if (!item.p) { basket(c,item.right); continue; }
-    const p=item.p,[x,y]=project(worldX(p.x),p.y),size=.84 + p.y*.27;
+    const p=item.p,[x,y]=project(worldX(p.x),p.y),size=1.17*(.84 + p.y*.27);
     const seed=match?.sides?.[p.side]?.find(v=>v.id===p.id)?.identityId ?? p.id;
     const action=p.role==="shooter" && ["shot","freeThrow"].includes(frame.phase);
     const motion=action ? event?.shotType==="dunk" ? "dunk" : "shoot" :
