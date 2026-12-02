@@ -1,4 +1,5 @@
 import {getLanguage,setLanguage,localize,translateTree} from "./i18n.js";
+import { translateGame } from "./game-locale.js";
 import { currentTax, fanMetrics } from "./finance.js";
 import {
   modeName,
@@ -24,6 +25,22 @@ import { specialOptions } from "./special.js";
 import { load, save, exportSave, importSave } from "./storage.js";
 import { playSound, getVolume, setVolume } from "./audio.js";
 import { arena, portrait, badge, capsuleMachine } from "./art.js";
+
+const searchableNames = { ko: new Map(), en: new Map() };
+
+function nameMatches(name, query) {
+  if (!query || name.toLowerCase().includes(query)) return true;
+  const language = getLanguage();
+  const names = searchableNames[language];
+  if (!names.has(name)) names.set(name, translateGame(name, language).toLowerCase());
+  return names.get(name).includes(query);
+}
+
+function periodLabel(quarter) {
+  const korean = getLanguage() === "ko";
+  if (quarter > 4) return (korean ? "연장 " : "OT ") + (quarter - 4);
+  return korean ? quarter + "쿼터" : "Q" + quarter;
+}
 
 const $ = (id) => document.getElementById(id);
 const h = (value) =>
@@ -324,7 +341,7 @@ function matchScreen() {
       (state.lastMatch ? lastMatch(state.lastMatch) : "")
     );
   const simple = !isCareer() && state.phase === "regular";
-  return `<div class="score"><div>${h(teamLabel(state.team))}<b>${num(m.score[0])}</b></div><div><small>${m.quarter > 4 ? "OT " + (m.quarter - 4) : "Q" + num(m.quarter)}</small><strong style="display:block">${clockLabel(m.clock)}</strong></div><div>${h(teamLabel(m.opponent ?? state.opponent))}<b>${num(m.score[1])}</b></div></div><canvas data-arena="match" class="court" aria-label="포제션별 경기 상황"></canvas><div class="call" aria-live="off">${h(m.last?.text ?? "경기 시작을 기다립니다.")}</div>${possessionPanel(m)}${liveLineup(m)}<div class="controls space">${btn("play", !watching ? "▶ 관전" : "Ⅱ 일시정지", "primary")}${simple ? "" : btn("step", "다음 포제션")}${btn("skip", "결과까지 스킵")}${simple ? "" : btn("timeout", "타임아웃", "", m.timeouts[0] > 0 ? "" : "disabled")}${simple ? "" : field("관전 속도", "watch", select(["FAST", "SMART", "LIVE"], watch))}${simple ? "" : '<label><input type="checkbox" id="clutch" ' + (clutch ? "checked" : "") + "> 클러치 집중</label>"}</div>${simple ? "" : tacticsScreen()}${boxScore(m)}`;
+  return `<div class="score"><div>${h(teamLabel(state.team))}<b>${num(m.score[0])}</b></div><div><small>${periodLabel(m.quarter)}</small><strong style="display:block">${clockLabel(m.clock)}</strong></div><div>${h(teamLabel(m.opponent ?? state.opponent))}<b>${num(m.score[1])}</b></div></div><canvas data-arena="match" class="court" aria-label="포제션별 경기 상황"></canvas><div class="call" aria-live="off">${h(m.last?.text ?? "경기 시작을 기다립니다.")}</div>${possessionPanel(m)}${liveLineup(m)}<div class="controls space">${btn("play", !watching ? "▶ 관전" : "Ⅱ 일시정지", "primary")}${simple ? "" : btn("step", "다음 포제션")}${btn("skip", "결과까지 스킵")}${simple ? "" : btn("timeout", "타임아웃", "", m.timeouts[0] > 0 ? "" : "disabled")}${simple ? "" : field("관전 속도", "watch", select(["FAST", "SMART", "LIVE"], watch))}${simple ? "" : '<label><input type="checkbox" id="clutch" ' + (clutch ? "checked" : "") + "> 클러치 집중</label>"}</div>${simple ? "" : tacticsScreen()}${boxScore(m)}`;
 }
 function boxScore(m) {
   if (!m?.box) return "";
@@ -391,7 +408,7 @@ function highLights(m) {
     highlights
       .map((e) =>
         list(
-          "Q" + e.quarter + " " + clockLabel(e.clock) + " · " + e.text,
+          periodLabel(e.quarter) + " " + clockLabel(e.clock) + " · " + e.text,
           e.score.join(" – "),
         ),
       )
@@ -425,7 +442,7 @@ function liveLineup(m) {
 function lastMatch(m) {
   const quarters = m.periods
     .map((score, i) =>
-      list(i < 4 ? "Q" + (i + 1) : "연장 " + (i - 3), score.join(" – ")),
+      list(periodLabel(i + 1), score.join(" – ")),
     )
     .join("");
   return (
@@ -450,7 +467,7 @@ function playerArchive() {
   const matches = data.players.filter(
     (p) =>
       (!archive.team || p.team === archive.team) &&
-      (p.name.toLocaleLowerCase().includes(needle)||localize(p.name).toLocaleLowerCase().includes(needle)),
+      nameMatches(p.name, needle),
   );
   const offset = archive.page * 30;
   modal(
@@ -1279,7 +1296,7 @@ function probability() {
   }
   const { identity, season, matched, shares } = report;
   const filtered = report[probView].filter((v) =>
-    v.name.toLowerCase().includes(probSearch.toLowerCase()) || localize(v.name).toLowerCase().includes(probSearch.toLowerCase()),
+    nameMatches(v.name, probSearch.toLowerCase()),
   );
   const pageSize = 35,
     start = probPage * pageSize;
