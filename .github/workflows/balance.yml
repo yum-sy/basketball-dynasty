@@ -1,0 +1,41 @@
+name: Season balance sample
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sample:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      max-parallel: 16
+      matrix:
+        shard: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Exercise 50 clubs and 500 tower attempts
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          mkdir -p results
+          node scripts/seasons.js career 50 30 "$((SHARD * 50))" > results/career-$SHARD.json
+          node scripts/seasons.js legendary 500 1 "$((SHARD * 500))" > results/legendary-$SHARD.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: samples-${{ matrix.shard }}
+          path: results/
+  summary:
+    runs-on: ubuntu-latest
+    needs: sample
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: samples-*
+          path: results
+          merge-multiple: true
+      - run: node scripts/summarize.js results >> "$GITHUB_STEP_SUMMARY"
