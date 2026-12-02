@@ -1,3 +1,5 @@
+import {recordMilestones,finishFranchiseSeason,onSigning} from './milestones.js';
+import {collectAwardGame,issueSeasonAwards,finalsAward} from './season-awards.js';
 import {issueEvent,resolveEvent} from './events.js';
 import {specialOptions,updateSpecial} from './special.js';
 import {profileName,players,teams,draw,drawCost,opponentBoost,overall} from './data.js';
@@ -99,6 +101,7 @@ function settle(s){
   const m=s.match,won=m.score[0]>m.score[1],opponent=s.opponent;
   s.lastMatch=m;s.match=null;s.trainingDay++;s.familiarity=Math.min(100,(s.familiarity??0)+1);
   stats(s,m);
+  collectAwardGame(s,m);recordMilestones(s,m);
   s.history.push({season:s.season,phase:s.phase,opponent,score:[...m.score],won,quarter:m.quarter});
   for(const p of s.roster){
     const medical=s.buildings?.medical??1,mins=m.box[0][p.id].seconds/60;
@@ -126,7 +129,7 @@ function settle(s){
       s.fans=clamp(s.fans+(won?2:-1),0,100);
       if(s.games===15||s.games===29)grant(s);
       issueEvent(s);
-      if(s.games===29)beginPlayoffs(s);
+      if(s.games===29){issueSeasonAwards(s);beginPlayoffs(s);}
       financialClock(s,10);
     }else s.reward={won,team:opponent,boost:won?opponentBoost({team:opponent,year:s.opponentYear},()=>random(s)):null,year:s.opponentYear};
   }else if(s.phase==='playoffs'){
@@ -138,6 +141,7 @@ function settle(s){
     else {s.floor++;s.reward={won:true,tower:true,team:opponent};}
   }
   if(!s.reward)setOpponent(s);
+  if(s.mode==='career'&&s.phase==='offseason'){finalsAward(s);finishFranchiseSeason(s,m);}
   updateSpecial(s,true);
 }
 export function recruitmentOptions(s,o={}){
@@ -175,7 +179,7 @@ function sign(s,o){
       if(s.mode==='career')s.money-=release.salary*release.years*.5;
       s.roster.splice(s.roster.indexOf(release),1);
     }
-    s.roster.push(newcomer);
+    s.roster.push(newcomer);onSigning(s,newcomer);
   }else if(action==='star'){
     check(owned&&owned.stars<5,'강화할 수 없습니다.');
     owned.copies++;if(owned.copies>=owned.stars){owned.copies=0;owned.stars++;refresh(owned,s.mode);}
@@ -183,7 +187,7 @@ function sign(s,o){
     check(owned,'교체할 기존 선수가 없습니다.');
     const preserved={age:owned.age,fatigue:owned.fatigue,injury:owned.injury,growth:owned.growth,stars:owned.stars,copies:owned.copies,trainedAt:owned.trainedAt,specialization:owned.specialization??{},morale:owned.morale??65,condition:owned.condition??100};
     if(s.mode==='career')Object.assign(preserved,{salary:owned.salary,years:owned.years});
-    Object.assign(owned,snapshot(p,s),preserved,{baseAttributes:p.attributes});refresh(owned,s.mode);
+    Object.assign(owned,snapshot(p,s),preserved,{baseAttributes:p.attributes});refresh(owned,s.mode);onSigning(s,owned);
   }else if(action==='exchange'){
     check(s.mode==='legendary','레전더리 시즌에서만 교환할 수 있습니다.');
     const value=rules.exchange.find(([min])=>p.ovr>=min)[1];develop(findPlayer(s,o.targetId??s.roster[0]?.id),value*.35,s.mode);
@@ -223,7 +227,8 @@ function chooseReward(s,o){
 function newSeason(s){
   career(s);check(s.phase==='offseason'&&!s.pending.length,'시즌 종료 후 진행할 수 있습니다.');
   grant(s);
-  s.seasons.push({leader:Object.entries(s.seasonRecords??{}).sort((a,b)=>b[1].pts-a[1].pts)[0]?.[1]??null,season:s.season,wins:s.wins,losses:s.losses,champion:s.champion,rank:ranking(s).indexOf(s.team)+1,table:s.table});
+  s.seasons.push({awards:s.seasonAwards??null,leader:Object.entries(s.seasonRecords??{}).sort((a,b)=>b[1].pts-a[1].pts)[0]?.[1]??null,season:s.season,wins:s.wins,losses:s.losses,champion:s.champion,rank:ranking(s).indexOf(s.team)+1,table:s.table});
+  s.seasonAwards=null;s.finalsBallot={};s.awardSamples={};s.userAwardRoles={};s.awardLeaders={};
   s.seasonRecords={};s.season++;s.phase='regular';s.champion=null;s.event=null;
   const survivors=[];
   for(const p of s.roster){
@@ -306,9 +311,11 @@ function inherit(s,id){
 }
 export function command(state,type,o={}){
   // Preserve the caller’s checkpoint if validation or simulation fails.
-  const {history,seasons,retired,lastMatch,aiRosters,records,...active}=state;
+  const {history,seasons,retired,lastMatch,aiRosters,records,awardSamples,lastAwardProduction,...active}=state;
   const s=structuredClone(active);
   Object.assign(s,{history:[...history],seasons:[...seasons],retired:[...retired],lastMatch,records:{...records}});
+  if(awardSamples)s.awardSamples={...awardSamples};
+  if(lastAwardProduction)s.lastAwardProduction=lastAwardProduction;
   if(aiRosters)s.aiRosters=type==='nextSeason'?structuredClone(aiRosters):{...aiRosters};
   if(type==='inherit')return inherit(s,o.id);
   check(s.phase!=='ended','이 도전은 종료되었습니다.');

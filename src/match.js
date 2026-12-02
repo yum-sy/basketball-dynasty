@@ -151,6 +151,7 @@ export function possession(s, m) {
   if (m.done) return;
   if (m.dead) {
     m.active = [rotation(m, 0), rotation(m, 1)];
+    m.starters ??= m.active.map((ids) => [...ids]);
   }
   const k = m.ball,
     d = 1 - k;
@@ -187,6 +188,10 @@ export function possession(s, m) {
           : -stamina.rest;
       player.fatigue = clamp(player.fatigue + rate * elapsed, 0, 100);
     }
+  let shotType = null,
+    assistId = null,
+    rebounderId = null,
+    reboundSide = null;
   let change = true,
     dead = false,
     remainingClock = 24,
@@ -234,7 +239,7 @@ export function possession(s, m) {
       random(s) <
         (tactics.offense === 'Pick and Roll' ? selection.roll : selection.rim) +
           tendency(p, 'driving') * selection.drive;
-    const shotType = three
+    shotType = three
       ? 'threePoint'
       : !rim
         ? 'midrange'
@@ -366,13 +371,13 @@ export function possession(s, m) {
           (tactics.offense === 'Isolation' ? assists.isolation : assists.base) +
             (passing - 65) * assists.skill +
             tendency(p, 'passing') * assists.preference
-        )
-          m.box[k][
-            choose(
-              s,
-              atk.filter((x) => x !== p),
-            ).id
-          ].ast++;
+        ) {
+          assistId = choose(
+            s,
+            atk.filter((x) => x !== p),
+          ).id;
+          m.box[k][assistId].ast++;
+        }
       }
       let rebound = !made;
       if (fouled) {
@@ -427,6 +432,8 @@ export function possession(s, m) {
           dead = true;
         } else {
           const rebounder = choose(s, random(s) < boards.bigShare ? bigs : active[rebSide]);
+          rebounderId = rebounder.id;
+          reboundSide = rebSide;
           m.box[rebSide][rebounder.id].reb++;
           if (offensive) m.box[k][rebounder.id].oreb++;
         }
@@ -452,6 +459,11 @@ export function possession(s, m) {
     playerId: p.id,
     name: p.name,
     type: event,
+    defenderId: guard.id,
+    shotType: event === 'foul' ? null : shotType,
+    assistId,
+    rebounderId,
+    reboundSide,
     points: point,
     score: [...m.score],
     text: p.name + ' · ' + messages[event] + (point ? ' +' + point : ''),
