@@ -17,6 +17,15 @@ const {
   assists,
   boards,
 } = matchBalance;
+export function prepareInstruction(match,side,timeout=false){
+  if(!match)return;
+  match.instructions??=[0,0];
+  match.instructions[side]=Math.max(match.instructions[side],timeout?2:1);
+}
+export function instructedAccuracy(chance,side,strength){
+  const boost=(strength??0)*matchBalance.liveInstruction;
+  return clamp(chance+(side===0?chance:-(1-chance))*boost,accuracy.min,accuracy.max);
+}
 const blankStats = () => ({
   seconds: 0,
   pts: 0,
@@ -372,7 +381,7 @@ export function possession(s, m) {
           (three ? accuracy.contestThree : rim ? accuracy.contestRim : accuracy.contestMid) +
           (offSkill - 65) * accuracy.shooter -
           (stop - 65) * accuracy.defender +
-          interaction +
+          interaction + (matchBalance.matchups[tactics.offense]?.[defense] ?? 0) +
           isolation +
           (movement ? (passing - 65) * accuracy.movement : 0) +
           passive +
@@ -383,7 +392,10 @@ export function possession(s, m) {
         accuracy.min,
         accuracy.max,
       );
-      const made = (!fouled || shooting) && random(s) < chance * (shooting ? fouls.andOne : 1);
+      const attempt=!fouled || shooting;
+      const coached=instructedAccuracy(chance,k,m.instructions?.[k]);
+      if(attempt && m.instructions)m.instructions[k]=0;
+      const made = attempt && random(s) < coached * (shooting ? fouls.andOne : 1);
       if (!fouled || made) {
         b.fga++;
         if (three) b.threeAtt++;

@@ -67,6 +67,17 @@ export const matchBalance = {
     shooting: 0.69,
     andOne: 0.47,
   },
+  liveInstruction: 0.10,
+  // Small shot-quality changes on top of coverage, shooter and defender ratings.
+  matchups: {
+    'Pick and Roll': { 'Full Court Press': .022 },
+    'Five Out': { '2-3 Zone': .020, 'Switch Defense': -.018 },
+    'Post Up': { 'Switch Defense': .030, 'Double Team': -.022 },
+    'Isolation': { 'Man to Man': .015, '2-3 Zone': -.024 },
+    'Motion Offense': { 'Double Team': .025, 'Switch Defense': -.015 },
+    'Triangle Offense': { 'Double Team': .022, 'Full Court Press': -.018 },
+    'Run and Gun': { 'Full Court Press': .022, 'Drop Coverage': -.016 },
+  },
   defense: {
     drop: 0.032,
     zone23Arc: 0.033,
