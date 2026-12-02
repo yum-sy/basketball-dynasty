@@ -71,8 +71,8 @@ def franchise(code):
 def hall_records(root):
     path=root/'hall-directory.html'
     if not path.exists():
-        with urllib.request.urlopen('https://www.hoophall.com/hall-of-famers', timeout=60) as response:
-            path.write_bytes(response.read())
+        # The Hall may refuse automated clients. Use the separately published NBA guide.
+        return []
     pattern=r'<span class="pill">([^<]+)</span>\s*<h3>(.*?)</h3>\s*<p>Class of (\d{4})</p>'
     entries=sorted((html.unescape(name),int(year)) for kind,name,year in re.findall(pattern,path.read_text())
                    if kind=='PLAYER' and int(year)<=2026)
@@ -93,8 +93,10 @@ def make_profile(source_db, archive, directory, guide):
     names=collections.defaultdict(list)
     for pid,career in careers.items():
         if career['hof']=='TRUE': names[normalize_name(career['player'])].append(pid)
-    aliases={'Charles "Chuck" Cooper':'Chuck Cooper','Charles Scott':'Charlie Scott'}
-    for name,year in directory:
+    aliases={'Charles "Chuck" Cooper':'Chuck Cooper','Charles “Chuck” Cooper':'Chuck Cooper',
+             'Charles Scott':'Charlie Scott','Nate Archibald':'Tiny Archibald'}
+    # https://www.hoophall.com/hall-of-famers/nat-clifton verifies his category as PLAYER.
+    for name,year in [*guide['hof'],('Nat Clifton',2014),*directory]:
         eligible_ids=names[normalize_name(aliases.get(name,name))]
         if len(eligible_ids)==1: hof[eligible_ids[0]]=year
     play_by_play={key(r):r for r in rows(source_db,'Player Play By Play') if eligible(r)}
@@ -163,7 +165,9 @@ def make_profile(source_db, archive, directory, guide):
                rating('ft_percent'),round((ppg+rating('fta'))/2),round((ppg+reb)/2),assist,
                round((assist+ppg)/2),round((ppg+common)/2),round((stl+common)/2),round((blk+reb)/2),stl,blk,
                offensive_reb,defensive_reb,round((stl+assist)/2),reb,round((blk+reb)/2),common,round((assist+common)/2),65,70,70,70,potential]
-        ovr=round(sum(sum(attrs[a:b])/(b-a)*w/100 for (a,b),w in zip(GROUPS,WEIGHTS[pos])))
+        # Integer accumulation keeps half-up rounding stable across Python versions and JS.
+        weighted=sum(sum(attrs[a:b])*(12//(b-a))*w for (a,b),w in zip(GROUPS,WEIGHTS[pos]))
+        ovr=(weighted+600)//1200
         attrs=dict(zip(ATTRIBUTE_KEYS,attrs))
         styles=[k for k,stat in [('scorer','insideScoring'),('shooter','threePoint'),('slasher','driving'),('post','postScoring'),
                                  ('playmaker','passing'),('defender','perimeterDefense'),('rim','block'),('rebounder','defensiveRebound')] if attrs[stat]>=78]

@@ -4,10 +4,11 @@ import { attributes, positions, teams, positionWeights, gachaBalance as balance 
 export { attributes, positions, teams };
 const groups = [[0,6],[6,9],[9,13],[13,15],[15,19],[19,20]];
 export function overall(attrs, pos) {
-  return Math.round(groups.reduce((sum,[start,end],i) => {
-    const mean = attributes.slice(start,end).reduce((n,k) => n + attrs[k],0)/(end-start);
-    return sum + mean*positionWeights[pos][i]/100;
-  },0));
+  const weighted=groups.reduce((sum,[start,end],i) => {
+    const group=attributes.slice(start,end).reduce((n,k) => n + attrs[k],0);
+    return sum + group*(12/(end-start))*positionWeights[pos][i];
+  },0);
+  return Math.round(weighted/1200);
 }
 const styleTests = {
   scorer:a=>a.insideScoring>=80, shooter:a=>a.threePoint>=78, slasher:a=>a.driving>=77,

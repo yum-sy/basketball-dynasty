@@ -8,7 +8,7 @@ import unicodedata
 
 URL='https://cdn.nba.com/manage/2026/10/2026-27-NBA-Guide_v2.pdf'
 PDF_SHA='924efc17f538362800eead6600ebb12b1986b53f8fee2e595b05489be354ac05'
-CACHE_SHA='d7835d091d89f396c2b5f624b6986a9dce808050ac5a777ac4ce30bc2461ebf6'
+CACHE_SHA='be0bfd74dc1c054b214a015bf80045986c7fca1717b3fe7d1fa7c7932dd0f429'
 def normalized(text):
     return ''.join(c.lower() for c in unicodedata.normalize('NFKD',text) if c.isalnum())
 
@@ -24,7 +24,7 @@ def read_guide(root):
     if hashlib.sha256(pdf.read_bytes()).hexdigest()!=PDF_SHA:
         raise ValueError('Review NBA Guide release before refreshing the private snapshots.')
     book=PdfReader(pdf)
-    pages={n:book.pages[n-1].extract_text() for n in [102,122,124,125,126,179,180]}
+    pages={n:book.pages[n-1].extract_text() for n in [102,122,124,125,126,179,180,190,191,192]}
     text='\n'.join(pages[n] for n in [122,124,125,126])
     sections={'scoringLeader':('SCORING','FIELD GOAL PERCENTAGE',1946),'reboundLeader':('REBOUNDING','ASSISTS',1950),
               'assistLeader':('ASSISTS','STEALS',1946),'stealLeader':('STEALS','BLOCKED SHOTS',1973),
@@ -57,7 +57,10 @@ def read_guide(root):
         winning=re.sub(r'^.*\d+\s*\*?\s*','',winning).strip()
         finals.append([int(year)-1,winning,losing.strip()])
     if {y for y,*_ in finals}!=set(range(1946,2026)):raise ValueError('Missing Finals season')
-    result={'awards':awards,'finals':finals}
+    hall='\n'.join(pages[n] for n in [190,191,192]).split('PLAYERS\n',1)[1].split('REFEREES\n',1)[0]
+    inducted=re.findall(r'^([^\n]+?)\s+\.(?=[\s.]*\d{4})[.\s]*(\d{4})\s*$',hall,re.M)
+    if len(inducted)!=243:raise ValueError('Review role-separated Hall of Fame section')
+    result={'awards':awards,'finals':finals,'hof':[(name,int(year)) for name,year in inducted]}
     encoded=json.dumps(result,separators=(',',':'),ensure_ascii=False).encode()
     if hashlib.sha256(encoded).hexdigest()!=CACHE_SHA:
         raise ValueError('Parsed guide facts changed. Compare with published tables.')
