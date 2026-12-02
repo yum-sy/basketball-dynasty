@@ -2283,7 +2283,7 @@ if ("serviceWorker" in navigator)
   );
 async function init() {
   const openGame = new URL(location.href);
-  if (openGame.searchParams.get("play") === "clubhouse") {
+  if (["clubhouse","broadcast"].includes(openGame.searchParams.get("play"))) {
     openGame.searchParams.delete("play");
     location.replace(openGame.href);
     return;

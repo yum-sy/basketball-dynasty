@@ -23,3 +23,9 @@
   .match-controls, .match-sheets { display: grid; grid-template-columns: repeat(auto-fit,minmax(7rem,1fr)); }
   .match-controls button, .match-sheets button, .match-tactics select { min-height: 44px; padding: .25rem; }
 }
+.live-match .score>div:first-child::before,.live-match .score>div:last-child::before{
+  content:"";display:inline-block;vertical-align:middle;width:8px;height:10px;margin-right:4px;
+  background:#258979;box-shadow:inset 0 2px #a5dcc3;
+}
+.live-match .score>div:last-child::before{background:#bd514b;box-shadow:inset 0 2px #efb29b}
+.live-match .watch-mode::after{content:"▾";font-size:.8em}
