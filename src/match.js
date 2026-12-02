@@ -36,6 +36,7 @@ const blankStats = () => ({
 const messages = {
   make: '야투 성공',
   miss: '수비 리바운드',
+  teamBoard: '아웃 오브 바운즈 · 팀 리바운드',
   offReb: '공격 리바운드',
   steal: '스틸',
   turnover: '공격권 상실',
@@ -419,14 +420,21 @@ export function possession(s, m) {
           );
         const rebSide = offensive ? k : d,
           bigs = active[rebSide].slice(2);
-        const rebounder = choose(s, random(s) < boards.bigShare ? bigs : active[rebSide]);
-        m.box[rebSide][rebounder.id].reb++;
+        const teamBoard = m.clock === 0 || random(s) < boards.teamShare;
+        if (teamBoard) {
+          m.teamRebounds ??= [0, 0];
+          m.teamRebounds[rebSide]++;
+          dead = true;
+        } else {
+          const rebounder = choose(s, random(s) < boards.bigShare ? bigs : active[rebSide]);
+          m.box[rebSide][rebounder.id].reb++;
+          if (offensive) m.box[k][rebounder.id].oreb++;
+        }
         if (offensive) {
-          m.box[k][rebounder.id].oreb++;
           change = false;
           remainingClock = 14;
         }
-        if (!fouled) event = blocked ? 'block' : offensive ? 'offReb' : 'miss';
+        if (!fouled) event = blocked ? 'block' : teamBoard ? 'teamBoard' : offensive ? 'offReb' : 'miss';
       } else {
         dead = dead || m.clock <= 120;
       }

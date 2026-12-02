@@ -18,8 +18,8 @@ export const matchBalance = {
   },
   pace: {
     min: 2,
-    fast: 4,
-    normal: 7,
+    fast: 4.5,
+    normal: 7.5,
     spread: 12,
     tempo: 2,
     transition: 2,
@@ -40,7 +40,7 @@ export const matchBalance = {
     offensiveFoul: 0.42,
   },
   selection: {
-    three: 0.31,
+    three: 0.352,
     shooterNeutral: 0.34,
     preference: 0.48,
     fiveOut: 0.22,
@@ -123,5 +123,6 @@ export const matchBalance = {
     min: 0.09,
     max: 0.45,
     bigShare: 0.71,
+    teamShare: 0.085,
   },
 };
