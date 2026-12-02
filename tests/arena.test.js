@@ -32,6 +32,13 @@ test("sideline camera follows the other end after halftime; reduced motion holds
     const latePan = draw(3, 520, .9, false);
     const left = draw(5, 540, 1, true);
     assert(right > earlyPan && earlyPan > latePan && latePan > left);
+    const made = {...event,quarter:1};
+    const next = {...made,side:1,playerId:"next"};
+    const tracking = {};
+    arena(canvas,{last:made,events:[made]},1,{time:1000,camera:tracking,reducedMotion:false});
+    const basket = canvas.pans.at(-1);
+    arena(canvas,{last:next,events:[made,next]},0,{time:1100,camera:tracking,reducedMotion:false});
+    assert.equal(canvas.pans.at(-1),basket,"Keep the scoring basket framed as the other team retrieves the ball");
     assert.equal(canvas.width, 480);
     assert.equal(canvas.height, 220);
   } finally {

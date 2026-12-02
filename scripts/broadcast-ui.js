@@ -39,7 +39,7 @@ try {
     window.seenEvents=new Set();
     const sample=()=>{
       const board=document.querySelector(".live-match");
-      if(board?.dataset.watchMode==="CLUTCH" && Number(board.dataset.watchEvent)>0)
+      if(board?.dataset.watchMode==="CLUTCH" && board.dataset.watchDetailed==="true" && Number(board.dataset.watchEvent)>0)
         window.seenEvents.add(Number(board.dataset.watchEvent));
     };
     new MutationObserver(sample).observe(document.querySelector("main"),{subtree:true,attributes:true,childList:true});

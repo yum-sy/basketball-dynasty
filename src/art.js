@@ -350,7 +350,15 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
   const ballPoint = project(worldX(frame.ball.x),frame.ball.y);
   // Offset a carried ball toward the open dribbling hand in screen space.
   if(frame.holder) ballPoint[0] += (frame.holder.side ? -1 : 1)*(switchedEnds ? -1 : 1)*9;
-  const halfCenter = project(worldX(side ? .24 : .76), .5)[0];
+  let attackingHalf = side ? .24 : .76;
+  if (previous && previous.quarter === event?.quarter && previous.side !== side) {
+    // Hold the basket through the inbound, then pan with the outlet up the floor.
+    const advance = side ? 1-frame.ball.x : frame.ball.x;
+    const blend = Math.max(0, Math.min(1, (advance-.12)/.43));
+    const eased = blend*blend*(3-2*blend);
+    attackingHalf = (1-attackingHalf)*(1-eased) + attackingHalf*eased;
+  }
+  const halfCenter = project(worldX(attackingHalf), .5)[0];
   const focus = Math.max(ballPoint[0]-112, Math.min(ballPoint[0]+112, halfCenter*.65 + ballPoint[0]*.35));
   const target = Math.max(0, Math.min(arenaWidth-shotWidth, focus - shotWidth/2));
   const time = options.time ?? performance.now();
