@@ -121,3 +121,26 @@ body.reduced *,body.reduced *:before,body.reduced *:after{animation:none!importa
 .language-switch label{display:flex;align-items:center;justify-content:center;gap:7px;flex:1;min-height:44px;cursor:pointer;border:2px solid var(--ink);background:var(--panel);box-shadow:2px 2px var(--ink)}
 .language-switch label:has(:checked){background:var(--orange);font-weight:700}
 .language-switch input{accent-color:var(--ink)}
+.club-strip,.club-strip>div{display:flex;align-items:center;gap:12px}.club-strip{justify-content:space-between;color:var(--cream);margin-bottom:8px}
+.club-strip h1{font-size:25px}.club-strip>div>span{font-size:12px;color:var(--mint)}.club-strip .metric{display:flex;align-items:center;gap:5px;padding:3px 7px;background:#132b35}.club-strip .metric b{font-size:17px}
+.tabs .more-tab,.tabs .short-nav{display:none}
+.office{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(230px,1fr);gap:8px;color:var(--cream)}
+.office .fixture{grid-row:span 2;position:relative;min-width:0}.regular-fixture{display:grid;grid-template-columns:minmax(0,1fr) 36%;background:#173c42;border:2px solid #819b86;overflow:hidden}
+.regular-fixture h2,.fixture-info{grid-column:1;z-index:1;padding:10px 14px}.regular-fixture h2,.office-notes h2{font-size:15px;line-height:1.25;background:#254b50;color:#c9e8cc}
+.fixture-info{padding-top:4px}.fixture-round{font-size:13px;color:#b5d3bd}.fixture-teams{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:#fff1c3;font-size:clamp(18px,2vw,26px);line-height:1.2;margin:9px 0 12px}.fixture-teams small{color:#b1c9b4}
+.fixture-actions{display:flex;flex-wrap:wrap;gap:6px}.fixture-art{grid-column:2;grid-row:1 / span 2;width:100%;height:100%;min-height:0;object-fit:cover;image-rendering:pixelated;border-left:2px solid #41645e}
+.office-stats{display:flex;gap:1px;background:#738479;border:2px solid #112934}.office-stats>.metric{flex:1}.office-stats .metric b{font-size:18px}.office-notes{border:2px solid #112934;background:var(--panel);color:var(--ink)}.office-notes h2{padding:6px 10px}.office-ledger{display:grid;grid-template-columns:1fr 1fr;column-gap:12px;padding:2px 10px}.office-ledger .lineItem{padding:4px 0;font-size:13px}.office>.panel{grid-column:1/-1;margin:0}
+@media(max-width:700px){
+ body.in-game{height:100vh;height:100dvh;min-height:0;overflow:hidden}
+ body.in-game>header{min-height:37px;height:37px;padding:0 8px}body.in-game header .quiet{min-height:32px}body.in-game>footer{display:none}
+ .in-game main{width:100%;margin:0;min-height:0;display:flex;flex-direction:column;flex:1;padding:0 6px}
+ .club-strip{flex:none;margin:0;min-height:39px;gap:4px}.club-strip>div{gap:5px}.club-strip h1{font-size:17px}.club-strip>div>span{display:none}.club-strip .compact{min-height:32px;padding:2px 6px;font-size:12px}
+ .club-strip .metric small{font-size:11px}.club-strip .metric b{font-size:15px}
+ .game-page{order:1;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 1px 4px;scrollbar-width:thin}
+ .in-game .tabs{order:2;flex:none;position:relative;top:auto;margin:0 -6px;overflow:visible;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;padding:2px 3px max(2px,env(safe-area-inset-bottom));border:0;border-top:2px solid #dc9c62}
+ .tabs a.primary-tab,.tabs .more-tab{display:flex;flex-direction:column;gap:1px;justify-content:center;min-height:47px;padding:1px 0;border:0;font-size:12px;line-height:1.2}
+ .tabs .more-tab{grid-column:5;grid-row:1;background:var(--deep);color:var(--cream);box-shadow:none}.more-tab b{font-size:14px;height:18px}
+ .tabs a.secondary-tab,.tabs .full-nav{display:none}.tabs .short-nav{display:inline}.tabs.show-more .secondary-tab{display:flex;background:#284b53;min-height:43px;grid-row:1;padding:2px;white-space:normal;text-align:center;flex-direction:column;font-size:12px;line-height:1.1}.tabs.show-more .secondary-tab[aria-current]{background:var(--orange)}.tabs.show-more .primary-tab,.tabs.show-more .more-tab{grid-row:2}.tabs .more-tab[aria-expanded=true]{color:var(--orange)}
+ .office{display:flex;flex-direction:column;gap:5px}.regular-fixture{grid-template-columns:minmax(0,1fr) 27%}.regular-fixture h2{padding:5px 8px}.fixture-info{padding:4px 8px 8px}.fixture-round{font-size:12px}.fixture-teams{font-size:18px;margin:5px 0 8px}.fixture-actions>*{min-height:40px;font-size:13px;padding:4px 7px}.office-stats .metric{padding:4px 7px}.office-stats .metric b{font-size:16px}.office-notes h2{padding:4px 8px}
+ .game-page .panel{padding:9px}.game-page .panel h2{font-size:18px;margin-bottom:6px;padding-bottom:4px}.game-page .lineItem{padding:4px 0}.game-page .space,.game-page .panel+.panel{margin-top:7px}.game-page .field{margin:5px 0;gap:2px}.game-page .actions,.game-page .controls{gap:5px}
+}

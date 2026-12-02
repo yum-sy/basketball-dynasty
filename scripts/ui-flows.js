@@ -34,8 +34,10 @@ try {
     page.locator(`[data-act="${name}"]${attributes}`).first();
   const click = (name, attributes = "") => action(name, attributes).click();
   const nav = async (screen) => {
-    await page.locator(`nav a[href$="/${screen}"]`).click();
-    await page.locator(`nav a[aria-current][href$="/${screen}"]`).waitFor();
+    const target = page.locator(`nav a[href$="/${screen}"]`);
+    if (!(await target.isVisible())) await page.locator(".more-tab").click();
+    await target.click();
+    await page.locator(`main[data-screen="${screen}"]`).waitFor();
   };
   const dismiss = () => page.locator(".dialoghead button").click();
   await page.goto(server.resolvedUrls.local[0]);

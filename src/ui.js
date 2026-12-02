@@ -76,6 +76,7 @@ const list = (label, value) =>
 const link = (page, label) =>
   `<a class="button" href="#${state.mode}/${page}">${h(label)}</a>`;
 const pending = () => state?.pending?.length || 0;
+let playOnArrival = false;
 let state = null,
   saves = {},
   page = "home",
@@ -198,8 +199,19 @@ function route() {
   if (state && machine === "special" && !specialOptions(state))
     machine = "general";
   render();
+  if (playOnArrival && state?.match && page === "match") {
+    playOnArrival = false;
+    watching = true;
+    void tick();
+  } else playOnArrival = false;
 }
 function render() {
+  document.body.classList.toggle("in-game", !!state);
+  const main = $("main");
+  const sameScreen = main.dataset.screen === page && main.dataset.mode === state?.mode;
+  const scrollTop = sameScreen ? main.querySelector(".game-page")?.scrollTop ?? 0 : 0;
+  main.dataset.screen = state ? page : "title";
+  main.dataset.mode = state?.mode ?? "";
   if (!state) {
     $("main").innerHTML = homeTitle();
     translateTree($("main"));
@@ -209,7 +221,13 @@ function render() {
   const links = Object.entries(screens).filter(
     ([k]) => isCareer() || !["club", "achievements", "training"].includes(k),
   );
-  const heading = `<div class="topline"><div><span class="tag">${isCareer() ? "CAREER MODE" : "LEGENDARY SEASON"} / ${h(phaseName[state.phase])}</span><h1>${h(teamLabel(state.team))} <span style="font-size:.55em">감독실</span></h1></div><div class="actions">${isCareer() ? metric("가챠 코인", num(state.coins)) : metric("도전 경기", state.games)}${btn("title", "모드 선택")}</div></div><nav class="tabs" aria-label="구단 메뉴">${links.map(([k, label]) => `<a href="#${state.mode}/${k}" ${page === k ? 'aria-current="page"' : ""}>${label}</a>`).join("")}</nav>`;
+  const primary = ["home","match","roster","gacha"];
+  const navigation = links.map(([key,label]) => {
+    const secondary = !primary.includes(key);
+    const short = key === "home" && getLanguage() === "en" ? "Office" : label;
+    return `<a class="${secondary ? "secondary-tab" : "primary-tab"}" href="#${state.mode}/${key}" ${page===key?'aria-current="page"':""}><span class="full-nav">${h(label)}</span><span class="short-nav">${h(short)}</span></a>`;
+  }).join("");
+  const heading = `<div class="club-strip"><div><h1>${h(teamLabel(state.team))}</h1><span>${h(modeName[state.mode])}</span></div><div>${isCareer() ? metric("가챠 코인",num(state.coins)) : metric("도전 경기",state.games)}${btn("title","모드 선택","compact")}</div></div><nav class="tabs" aria-label="구단 메뉴">${navigation}<button class="more-tab" type="button" data-act="moreNav" aria-expanded="false"><b aria-hidden="true">•••</b><span>더보기</span></button></nav>`;
   const pages = {
     home: dashboard,
     match: matchScreen,
@@ -221,13 +239,9 @@ function render() {
     records: recordsScreen,
     achievements: achievementsScreen,
   };
-  $("main").innerHTML = heading + pages[page]();
-  translateTree($("main"));
-  const selected = $("main").querySelector(".tabs [aria-current]");
-  if (selected) {
-    const tabs = selected.parentElement;
-    if (tabs.scrollWidth > tabs.clientWidth) tabs.scrollLeft = selected.offsetLeft - tabs.offsetLeft - (tabs.clientWidth - selected.offsetWidth) / 2;
-  }
+  main.innerHTML = heading + `<div class="game-page">${pages[page]()}</div>`;
+  translateTree(main);
+  main.querySelector(".game-page").scrollTop = scrollTop;
   art($("main"));
 }
 function dashboard() {
@@ -237,7 +251,11 @@ function dashboard() {
     ? list("스페셜 머신", theme.label + " · " + theme.remaining + "경기")
     : "";
 
-  return `<div class="metrics">${metric("시즌", isCareer() ? seasonLabel(state.season) : "도전 시즌")}${metric("진행 경기", state.games + " / " + cap)}${metric("전적", state.wins + "승 " + state.losses + "패")}${metric("순위", ranking(state).indexOf(state.team) + 1 + " / 30")}${isCareer() ? metric("운영 자금", num(state.money) + " M") : metric("타워", num(state.towerFloor ?? state.floor ?? 0) + " / 15")}</div><div class="two space"><section class="panel"><span class="tag">MATCH CENTER</span><h2>다음 경기</h2>${matchPanel()}<canvas class="court space" data-arena="preview" aria-label="다음 경기 코트"></canvas></section>${panel("구단 현황", themeNote + list("선수단", state.roster.length + "명") + list("부상 선수", state.roster.filter((p) => p.injury > 0).length + "명") + list("영입 결정 대기", pending() + "명") + list("공격 전술", tacticLabels[state.tactics.offense] ?? state.tactics.offense) + list("수비 전술", tacticLabels[state.tactics.defense] ?? state.tactics.defense) + `<div class="actions space">${link("roster", "선수단 보기")}${link("gacha", "선수 영입")}</div>`)}</div>${isCareer() ? eventPanel() : ""}`;
+  const standard = !pending() && !state.reward && !["offseason","ended"].includes(state.phase);
+  const season = isCareer() ? seasonLabel(state.season) : "도전 시즌";
+  const gameCard = standard ? `<div class="fixture-info"><span class="fixture-round">${h(fixture())}</span><div class="fixture-teams"><b>${h(teamLabel(state.team))}</b><small>vs</small><b>${h(teamLabel(state.opponent))}</b></div><div class="fixture-actions">${btn("openmatch",state.match?"경기 이어보기":"경기 시작 →","primary",'data-autoplay="true"')}${link("tactics","전술 설정")}</div>${scoutInfo()}</div><canvas class="fixture-art" data-arena="preview" aria-label="다음 경기 코트"></canvas>` : matchPanel();
+  return `<div class="office"><section class="fixture ${standard?"regular-fixture":"panel"}"><h2>다음 경기</h2>${gameCard}</section><div class="office-stats">${metric("전적",state.wins+"승 "+state.losses+"패")}${metric("순위",ranking(state).indexOf(state.team)+1+" / 30")}${metric("진행 경기",state.games+" / "+cap)}</div><section class="office-notes"><h2>구단 현황</h2><div class="office-ledger">${list("시즌",season)}${isCareer()?list("운영 자금",num(state.money)+" M"):list("타워",num(state.floor??0)+" / 15")}${list("선수단",state.roster.length+"명")}${list("부상 선수",state.roster.filter(p=>p.injury>0).length+"명")}${themeNote}</div></section>${isCareer()?eventPanel():""}</div>`;
+
 }
 function seasonLabel(year) {
   return Number.isInteger(year)
@@ -1433,6 +1451,12 @@ async function click(a) {
     settings();
     return;
   }
+  if (act === "moreNav") {
+    const nav = a.closest("nav");
+    const open = nav.classList.toggle("show-more");
+    a.setAttribute("aria-expanded",String(open));
+    return;
+  }
   if (act === "title") {
     go("home");
     return;
@@ -1513,6 +1537,7 @@ async function click(a) {
   if (!state) return;
   if (act === "openmatch") {
     if (!state.match && !(await apply("startMatch", {}, false))) return;
+    playOnArrival = a.dataset.autoplay === "true";
     go(state.mode + "/match");
     playSound("whistle");
     return;

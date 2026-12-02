@@ -1,5 +1,6 @@
 // User-interface strings. Dynamic basketball terms are translated by the game catalog.
 export const uiMessages = {
+  "더보기": "More",
   "데이터 프로필":"Data profile",
   "도전 시작 →":"Start run →",
   "바스켓볼 다이너스티 · 감독실":"Basketball Dynasty · Coach’s Office",
