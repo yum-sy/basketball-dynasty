@@ -66,6 +66,8 @@ try {
   await click("draw", '[data-count="10"]');
   await click("reveal", '[data-index="3"]');
   await click("revealAll");
+  assert.equal(await page.locator(".scoutSheet").count(),1);
+  assert.equal(await page.locator(".scoutStat").count(),6);
   for (let remaining = 10; remaining; remaining--) {
     const canSign = action("sign", "[data-choice=sign]");
     await (
@@ -73,8 +75,7 @@ try {
     ).click();
     await page.waitForFunction(
       (n) =>
-        document.querySelectorAll('[data-act="sign"][data-choice="pass"]')
-          .length === n,
+        Number(document.querySelector(".recruitDesk")?.dataset.remaining ?? 0) === n,
       remaining - 1,
     );
   }
@@ -160,7 +161,8 @@ try {
   assert.equal(await page.locator("#quickDefense, [data-act=timeout]").count(), 0);
   await click("skip");
   await click("reward", "[data-choice=draw]");
-  await click("revealAll");
+  await page.locator(".scoutSheet").waitFor();
+  assert.equal(await page.locator(".traySlot").count(),1);
   await click("sign", "[data-choice=exchange]");
   await nav("home");
   for (const width of [360, 768, 1180]) {

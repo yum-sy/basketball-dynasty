@@ -40,13 +40,16 @@ try {
   await act('start').click();
   await page.locator('a[href="#career/gacha"]').first().click();
   await page.locator('[data-act="draw"][data-count="10"]').click();
+  await page.locator('[data-act="reveal"][data-index="3"]').click();
+  const firstName=await page.locator('.scoutPlayer h3').innerText();
   const firstResult=await act('sign').getAttribute('data-index');
   await page.reload({waitUntil:'networkidle'});
   assert.equal(await act('sign').getAttribute('data-index'),firstResult);
+  assert.equal(await page.locator('.scoutPlayer h3').innerText(),firstName);
   for(let i=0;i<10;i++){
     const pass=page.locator('[data-act="sign"][data-choice="pass"]').first();
     await pass.click();
-    await page.waitForFunction(n=>document.querySelectorAll('[data-act="sign"][data-choice="pass"]').length===n,9-i);
+    await page.waitForFunction(n=>Number(document.querySelector(".recruitDesk")?.dataset.remaining ?? 0)===n,9-i);
   }
   await act('title').click();
   await page.locator('[data-act="choose"][data-mode="legendary"]').click();

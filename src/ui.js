@@ -1,5 +1,6 @@
 import "./match-ui.css";
 import "./roster-ui.css";
+import "./gacha.css";
 import {getLanguage,setLanguage,localize,translateTree} from "./i18n.js";
 import { translateGame } from "./game-locale.js";
 import { currentTax, fanMetrics } from "./finance.js";
@@ -1114,115 +1115,296 @@ function poolOptions() {
   });
 }
 let revealState = null;
-function animateDraw() {
-  const queued = state.pending;
-  if (!queued.length || reduced) {
-    revealState = null;
-    return;
-  }
+const scoutingText = (ko, en) => (getLanguage() === "ko" ? ko : en);
+const capsuleKey = () => "bd-capsule-tray-" + state.mode;
+const pendingKey = () =>
+  JSON.stringify([
+    state.team,
+    state.season,
+    state.rng,
+    state.pending.map((p) => p.id),
+  ]);
+function rememberTray() {
+  if (!revealState) return;
+  revealState.key = pendingKey();
+  try {
+    localStorage.setItem(
+      capsuleKey(),
+      JSON.stringify({ ...revealState, animate: false }),
+    );
+  } catch {}
+}
+function currentTray() {
+  const key = pendingKey();
+  if (revealState?.key === key && revealState.mode === state.mode)
+    return revealState;
+  try {
+    const old = JSON.parse(localStorage.getItem(capsuleKey()));
+    if (
+      old?.key === key &&
+      old.mode === state.mode &&
+      Array.isArray(old.slots) &&
+      old.slots.length === pending() &&
+      old.slots.includes(old.selected) &&
+      Array.isArray(old.opened)
+    ) {
+      revealState = old;
+      return old;
+    }
+  } catch {}
+  return freshTray(false);
+}
+function freshTray(animate) {
+  const slots = state.pending.map((_, i) => i + 1);
   revealState = {
     mode: state.mode,
-    opened: new Set(),
-    slots: queued.map((_, i) => i + 1),
-    size: queued.length,
+    size: slots.length,
+    slots,
+    selected: slots[0],
+    opened: [slots[0]],
+    animate,
   };
-  render();
-  playSound("coin");
-  const current = revealState;
-  for (const [delay, name] of [
-    [160, "lever"],
-    [380, "capsule"],
-  ])
-    setTimeout(() => {
-      if (current === revealState && page === "gacha" && pending())
-        playSound(name);
-    }, delay);
-  setTimeout(() => {
-    if (revealState !== current || !pending() || page !== "gacha") return;
-    current.opened.add(current.slots[0]);
-    playSound("reveal");
-    render();
-  }, 670);
+  rememberTray();
+  return revealState;
 }
-function pendingMachine() {
-  const tray = revealState?.mode === state.mode ? revealState : null;
-  if (!tray) return '<div class="machine"><canvas data-machine></canvas></div>';
-  const capsules = tray.slots
+function animateDraw() {
+  if (!pending()) return;
+  freshTray(!reduced);
+  playSound("coin");
+  if (!reduced) playSound("capsule");
+  render();
+}
+function openCapsule(index, all = false) {
+  const tray = currentTray(),
+    slot = tray.slots[index];
+  if (!slot) return;
+  const first = !tray.opened.includes(slot);
+  tray.opened = all ? [...tray.slots] : [...new Set([...tray.opened, slot])];
+  tray.selected = slot;
+  tray.animate = first && !all && !reduced;
+  rememberTray();
+  if (first || all) playSound("reveal");
+  render();
+  document
+    .querySelector('.recruitTray [aria-pressed="true"]')
+    ?.focus({ preventScroll: true });
+}
+function pendingMachine(tray) {
+  const pills = tray.slots
     .map((slot, i) => {
-      const opened = tray.opened.has(slot);
+      const current = slot === tray.selected,
+        open = tray.opened.includes(slot);
       const guarantee =
         tray.size === 10 && slot >= 9
-          ? slot === 9
-            ? "루키 보장"
-            : "전성기 보장"
+          ? localize(slot === 9 ? "루키 보장" : "전성기 보장")
           : "";
+      const label =
+        (getLanguage() === "en" ? "Capsule " + slot : slot + "번 캡슐") +
+        (open ? " · " + localize(state.pending[i].name) : "") +
+        (guarantee ? " · " + guarantee : "");
       return btn(
         "reveal",
-        `<span aria-hidden="true" class="capsuleIcon"></span><small>${h(guarantee || "#" + slot)}</small>`,
-        "capsule " + (opened ? "opened" : ""),
-        `data-index="${i}" aria-label="${slot}번 캡슐 ${opened ? "개봉 완료" : "열기"}" ${opened ? "disabled" : ""}`,
+        '<i class="miniEgg" aria-hidden="true"></i><span>' +
+          String(slot).padStart(2, "0") +
+          "</span>",
+        "traySlot" + (open ? " isOpen" : "") + (current ? " selected" : ""),
+        'data-index="' +
+          i +
+          '" aria-label="' +
+          h(label) +
+          '" title="' +
+          h(label) +
+          '" aria-pressed="' +
+          current +
+          '"',
       );
     })
     .join("");
-  return `<div class="machine machinePlay"><canvas data-machine></canvas><span aria-hidden="true" class="dropBall"></span></div><div class="tray">${capsules}</div><div class="actions">${btn("revealAll", "전체 즉시 공개", "primary")}</div>`;
+  const unseen = tray.slots.some((slot) => !tray.opened.includes(slot));
+  const guarantees =
+    tray.size === 10
+      ? '<span class="trayGuarantees">' +
+        scoutingText(
+          "09 루키 · 10 전성기 보장",
+          "09 Rookie · 10 Prime guaranteed",
+        ) +
+        "</span>"
+      : "";
+  const remaining = scoutingText("남은 영입 결정", "Decisions left");
+  return (
+    '<div class="trayHead"><h2>' +
+    scoutingText("영입 캡슐", "Recruitment capsules") +
+    "</h2><span>" +
+    remaining +
+    " <b>" +
+    pending() +
+    "</b></span></div>" +
+    '<div class="recruitTray" role="group" aria-label="' +
+    scoutingText("캡슐 선택", "Choose capsule") +
+    '">' +
+    pills +
+    "</div>" +
+    (tray.size > 1
+      ? '<div class="trayFoot">' +
+        guarantees +
+        btn(
+          "revealAll",
+          scoutingText("전체 즉시 공개", "Reveal all"),
+          "compact",
+          unseen ? "" : "disabled",
+        ) +
+        "</div>"
+      : "")
+  );
 }
 
-function results() {
-  return state.pending
-    .map((p, i) => {
-      if (
-        revealState?.mode === state.mode &&
-        !revealState.opened.has(revealState.slots[i])
-      )
-        return "";
-      const owned = state.roster.find((v) => v.identityId === p.identityId);
-      const releaseOptions = state.roster
-        .map(
-          (r) =>
-            '<option value="' +
-            h(r.id) +
-            '">' +
-            h(r.name) +
-            " · " +
-            h(r.pos) +
-            (isCareer()
-              ? " · 보상금 " + num(r.salary * r.years * 0.5) + " M"
-              : "") +
-            "</option>",
-        )
-        .join("");
-      return panel(
-        p.name,
-        `<div class="player"><canvas data-person="${h(p.identityId)}"></canvas><b>${h(p.pos)} · OVR ${num(p.ovr)}</b></div><p>${h(teamLabel(p.team))} · ${h(p.year)} · ${h(versionName[p.version])}${p.legendary ? " · 명예의 전당" : ""}</p>${!owned && isCareer() ? field("연봉 " + num(salaryFor(p.ovr)) + " M · 계약 기간", "years" + i, select(["1", "2", "3", "4"], "1")) : ""}${!owned && state.roster.length >= 12 ? field("영입 시 방출할 선수", "release" + i, releaseOptions) : ""}${!isCareer() ? field("교환 성장 대상", "target" + i, playerOptions()) : ""}<div class="actions space">${(owned
-          ? [
-              ["star", "별 강화"],
-              ["replace", "시즌 버전 교체"],
-            ]
-          : [["sign", "선수 영입"]]
-        )
-          .concat(isCareer() ? [] : [["exchange", "성장 보상 교환"]], [
-            ["pass", "영입 포기"],
-          ])
-          .map(([a, label]) =>
-            btn(
-              "sign",
-              label,
-              a === "sign" ? "primary" : "",
-              `data-index="${i}" data-choice="${a}" ${a === "star" && owned?.stars >= 5 ? "disabled" : ""}`,
-            ),
-          )
-          .join("")}</div>`,
-        "pending",
+function results(tray) {
+  const i = tray.slots.indexOf(tray.selected),
+    p = state.pending[i];
+  const owned = state.roster.find((v) => v.identityId === p.identityId);
+  const releaseOptions = state.roster
+    .map((r) => {
+      const cost = isCareer()
+        ? " · " +
+          scoutingText("보상금", "Release cost") +
+          " " +
+          localize(num(r.salary * r.years * 0.5) + " M")
+        : "";
+      return (
+        '<option value="' +
+        h(r.id) +
+        '">' +
+        h(localize(r.name) + " · " + localize(r.pos) + cost) +
+        "</option>"
       );
     })
     .join("");
+  const stats = [
+    ["insideScoring", "마무리", "Finishing"],
+    ["threePoint", "외곽슛", "Three-point shot"],
+    ["passing", "패스", "Passing"],
+    ["perimeterDefense", "외곽 수비", "Perimeter defense"],
+    ["defensiveRebound", "수비 리바운드", "Def. rebounding"],
+    ["speed", "속도", "Speed"],
+  ]
+    .map(([key, ko, en]) => {
+      const value = p.attributes?.[key];
+      return (
+        '<div class="scoutStat"><span>' +
+        scoutingText(ko, en) +
+        "</span><b>" +
+        num(value) +
+        '</b><i aria-hidden="true"><em style="width:' +
+        Math.max(0, Math.min(100, Number(value) || 0)) +
+        '%"></em></i></div>'
+      );
+    })
+    .join("");
+  const details =
+    '<details class="scoutDetails"><summary>' +
+    scoutingText("상세 스카우팅 기록", "Full scouting report") +
+    "</summary>" +
+    list("나이 / 신장", num(p.age) + " / " + num(p.height) + " cm") +
+    (p.styles?.length
+      ? list("플레이 스타일", p.styles.map((k) => localize(k)).join(", "))
+      : "") +
+    (p.awards?.length
+      ? list("수상", p.awards.map((k) => localize(k)).join(", "))
+      : "") +
+    (p.legendary
+      ? list("명예의 전당", p.passive?.name ?? p.passive ?? "헌액")
+      : "") +
+    Object.entries(p.attributes ?? {})
+      .map(([key, v]) => list(attrNames[key] ?? key, num(v)))
+      .join("") +
+    evidenceDetails(p) +
+    "</details>";
+  const actions = (
+    owned
+      ? [
+          ["star", "별 강화"],
+          ["replace", "시즌 버전 교체"],
+        ]
+      : [["sign", "선수 영입"]]
+  ).concat(isCareer() ? [] : [["exchange", "성장 보상 교환"]], [
+    ["pass", "영입 포기"],
+  ]);
+  const controls =
+    (!owned && isCareer()
+      ? field(
+          "연봉 " + num(salaryFor(p.ovr)) + " M · 계약 기간",
+          "years" + i,
+          select(["1", "2", "3", "4"], "1"),
+        )
+      : "") +
+    (!owned && state.roster.length >= 12
+      ? field("영입 시 방출할 선수", "release" + i, releaseOptions)
+      : "") +
+    (!isCareer()
+      ? field("교환 성장 대상", "target" + i, playerOptions())
+      : "") +
+    '<div class="scoutActions">' +
+    actions
+      .map(([choice, label], n) =>
+        btn(
+          "sign",
+          label,
+          n === 0 ? "primary" : "",
+          'data-index="' +
+            i +
+            '" data-choice="' +
+            choice +
+            '" ' +
+            (choice === "star" && owned.stars >= 5 ? "disabled" : ""),
+        ),
+      )
+      .join("") +
+    "</div>";
+  const animate = tray.animate && !reduced;
+  tray.animate = false;
+  const shell =
+    '<div class="shellStage" aria-hidden="true"><div class="capsuleHalf capTop"></div><div class="capsuleHalf capBottom"></div></div>';
+  const version = localize(versionName[p.version] ?? p.version);
+  const seasonTags = [localize(teamLabel(p.team)), p.year, localize(p.pos)]
+    .map((t) => "<span>" + h(t) + "</span>")
+    .join("");
+  return (
+    '<article class="scoutSheet ' +
+    (animate ? "unseal" : "") +
+    '" data-version="' +
+    h(p.version) +
+    '">' +
+    shell +
+    '<div class="scoutPaper"><div class="scoutHeading"><span>' +
+    scoutingText("스카우팅 보고서", "Scouting report") +
+    "</span><b>" +
+    h(version) +
+    "</b></div>" +
+    '<div class="scoutPlayer"><canvas data-person="' +
+    h(p.identityId) +
+    '" aria-hidden="true"></canvas><div><h3>' +
+    h(p.name) +
+    "</h3><p>" +
+    seasonTags +
+    '</p></div><div class="scoutRating"><small>' +
+    scoutingText("종합", "OVR") +
+    "</small><strong>" +
+    num(p.ovr) +
+    "</strong></div></div>" +
+    '<div class="scoutStats">' +
+    stats +
+    "</div>" +
+    details +
+    '<div class="scoutDecision">' +
+    controls +
+    "</div></div></article>"
+  );
 }
 function gachaScreen() {
-  if (pending())
-    return (
-      panel("캡슐 영입 결과 · " + pending() + "명", pendingMachine()) +
-      results()
-    );
+  if (pending()) {
+    const tray=currentTray();
+    return '<section class="panel recruitDesk" data-remaining="'+pending()+'">'+pendingMachine(tray)+results(tray)+'</section>';
+  }
   if (!isCareer())
     return panel(
       "상대 구단 영입",
@@ -1738,22 +1920,19 @@ async function click(a) {
   }
   if (act === "draw") {
     if (
-      await apply("draw", { ...poolOptions(), count: Number(a.dataset.count) })
+      await apply("draw", { ...poolOptions(), count: Number(a.dataset.count) }, false)
     ) {
       animateDraw();
     }
     return;
   }
   if (act === "revealAll") {
-    revealState = null;
-    playSound("reveal");
-    render();
+    const tray=currentTray();
+    openCapsule(tray.slots.indexOf(tray.selected),true);
     return;
   }
-  if (act === "reveal" && revealState) {
-    revealState.opened.add(revealState.slots[Number(a.dataset.index)]);
-    playSound("reveal");
-    render();
+  if (act === "reveal") {
+    openCapsule(Number(a.dataset.index));
     return;
   }
   if (act === "sign") {
@@ -1773,7 +1952,15 @@ async function click(a) {
     ) {
       if (revealState) {
         revealState.slots.splice(index, 1);
-        if (!pending()) revealState = null;
+        if (pending()) {
+          revealState.selected=revealState.slots[Math.min(index,revealState.slots.length-1)];
+          revealState.animate=!revealState.opened.includes(revealState.selected)&&!reduced;
+          if(!revealState.opened.includes(revealState.selected))revealState.opened.push(revealState.selected);
+          rememberTray();
+        } else {
+          try {localStorage.removeItem(capsuleKey());} catch {}
+          revealState=null;
+        }
       }
       render();
       toast("영입 결정을 저장했습니다.");
