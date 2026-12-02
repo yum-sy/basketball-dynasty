@@ -1,0 +1,140 @@
+import profile from './profile.js';
+import { attributes, positions, teams, positionWeights, gachaBalance as balance } from '../data/balance.js';
+export { attributes, positions, teams };
+const groups = [[0,6],[6,9],[9,13],[13,15],[15,19],[19,20]];
+export function overall(attrs, pos) {
+  return Math.round(groups.reduce((sum,[start,end],i) => {
+    const mean = attributes.slice(start,end).reduce((n,k) => n + attrs[k],0)/(end-start);
+    return sum + mean*positionWeights[pos][i]/100;
+  },0));
+}
+const styleTests = {
+  scorer:a=>a.insideScoring>=80, shooter:a=>a.threePoint>=78, slasher:a=>a.driving>=77,
+  playmaker:a=>a.passing>=77, post:a=>a.postScoring>=78, defender:a=>a.perimeterDefense>=78,
+  rim:a=>a.block>=78, rebounder:a=>a.defensiveRebound>=78, twoWay:a=>a.insideScoring>=75&&a.perimeterDefense>=75,
+  stretch:a=>a.threePoint>=75&&a.defensiveRebound>=75, sixth:a=>a.insideScoring>=72&&a.stamina<75,
+  allRound:a=>[a.passing,a.insideScoring,a.defensiveRebound,a.perimeterDefense].every(n=>n>=72)
+};
+const labels = {
+  scorer:'득점원',shooter:'3점 슈터',slasher:'슬래셔',playmaker:'플레이메이커',post:'포스트 스코어러',
+  defender:'수비 전문가',rim:'림 프로텍터',rebounder:'리바운더',twoWay:'투웨이',stretch:'스트레치 빅맨',sixth:'식스맨형',allRound:'올라운더',
+  allStar:'올스타',allNBA:'올 리그 팀',scoringLeader:'득점왕',reboundLeader:'리바운드왕',assistLeader:'어시스트왕',stealLeader:'스틸왕',blockLeader:'블록왕',
+  rookie:'신인왕',sixthAward:'식스맨상',improved:'기량발전상',allDefense:'올 디펜시브',dpoy:'올해의 수비수',finalsMVP:'파이널 MVP',mvp:'정규시즌 MVP',hof:'명예의 전당'
+};
+function originalLeague() {
+  const first = 'Eli Jonah Theo Jules Finn Ari Mateo Owen Leon Kai Elias Jalen Milo Noah Ilya Hugo Omar Remy Simon Luca'.split(' ');
+  const last = 'Mercer Vale Linden Park Reyes Ward Costa Silva Hale Lang Moore Webb Brooks Novak Ellis Flynn Stone Hayes Kim Wells Cruz Ford Young Marin Cole Pierce Quinn Baker Clark Moss'.split(' ');
+  const result=[];
+  for (const [teamIndex, team] of teams.entries()) {
+    for (let slot=0;slot<15;slot++) {
+      const n=teamIndex*15+slot, pos=positions[slot%5], identityId='orig-'+n;
+      const name=first[n%first.length]+' '+last[Math.floor(n/first.length)];
+      const peak=58+(n*17%32), height=179+4*(slot%5)+n%13;
+      const awards=[...(n%17===0?['allStar']:[]),...(n%61===0?['mvp']:[])];
+      for (const [v,version] of ['ROOKIE','STANDARD','PRIME','VETERAN'].entries()) {
+        const year=2020+[0,3,6,11][v]-(n%4===0?6:n%4===1?3:n%4===2?11:0);
+        const age=20+[0,3,6,11][v]+n%3;
+        const attrs=Object.fromEntries(attributes.map((key,i)=>[key,Math.max(30,Math.min(99,peak+[-9,-3,2,-5][v]+((n*7+i*13)%17)-8))]));
+        attrs.potential=Math.min(99,Math.max(peak+3,attrs.insideScoring));
+        const ovr=overall(attrs,pos);
+        result.push({id:identityId+'-'+year,identityId,name,team,pos,ovr,version,age,year,attributes:attrs,
+          height,potential:attrs.potential,styles:Object.keys(styleTests).filter(k=>styleTests[k](attrs)),awards,
+          secondaryPositions:[],legendary:false,passive:null,provenance:'GENERATED',baseWeight:Math.exp(-(peak-60)/19)});
+      }
+    }
+  }
+  return result;
+}
+export const players=profile?.players??originalLeague();
+export const profileName=profile?'historical':'original';
+export const franchiseSeasons=profile?.franchiseSeasons??[];
+export const identities=profile?.identities??Object.fromEntries(players.map(p=>[p.identityId,{identityId:p.identityId,name:p.name,awards:p.awards,provenance:'GENERATED'}]));
+const f=(id,label,cost,matches)=>({id,label,cost,matches});
+export const filterCatalog=[
+  ...positions.map(p=>f(p,p,balance.cost.position,s=>s.pos===p||s.secondaryPositions?.includes(p))),
+  ...Object.keys(styleTests).map(k=>f('style-'+k,labels[k],balance.cost.style,s=>s.styles.includes(k))),
+  f('young','23세 이하',balance.cost.age,s=>s.age!=null&&s.age<=23),
+  f('tall','205cm 이상',balance.cost.physical,s=>s.height>=205),
+  ...['threePoint','passing','block'].map((k,i)=>f('attr-'+k,['3점 80+','패스 80+','블록 80+'][i],balance.cost.attribute,s=>s.attributes[k]>=80)),
+  f('potential','잠재력 85+',balance.cost.potential,s=>s.potential>=85),
+  ...Object.entries(balance.awards).map(([k,cost])=>f(k,labels[k==='sixth'?'sixthAward':k],cost,s=>k==='hof'?s.legendary:s.awards.includes(k)))
+];
+const filterById=new Map(filterCatalog.map(k=>[k.id,k]));
+function settings(options) {
+  const machine=options.machine??options.type??'general';
+  if (!Object.hasOwn(balance.machine,machine)) throw new Error('알 수 없는 영입 방식입니다.');
+  const filters=options.filters??[];
+  if (new Set(filters).size!==filters.length||filters.some(k=>!filterById.has(k))) throw new Error('필터 구성을 확인하세요.');
+  if (filters.length&&['general','opponent'].includes(machine)) throw new Error('이 영입 방식에서는 구매 필터를 사용할 수 없습니다.');
+  return {machine,filters:filters.map(k=>filterById.get(k))};
+}
+export function drawCost(options={},count=1) {
+  if (![1,10].includes(count)) throw new Error('1회 또는 10회만 가능합니다.');
+  const {machine,filters}=settings(options);
+  if (machine==='opponent'&&count!==1) throw new Error('상대 구단 영입은 1회만 가능합니다.');
+  return count*(balance.machine[machine]+filters.reduce((n,k)=>n+k.cost,0));
+}
+function boostMatches(s,kind,options) {
+  switch(kind){
+    case 'season': return s.year===options.year;
+    case 'starter': return s.ovr>=75;
+    case 'allStar': return s.awards.includes('allStar');
+    case 'prime': return s.version==='PRIME';
+    case 'legend': return s.legendary;
+    case 'mvp': return s.awards.includes('mvp');
+    default: return false;
+  }
+}
+export function opponentBoost({team,year,pool=players},rng) {
+  const local=pool.filter(s=>s.team===team);
+  const valid=Object.entries(balance.opponent).filter(([kind])=>local.some(s=>boostMatches(s,kind,{year})));
+  const total=valid.reduce((sum,[,v])=>sum+v[0],0);
+  let roll=rng()*total;
+  for(const [kind,[weight]] of valid) if ((roll-=weight)<0) return kind;
+  return null;
+}
+export function preview(options={}) {
+  const {machine,filters}=settings(options);
+  if(machine==='special'&&!options.pool) throw new Error('스페셜 테마 선수 풀이 필요합니다.');
+  const byId=new Map();
+  for (const s of options.pool??players) {
+    if (['franchise','opponent'].includes(machine)&&s.team!==options.team) continue;
+    if (options.version&&s.version!==options.version) continue;
+    if(!byId.has(s.identityId)) byId.set(s.identityId,new Map());
+    const versions=byId.get(s.identityId);
+    if(!versions.has(s.version)) versions.set(s.version,[]);
+    versions.get(s.version).push(s);
+  }
+  if(byId.size<2) throw new Error('유효한 선수 정체성이 최소 두 명 필요합니다.');
+  let total=0;
+  const groups=[];
+  for (const versions of byId.values()) {
+    const denominator=[...versions.keys()].reduce((n,v)=>n+balance.version[v],0);
+    const rows=[];
+    let mass=0;
+    for (const [v,seasons] of versions) for(const player of seasons) {
+      const matches=filters.reduce((n,k)=>n+Number(k.matches(player)),0);
+      const boost=options.boost===true?'starter':options.boost;
+      const factor=machine==='opponent'&&boostMatches(player,boost,options)?balance.opponent[boost][1]:1;
+      const probability=(player.baseWeight??1)*balance.version[v]/denominator/seasons.length*balance.filterMultiplier**matches*factor;
+      rows.push({player,probability}); mass+=probability;
+    }
+    total+=mass; groups.push({rows,mass});
+  }
+  // At most one identity can exceed half the total. Preserve its conditional season distribution.
+  const over=groups.find(g=>g.mass>balance.cap*total);
+  return groups.flatMap(g=>{
+    const scale=!over?1/total:g===over?balance.cap/g.mass:(1-balance.cap)/(total-over.mass);
+    return g.rows.map(row=>({...row,probability:row.probability*scale}));
+  });
+}
+export function draw(options={},count=1,rng=Math.random) {
+  drawCost(options,count);
+  const normal=preview(options);
+  const slots=count===10?[...Array(8).fill(normal),preview({...options,version:'ROOKIE'}),preview({...options,version:'PRIME'})]:[normal];
+  return slots.map(rows=>{
+    let roll=rng();
+    for (const {player,probability} of rows) if ((roll-=probability)<0) return player;
+    return rows.at(-1).player;
+  });
+}
