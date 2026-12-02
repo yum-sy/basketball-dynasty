@@ -1,3 +1,4 @@
+import {bookGame,closeAccounts,planClub} from './finance.js';
 import {recordMilestones,finishFranchiseSeason,onSigning,reviewClubMilestones} from './milestones.js';
 import {collectAwardGame,issueSeasonAwards,finalsAward} from './season-awards.js';
 import {issueEvent,resolveEvent} from './events.js';
@@ -121,19 +122,14 @@ function settle(s){
     finishRound(s,m.score);
     if(won)achievement(s,'첫 승리',3);
     if(s.mode==='career'){
-      const prestige=Math.min(5,s.seasons.filter(season=>season.champion===s.team).length);
-      const stars=s.roster.filter(p=>p.ovr>=85||p.legendary).length;
-      const income=(s.home?4.0+s.buildings.stadium*.45:2.2)+s.fans*.032+(won?.95:0)+stars*.16+prestige*.48,annual=payroll(s);
-      const crisisBonus=s.money<0 && Object.values(s.coachProfiles??{}).includes('crisis') ? .6 : 0;
-      s.money+=income+crisisBonus-(annual+luxuryTax(annual))/29;
-      s.fans=clamp(s.fans+(won?2:-1),0,100);
+      bookGame(s,won);
       if(s.games===15||s.games===29)grant(s);
       issueEvent(s);
       if(s.games===29){issueSeasonAwards(s);beginPlayoffs(s);}
       financialClock(s,10);
     }else s.reward={won,team:opponent,boost:won?opponentBoost({team:opponent,year:s.opponentYear},()=>random(s)):null,year:s.opponentYear};
   }else if(s.phase==='playoffs'){
-    advanceBracket(s,won);s.money+=won?3:1;
+    bookGame(s,won,true);advanceBracket(s,won);
     if(s.champion===s.team)achievement(s,'리그 우승',20);
     financialClock(s,2);
   }else if(s.phase==='tower'){
@@ -224,11 +220,23 @@ function chooseReward(s,o){
     s.scoutingReport={team:s.opponent,year:s.opponentYear,leaders:pool.slice(0,3).map(p=>({id:p.id,name:p.name,pos:p.pos,ovr:p.ovr}))};
   }
 }
+function recruitAcrossEras(s,team,budget){
+  const roster=s.aiRosters[team],owned=new Set(roster.map(p=>p.identityId));
+  const bench=[...roster].sort((a,b)=>a.ovr-b.ovr)[0];
+  const available=budget-roster.reduce((sum,p)=>sum+p.salary,0)+bench.salary;
+  const candidates=poolFor(team).filter(p=>p.pos===bench.pos && p.ovr>bench.ovr &&
+    salaryFor(p.ovr)<=available && !owned.has(p.identityId) && p.year!==s.season);
+  if(!candidates.length)return;
+  const addition=candidates[Math.floor(random(s)*candidates.length)];
+  roster[roster.indexOf(bench)]=snapshot(addition,s,2);
+  roster.sort((a,b)=>b.ovr-a.ovr);
+}
 function newSeason(s){
   career(s);check(s.phase==='offseason'&&!s.pending.length,'시즌 종료 후 진행할 수 있습니다.');
   grant(s);
   s.seasons.push({awards:s.seasonAwards??null,leader:Object.entries(s.seasonRecords??{}).sort((a,b)=>b[1].pts-a[1].pts)[0]?.[1]??null,season:s.season,wins:s.wins,losses:s.losses,champion:s.champion,rank:ranking(s).indexOf(s.team)+1,table:s.table});
   s.seasonAwards=null;s.finalsBallot={};s.awardSamples={};s.userAwardRoles={};s.awardLeaders={};
+  closeAccounts(s);
   s.seasonRecords={};s.season++;s.phase='regular';s.champion=null;s.event=null;
   const survivors=[];
   for(const p of s.roster){
@@ -257,19 +265,22 @@ function newSeason(s){
   }
   for(const team of teams.filter(t=>t!==s.team)){
     s.aiRosters??={};
+    const prior=s.aiRosters[team]??assemble(s,team,s.season-1,s.aiStrength[team]);
+    const account=planClub(s,team,prior);
     if(s.season<=lastHistoricalYear && poolFor(team).some(p=>p.year===s.season)){
       s.aiRosters[team]=assemble(s,team,s.season,s.aiStrength[team]);
+      if(s.difficulty==='Legendary')recruitAcrossEras(s,team,account.budget);
       s.aiStrength[team]=s.aiRosters[team].slice(0,8).reduce((n,p)=>n+p.ovr,0)/8;
       continue;
     }
     const rookie=s.draftClass.find(p=>p.team===team);
     let drafted=false;
-    const prior=s.aiRosters[team]??assemble(s,team,2020,s.aiStrength[team]);
     // Clubs keep an affordable rotation, replace expiring veterans and draft by positional need.
-    const sorted=[...prior].sort((a,b)=>a.salary-b.salary);let committed=0;
+    const priority=p=>account.strategy==='recovery'?-p.salary:account.strategy==='youth'||account.strategy==='rebuilding'?(p.potential??p.ovr)-p.age*.7:p.ovr;
+    const sorted=[...prior].sort((a,b)=>priority(b)-priority(a));let committed=0;
     s.aiRosters[team]=sorted.map(p=>{
       p.age++;p.years--;
-      if(random(s)<retirementRisk(p)||committed+p.salary>rules.cap+15||(p.years<=0 && random(s)<.24)){
+      if(random(s)<retirementRisk(p)||committed+p.salary>account.budget||(p.years<=0 && random(s)<.24)){
         const prospect=rookie&&!drafted&&rookie.pos===p.pos?structuredClone(rookie):generated(s,p.pos,50+Math.floor(random(s)*26));
         if(prospect.id===rookie?.id)drafted=true;
         prospect.team=team;prospect.years=3;committed+=prospect.salary;return prospect;

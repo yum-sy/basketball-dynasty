@@ -1,3 +1,4 @@
+import {currentTax,fanMetrics} from './finance.js';
 import {
   modeName,
   phaseName,
@@ -10,7 +11,6 @@ import {
 import {
   createGame,
   command,
-  luxuryTax,
   ranking,
   salaryFor,
   rules,
@@ -688,6 +688,13 @@ function trainingScreen() {
         .join(""),
   );
 }
+function financePanel(){
+  const f=fanMetrics(state),rows=state.finance??{};
+  const categories={tickets:'입장권',merchandise:'굿즈',broadcast:'중계권',sponsor:'후원',performance:'성적 보상',salary:'연봉',tax:'사치세'};
+  return panel('시즌 수입·지출',list('팬 규모 지수',num(f.market))+
+    list('구단 명성',num(f.prestige))+list('스타 선수',num(f.stars)+'명')+
+    Object.entries(categories).map(([k,label])=>list(label,num(rows[k]??0)+' M')).join(''));
+}
 function clubScreen() {
   const payroll = state.roster.reduce((n, p) => n + p.salary, 0);
   const labels = {
@@ -698,7 +705,7 @@ function clubScreen() {
     offense: "공격 코치",
     defense: "수비 코치",
   };
-  return `<div class="metrics">${metric("운영 자금", num(state.money) + " M")}${metric("총 연봉", num(payroll) + " M")}${metric("샐러리캡", num(rules.cap) + " M")}${metric("연간 사치세", num(luxuryTax(payroll)) + " M")}${metric("팬 지지", num(state.fans))}</div><div class="two space">${[
+  return `<div class="metrics">${metric("운영 자금", num(state.money) + " M")}${metric("총 연봉", num(payroll) + " M")}${metric("샐러리캡", num(rules.cap) + " M")}${metric("연간 사치세", num(currentTax(state,payroll)) + " M")}${metric("팬 지지", num(state.fans))}</div><div class="two space">${[
     state.buildings,
     state.coaches,
   ]
@@ -713,7 +720,7 @@ function clubScreen() {
           .join(""),
       ),
     )
-    .join("")}</div>${eventPanel()}`;
+    .join("")}</div>${financePanel()}${eventPanel()}`;
 }
 function eventPanel() {
   const event = state.event;
