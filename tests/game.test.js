@@ -30,7 +30,10 @@ test('draw transaction, signing, duplicate improvement and preserved age',()=>{
   const empty=createGame('career','LAL',777);
   const drawn=command(empty,'draw',{count:10});assert.equal(empty.coins,100);assert.equal(drawn.coins,90);
   assert.equal(drawn.pending[8].version,'ROOKIE');assert.equal(drawn.pending[9].version,'PRIME');
-  let s=command(drawn,'sign',{index:0,years:3});const p=s.roster[0];
+  const versions=new Map();
+  for(const season of players)versions.set(season.identityId,(versions.get(season.identityId)??0)+1);
+  const candidate=players.find(season=>versions.get(season.identityId)>1);
+  let s=command({...drawn,pending:[candidate]},'sign',{index:0,years:3});const p=s.roster[0];
   s.pending=[players.find(x=>x.identityId===p.identityId)];
   s=command(s,'sign',{action:'star'});assert.equal(s.roster[0].stars,2);
   s.pending=[players.find(x=>x.identityId===p.identityId&&x.id!==p.id)];

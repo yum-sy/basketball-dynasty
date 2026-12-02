@@ -18,7 +18,9 @@ npm run dev
 공개판에는 자체 생성한 가상 선수가 들어 있다. 실존 선수를 쓰는 개발 프로필은 다음 명령으로 로컬에서 실행한다. 프로필을 처음 만들 때 인터넷이 필요하다. 이후 동일 프로필의 세이브로 이어서 플레이할 수 있다.
 
 ```sh
-python3 scripts/data_etl.py
+python3 -m venv .local-data/etl-env
+.local-data/etl-env/bin/pip install pypdf==6.21.4
+.local-data/etl-env/bin/python scripts/data_etl.py
 BD_PROFILE=historical npm run dev
 ```
 
