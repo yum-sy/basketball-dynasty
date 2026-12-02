@@ -1,4 +1,5 @@
 import {attributes,franchiseSeasons,players,teams} from './data.js';
+import {towerCandidates} from './tower.js';
 import {clamp,positions,random,rules,salaryFor,shuffle} from './rules.js';
 export const east=['ATL','BOS','BKN','CHA','CHI','CLE','DET','IND','MIA','MIL','NYK','ORL','PHI','TOR','WAS'];
 const clubPools=new Map();
@@ -110,11 +111,11 @@ export function setOpponent(s){
         const [lo,hi]=rules.opponentBands.find(([through])=>s.games<through).slice(1);
         eligible=records.filter(row=>{const pct=row.wins/(row.wins+row.losses);return pct>=lo&&pct<=hi;});
       }else{
-        const contenders=records.filter(row=>row.playoffs);
-        const byRecord=contenders.sort((a,b)=>b.wins/(b.wins+b.losses)-a.wins/(a.wins+a.losses));
-        const fraction=[1,.4,.22,.1,.04,.015][Math.min(5,Math.floor((s.floor-1)/3)+(s.floor===15?1:0))];
-        // Strong regular-season records approximate the upper tower tiers when title metadata is absent.
-        eligible=byRecord.slice(0,Math.max(1,Math.ceil(byRecord.length*fraction)));
+        const tier=towerCandidates(franchiseSeasons,s.floor).filter(row=>teamSet.has(row.team));
+        const different=tier.filter(row=>row.team!==s.opponent);
+        eligible=different.length?different:tier;
+        if(!eligible.length)throw Error('이 단계에 필요한 역사적 플레이오프 결과가 없습니다.');
+
       }
       const candidates=eligible.length?eligible:records;
       const selected=candidates[Math.floor(random(s)*candidates.length)];
