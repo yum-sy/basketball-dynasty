@@ -107,8 +107,26 @@ try {
   await nav("match");
   await click("openmatch");
   await click("step");
+  await page.setViewportSize({ width: 360, height: 720 });
+  for (const id of ["quickOffense", "quickDefense"]) {
+    const input = page.locator("#" + id);
+    const next = await input.locator("option").nth(1).getAttribute("value");
+    await input.selectOption(next);
+    await click("matchCoaching");
+    assert.equal(await page.locator(id === "quickOffense" ? "#offense" : "#defense").inputValue(), next);
+    await dismiss();
+  }
+  await click("matchStats");
+  await page.locator("#dialogbody table").first().waitFor();
+  await dismiss();
+  await click("matchPlayers");
+  await page.locator("#dialogbody .lineItem").first().waitFor();
+  await dismiss();
+  await page.setViewportSize(startingViewport);
+  await click("matchCoaching");
   await page.locator("summary", { hasText: "수비 매치업" }).click();
   await click("matchup");
+  await dismiss();
   await click("timeout");
   await click("play");
   await page.getByRole("button", { name: "Ⅱ 일시정지" }).click();
@@ -125,6 +143,7 @@ try {
   assert.equal(await page.locator("tbody tr").count(), 12);
   await nav("match");
   await click("openmatch");
+  assert.equal(await page.locator("#quickDefense, [data-act=timeout]").count(), 0);
   await click("skip");
   await click("reward", "[data-choice=draw]");
   await click("revealAll");

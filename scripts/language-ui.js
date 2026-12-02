@@ -123,6 +123,11 @@ try {
     if(mode==="career") await act("step");
     else await page.locator(".score").waitFor();
     await audit("live "+mode);
+    for (const action of ["matchStats", "matchPlayers", ...(mode === "career" ? ["watchOptions", "matchCoaching"] : [])]) {
+      await act(action);
+      await audit(action+" "+mode);
+      await close();
+    }
     await act("skip");
     await page.locator("h2",{hasText:"highlights"}).first().waitFor();
     await audit("final "+mode);

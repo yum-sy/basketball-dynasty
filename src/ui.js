@@ -1,3 +1,4 @@
+import "./match-ui.css";
 import {getLanguage,setLanguage,localize,translateTree} from "./i18n.js";
 import { translateGame } from "./game-locale.js";
 import { currentTax, fanMetrics } from "./finance.js";
@@ -115,7 +116,7 @@ function modal(title, html) {
   $("dialogtitle").textContent = title;
   $("dialogbody").innerHTML = html;
   const play = document.querySelector('[data-act="play"]');
-  if (play) play.textContent = "▶ 관전";
+  if (play) play.textContent = localize("▶ 관전");
   if (!$("modal").open) $("modal").showModal();
   translateTree($("modal"));
   art($("dialogbody"));
@@ -364,7 +365,17 @@ function matchScreen() {
       (state.lastMatch ? lastMatch(state.lastMatch) : "")
     );
   const simple = !isCareer() && state.phase === "regular";
-  return `<div class="score"><div>${h(teamLabel(state.team))}<b>${num(m.score[0])}</b></div><div><small>${periodLabel(m.quarter)}</small><strong style="display:block">${clockLabel(m.clock)}</strong></div><div>${h(teamLabel(m.opponent ?? state.opponent))}<b>${num(m.score[1])}</b></div></div><canvas data-arena="match" class="court" aria-label="포제션별 경기 상황"></canvas><div class="call" aria-live="off">${h(m.last?.text ?? "경기 시작을 기다립니다.")}</div>${possessionPanel(m)}${liveLineup(m)}<div class="controls space">${btn("play", !watching ? "▶ 관전" : "Ⅱ 일시정지", "primary")}${simple ? "" : btn("step", "다음 포제션")}${btn("skip", "결과까지 스킵")}${simple ? "" : btn("timeout", "타임아웃", "", m.timeouts[0] > 0 ? "" : "disabled")}${simple ? "" : field("관전 속도", "watch", select(["FAST", "SMART", "LIVE"], watch))}${simple ? "" : '<label><input type="checkbox" id="clutch" ' + (clutch ? "checked" : "") + "> 클러치 집중</label>"}</div>${simple ? "" : tacticsScreen()}${boxScore(m)}`;
+  const quickTactics = simple ? "" : `<div class="match-tactics">
+    ${field("공격 전술", "quickOffense", select(rules.offense, state.tactics.offense, tacticLabels))}
+    ${field("수비 전술", "quickDefense", select(rules.defense, state.tactics.defense, tacticLabels))}
+  </div>`;
+  return `<section class="live-match"><div class="score"><div>${h(teamLabel(state.team))}<b>${num(m.score[0])}</b></div><div><small>${periodLabel(m.quarter)}</small><strong>${clockLabel(m.clock)}</strong></div><div>${h(teamLabel(m.opponent ?? state.opponent))}<b>${num(m.score[1])}</b></div></div>
+    <div class="match-floor"><canvas data-arena="match" class="court" aria-label="포제션별 경기 상황"></canvas>${quickTactics}</div>
+    <div class="call" aria-live="off">${h(m.last?.text ?? "경기 시작을 기다립니다.")}</div>
+    <div class="match-controls">${btn("play", !watching ? "▶ 관전" : "Ⅱ 일시정지", "primary")}${simple ? "" : btn("step", "다음 포제션")}${btn("skip", "결과까지 스킵")}${simple ? "" : btn("timeout", "타임아웃", "", m.timeouts[0] > 0 ? "" : "disabled")}</div>
+    ${possessionPanel(m)}
+    <div class="match-sheets">${btn("matchStats", "경기 박스 스코어")}${btn("matchPlayers", "코트 위 라인업")}${simple ? "" : btn("matchCoaching", "감독 전술") + btn("watchOptions", "관전 속도")}</div></section>`;
+
 }
 function boxScore(m) {
   if (!m?.box) return "";
@@ -441,7 +452,7 @@ function highLights(m) {
 function liveLineup(m) {
   if (!m.active?.some((line) => line.length)) return "";
   return (
-    '<details><summary>코트 위 라인업</summary><div class="two">' +
+    '<div class="two">' +
     m.active
       .map((ids, side) =>
         panel(
@@ -459,7 +470,7 @@ function liveLineup(m) {
         ),
       )
       .join("") +
-    "</div></details>"
+    "</div>"
   );
 }
 function lastMatch(m) {
@@ -1542,6 +1553,15 @@ async function click(a) {
     playSound("whistle");
     return;
   }
+  if (["matchStats", "matchPlayers", "matchCoaching", "watchOptions"].includes(act) && state.match) {
+    stop();
+    render();
+    if (act === "matchStats") modal("경기 박스 스코어", boxScore(state.match));
+    if (act === "matchPlayers") modal("코트 위 라인업", liveLineup(state.match));
+    if (act === "matchCoaching") modal("감독 전술", tacticsScreen());
+    if (act === "watchOptions") modal("관전 속도", field("관전 속도", "watch", select(["FAST", "SMART", "LIVE"], watch)) + '<label><input type="checkbox" id="clutch" ' + (clutch ? "checked" : "") + "> 클러치 집중</label>");
+    return;
+  }
   if (act === "play") {
     if (watching) {
       watching = false;
@@ -1800,7 +1820,7 @@ document.addEventListener("focusin", (e) => {
   ) {
     stop();
     const play = document.querySelector('[data-act="play"]');
-    if (play) play.textContent = "▶ 관전";
+    if (play) play.textContent = localize("▶ 관전");
   }
 });
 document.addEventListener("click", (e) => {
@@ -1819,6 +1839,12 @@ document.addEventListener("change", async (e) => {
       for(const draft of controls){const node=$(draft.id);if(node){node.value=draft.value;if(node.type==="checkbox")node.checked=draft.checked;}}
       $("main").querySelectorAll("details").forEach((node,i)=>node.open=!!expanded[i]);
       settings();translateTree(document.documentElement);document.querySelector('[name="language"]:checked').focus();return;
+    }
+    if (el.id === "quickOffense" || el.id === "quickDefense") {
+      stop();
+      const key = el.id === "quickOffense" ? "offense" : "defense";
+      if (await apply("tactics", { [key]: el.value })) toast("전술을 적용했습니다.");
+      return;
     }
     if (el.id === "awardYear") {
       awardYear = el.value;
