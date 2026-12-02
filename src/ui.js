@@ -1,7 +1,7 @@
 import "./match-ui.css";
 import "./roster-ui.css";
 import "./gacha.css";
-import {watchLabels,watchDescriptions,planClip,moment,matchKey} from "./watch-playback.js";
+import {watchLabels,watchDescriptions,planClip,moment,progressAt,timeAt,matchKey} from "./watch-playback.js";
 import {getLanguage,setLanguage,localize,translateTree} from "./i18n.js";
 import { translateGame } from "./game-locale.js";
 import { currentTax, fanMetrics } from "./finance.js";
@@ -141,7 +141,7 @@ function rememberPlayback() {
   try{
     sessionStorage.setItem("bd-watch-"+state.mode,JSON.stringify({
       key:matchKey(state),mode:current?.mode??watch,previousThrough:current?.previousThrough??0,
-      elapsed:current?clipTime:0,index:current?.index??null,reviewSides:tacticReview
+      position:current?progressAt(current,clipTime):0,index:current?.index??null,reviewSides:tacticReview
     }));
   }catch{}
 }
@@ -169,7 +169,14 @@ function restorePlayback(){
     const saved=planClip(state,stored.mode,stored.previousThrough,false,tacticReview);
     if(saved.index!==stored.index)return;
     clip=saved;clip.previousThrough=stored.previousThrough;clipThrough=clip.through;prepareCourt();
-    clipTime=Math.min(clip.duration,Math.max(0,Number(stored.elapsed)||0));
+    if(Number.isFinite(stored.position))clipTime=timeAt(clip,stored.position);
+    else{
+      // Earlier bookmarks used a linear clock and stored elapsed milliseconds.
+      const seconds=clip.startClock-clip.event.clock;
+      const oldDuration=clip.detailed && clip.mode==="CLUTCH" && clip.event.quarter>=4 && clip.event.clock<=120
+        ?Math.max(350,seconds*1000/clip.clockStop):clip.detailed?Math.max(1250,Math.min(3200,seconds*170)):clip.mode==="FAST"?500:650;
+      clipTime=timeAt(clip,Math.min(1,Math.max(0,Number(stored.elapsed)||0)/oldDuration));
+    }
   }catch{}
 }
 function go(to) {
@@ -195,12 +202,12 @@ function frameCourts(time){
     const second=Math.floor(clipTime/1000);
     if(second!==checkpointSecond){checkpointSecond=second;rememberPlayback();}
   }
-  const progress=clip?Math.min(1,clipTime/clip.duration):1;
+  const progress=clip?progressAt(clip,clipTime):1;
   for(const [canvas,view] of courts){
     if(!view.visible)continue;
     const live=canvas.dataset.arena==="match";
     const active=live && clip && clip.before===state;
-    if(time-view.painted<(active && watching && !reduced?30:160))continue;
+    if(!(active && progress===1) && time-view.painted<(active && watching && !reduced?30:160))continue;
     view.painted=time;
     if(active)paintScore(canvas.closest(".live-match"),progress);
     if(!reduced || view.dirty || active && watching){
@@ -209,7 +216,7 @@ function frameCourts(time){
       view.dirty=false;
     }
   }
-  if(watching && clip && clipTime>=clip.duration+240 && !writingGame)void finishClip(true);
+  if(watching && clip && clipTime>=clip.duration && !writingGame)void finishClip(true);
   if(!reduced || watching)scheduleCourts();
 }
 function scheduleCourts(){if(frameId===null&&!document.hidden)frameId=requestAnimationFrame(frameCourts);}
@@ -256,6 +263,8 @@ function broadcastCall(event,progress,previous){
   if(free){
     actor=event.name;
     cue=t<.66?"자유투 준비":"자유투 시도";
+  }else if(t<.19 && previous?.quarter===event.quarter && previous.side!==event.side && (previous.type==="make" || (previous.type==="free" && previous.court?.freeThrows?.at(-1)))){
+    cue=t<.12?"베이스라인 인바운드":"인바운드 패스";
   }else if(t>=.90){
     if(event.rebounderId || ["miss","offReb","teamBoard","block"].includes(event.type)) cue="리바운드 경합";
     else return andOne ? localize(event.name)+" · "+localize("야투 성공") : localize(event.text);
@@ -281,7 +290,7 @@ function art(root){
     const view={visible:true,dirty:true,painted:-Infinity,camera:{}};
     courts.set(canvas,view);courtObserver.observe(canvas);
     const live=canvas.dataset.arena==="match",active=live && clip?.before===state && !!clip;
-    const progress=active?Math.min(1,clipTime/clip.duration):1;
+    const progress=active?progressAt(clip,clipTime):1;
     arena(canvas,active?clip.court:live?state?.match:null,progress,
       {time:performance.now(),reducedMotion:reduced,camera:live?camera:view.camera});
     if(active)paintScore(canvas.closest(".live-match"),progress);
@@ -1740,13 +1749,14 @@ function startClip(){
 async function finishClip(continuePlay=false){
   if(!clip || clip.before!==state)return true;
   const completed=clip;
-  clip=null;
+  clipTime=completed.duration;
   lastFrame=null;
   const ok=await apply("step",{count:completed.count},false,completed.next);
   if(!ok){
     if(state===completed.before){clip=completed;clipTime=completed.duration;stop();}
     return false;
   }
+  if(clip===completed)clip=null;
   if(state!==completed.next || page!=="match")return true;
   tacticReview=tacticReview.filter(side=>side!==completed.event.side);
   try{sessionStorage.removeItem("bd-watch-"+state.mode);}catch{}
@@ -2332,7 +2342,7 @@ if ("serviceWorker" in navigator)
   );
 async function init() {
   const openGame = new URL(location.href);
-  if (["clubhouse","broadcast"].includes(openGame.searchParams.get("play"))) {
+  if (["clubhouse","broadcast","clutch"].includes(openGame.searchParams.get("play"))) {
     openGame.searchParams.delete("play");
     location.replace(openGame.href);
     return;

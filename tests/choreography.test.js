@@ -78,3 +78,51 @@ test('an and-one shows the field goal at the rim before the free throw',()=>{
   assert.equal(courtFrame(andOne,.60).ball.x,.953);
   assert.equal(courtFrame(andOne,.92).phase,'freeThrow');
 });
+test('inbounds after makes have separate retrieval, gather, flight and dribble frames',()=>{
+  const basket={...event,quarter:1};
+  const next={...event,side:1,quarter:1,playerId:'g',assistId:'i',defenderId:'a'};
+  const frame=t=>courtFrame(next,t,basket);
+  assert.equal(frame(0).phase,'retrieve');
+  assert.deepEqual(frame(0).ball,courtFrame(basket,1).ball);
+  assert.deepEqual(frame(.11).holder,{id:'j',side:1});
+  assert.equal(frame(.11).phase,'inbound');
+  const flight=frame(.15);
+  assert.equal(flight.phase,'inboundPass');
+  assert.equal(flight.holder,null);
+  assert.deepEqual(frame(.20).holder,{id:'i',side:1});
+  assert.equal(frame(.20).phase,'advance');
+});
+test('screen cue and holder cue are distinct and flight has no holder',()=>{
+  const pick={...event,court:{active,offense:'Pick and Roll'}};
+  const set=courtFrame(pick,.43),carrier=set.players.find(p=>p.id===set.holder.id);
+  const screen=set.players.find(p=>p.pose==='screen');
+  assert.notEqual(carrier.id,screen.id);
+  assert.ok(Math.abs(carrier.y-screen.y)>.085);
+  assert.equal(courtFrame(pick,.58).holder,null);
+  assert.equal(courtFrame(pick,.80).holder,null);
+});
+test('returning inbounder collects a stationary ball, steps out and plants until the catch',()=>{
+  const basket={...event,quarter:1};
+  const next={...event,side:1,quarter:1,playerId:'g',assistId:'i',defenderId:'a',
+    court:{active:[active[0],['j','newcomer','g','i','h']],offense:'Run and Gun'}};
+  const f=t=>courtFrame(next,t,basket);
+  const end=courtFrame(basket,1),receiver='i';
+  const eligible=end.players.filter(p=>p.side===1 && p.id!==receiver && next.court.active[1].includes(p.id));
+  const distance=p=>Math.hypot(p.x-end.ball.x,(p.y-end.ball.y)*.53);
+  const inbounder=eligible.sort((a,b)=>distance(a)-distance(b))[0].id;
+  const actor=(t,id)=>f(t).players.find(p=>p.id===id);
+  assert.deepEqual(f(.042).ball,end.ball);
+  assert.ok(Math.abs(actor(.065,inbounder).x-end.ball.x)<1e-10);
+  assert.equal(actor(.065,inbounder).y,end.ball.y);
+  assert.equal(f(.10).holder.id,inbounder);
+  assert.ok(actor(.12,inbounder).x>1);
+  assert.deepEqual(actor(.12,inbounder),actor(.18,inbounder));
+  assert.ok(actor(.19,receiver).x>.5);
+  assert.equal(f(.19).holder.id,receiver);
+  assert.equal(f(.248).phase,'pass');
+  for(const cut of [.065,.12,.19,.245,.28,.36,.68]){
+    const a=f(cut-1e-7),b=f(cut+1e-7);
+    assert.ok(Math.hypot(a.ball.x-b.ball.x,a.ball.y-b.ball.y,a.ball.z-b.ball.z)<1e-4,'ball at '+cut);
+    assert.ok(Math.abs(a.handOffset-b.handOffset)<1e-4,'hand displacement at '+cut);
+  }
+});
