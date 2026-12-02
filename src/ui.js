@@ -179,6 +179,8 @@ function frameCourts(time){
   for(const canvas of courts.keys())if(!canvas.isConnected)courts.delete(canvas);
   if(!courts.size)return;
   if(clip?.before!==state)clip=null;
+  const visible=[...courts.values()].some(v=>v.visible);
+  if(!visible){lastFrame=null;return;}
   if(watching && clip && page==="match"){
     if(lastFrame!==null)clipTime+=Math.max(0,time-lastFrame);
     lastFrame=time;
@@ -200,7 +202,7 @@ function frameCourts(time){
     }
   }
   if(watching && clip && clipTime>=clip.duration+240 && !writingGame)void finishClip(true);
-  if([...courts.values()].some(v=>v.visible) && (!reduced || watching))scheduleCourts();
+  if(!reduced || watching)scheduleCourts();
 }
 function scheduleCourts(){if(frameId===null&&!document.hidden)frameId=requestAnimationFrame(frameCourts);}
 const courtObserver=new IntersectionObserver(entries=>{
@@ -213,6 +215,10 @@ const courtObserver=new IntersectionObserver(entries=>{
 function paintScore(root,progress){
   if(!root||!clip)return;
   const v=moment(clip,progress), score=root.querySelector(".score");
+  clip.court.clock=v.clock;clip.court.score=v.score;
+  const pointsShown=v.score[clip.event.side]-clip.score[clip.event.side];
+  if(watching && pointsShown>(clip.pointsHeard??0))playSound("score");
+  clip.pointsHeard=pointsShown;
   root.dataset.watchEvent=String(clip.index);
   root.dataset.watchProgress=progress.toFixed(3);
   root.dataset.watchQuarter=String(v.quarter);
@@ -473,6 +479,7 @@ function matchScreen() {
       panel("경기 센터", matchPanel()) +
       (state.lastMatch ? lastMatch(state.lastMatch) : "")
     );
+  const currentClip=clip?.before===state?clip:null;
   const simple = !isCareer() && state.phase === "regular";
   const quickTactics = simple ? "" : `<div class="match-tactics">
     ${field("공격 전술", "quickOffense", select(rules.offense, state.tactics.offense, tacticLabels))}
@@ -482,7 +489,7 @@ function matchScreen() {
     <div class="match-floor"><canvas data-arena="match" class="court" aria-label="포제션별 경기 상황"></canvas>${quickTactics}</div>
     <div class="call" aria-live="off">${h(m.last?.text ?? "경기 시작을 기다립니다.")}</div>
     <div class="match-controls">${btn("play", !watching ? "▶ 관전" : "Ⅱ 일시정지", "primary")}${simple ? "" : btn("step", "다음 포제션")}${btn("skip", "결과 보기")}${simple ? "" : btn("timeout", "타임아웃", "", m.timeouts[0] > 0 ? "" : "disabled")}</div>
-    ${possessionPanel(m)}
+    ${possessionPanel(currentClip ? {...m,ball:currentClip.event.side}:m)}
     <div class="match-sheets">${btn("matchStats", "박스 스코어")}${btn("matchPlayers", "라인업")}${simple ? "" : btn("matchCoaching", "감독 전술")}${btn("watchOptions",watchLabels[watch],"watch-mode")}</div></section>`;
 
 }
@@ -1724,8 +1731,7 @@ async function finishClip(continuePlay=false){
   if(state!==completed.next || page!=="match")return true;
   try{sessionStorage.removeItem("bd-watch-"+state.mode);}catch{}
   if(!state.match){stop();clearPlayback();playSound("buzzer");}
-  else if(completed.event.points)playSound("score");
-  else if(completed.detailed)playSound("dribble");
+  else if(!completed.event.points && completed.detailed)playSound("dribble");
   if(continuePlay && watching && state.match)startClip();
   else render();
   return true;

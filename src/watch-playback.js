@@ -39,7 +39,7 @@ export function planClip(before,mode,through=0,manual=false){
     const featured=span.findIndex(isHighlight);
     if(featured>=0){
       count=Math.max(1,featured);
-      through=prior+Math.min(span.length,featured+2);
+      through=prior+(horn<0?featured+2:Math.min(span.length,featured+2));
       detailed=true;
     }
   }else if(!continuous && mode==="CLUTCH"){
@@ -53,14 +53,30 @@ export function planClip(before,mode,through=0,manual=false){
     match.quarter===event.quarter?match.clock:event.quarter>4?rules.overtime:rules.quarter;
   const score=[...event.score];score[event.side]-=event.points;
   const elapsed=Math.max(0,startClock-event.clock);
-  const duration=detailed && mode==="CLUTCH" && !manual?Math.max(350,elapsed*1000):
+  // The public game clock is stopped while free throws are taken. Extend a
+  // clutch clip by that dead-ball interval instead of speeding up live time.
+  const clockStop=event.type==="free"?(event.court?.andOne?0.54:0.68):1;
+  const duration=detailed && mode==="CLUTCH" && !manual?Math.max(350,elapsed*1000/clockStop):
     detailed?Math.max(1250,Math.min(3200,elapsed*170)):mode==="FAST"?500:650;
-  return {before,next,mode,through,index:prior+count,count,event,startClock,score,duration,detailed};
+  return {before,next,mode,through,clockStop,index:prior+count,count,event,startClock,score,duration,detailed};
 }
 export function moment(clip,progress){
   const t=Math.min(1,Math.max(0,progress));
-  return {quarter:clip.event.quarter,clock:Math.max(clip.event.clock,
-    Math.ceil(clip.startClock+(clip.event.clock-clip.startClock)*t)),score:t===1?clip.event.score:clip.score};
+  const event=clip.event;
+  const score=[...clip.score];
+  const throws=event.court?.freeThrows;
+  if(event.type==="free" && Array.isArray(throws) && throws.length){
+    const setup=event.court.andOne?0.60:0;
+    const fieldPoints=event.points-throws.filter(Boolean).length;
+    if(t>=setup*.90)score[event.side]+=fieldPoints;
+    throws.forEach((made,i)=>{
+      const arrival=setup+(1-setup)*(.68+.22*(i+1)/throws.length);
+      if(made && t+1e-9>=arrival)score[event.side]++;
+    });
+  }else if(t>=.90)score[event.side]+=event.points;
+  const live=Math.min(1,t/(clip.clockStop??1));
+  return {quarter:event.quarter,clock:Math.max(event.clock,
+    Math.ceil(clip.startClock+(event.clock-clip.startClock)*live)),score:t===1?event.score:score};
 }
 export function matchKey(state){
   const m=state?.match;
