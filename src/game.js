@@ -4,7 +4,7 @@ import {recordMilestones,finishFranchiseSeason,onSigning,reviewClubMilestones} f
 import {collectAwardGame,issueSeasonAwards,finalsAward} from './season-awards.js';
 import {issueEvent,resolveEvent} from './events.js';
 import {specialOptions,updateSpecial} from './special.js';
-import {profileName,players,teams,draw,drawCost,opponentBoost,overall} from './data.js';
+import {profileName,players,teams,draw,drawCost,opponentBoost,opponentOptions,overall} from './data.js';
 import {advanceBracket,assemble,beginPlayoffs,finishRound,generated,grant,poolFor,ranking,seedLeague,setOpponent,snapshot} from './league.js';
 import {coachPlan} from './ai.js';
 import {openMatch,possession} from './match.js';
@@ -123,7 +123,7 @@ function settle(s){
       issueEvent(s);
       if(s.games===29){issueSeasonAwards(s);beginPlayoffs(s);}
       financialClock(s,10);
-    }else s.reward={won,team:opponent,boost:won?opponentBoost({team:opponent,year:s.opponentYear},()=>random(s)):null,year:s.opponentYear};
+    }else s.reward={won,team:opponent,boost:won?opponentBoost({team:opponent,year:s.opponentYear},()=>random(s)):null,year:s.opponentYear,round:s.games};
   }else if(s.phase==='playoffs'){
     bookGame(s,won,true);advanceBracket(s,won);
     if(s.champion===s.team)achievement(s,'리그 우승',20);
@@ -191,7 +191,7 @@ function chooseReward(s,o){
   if(reward.tower)check(['recover','heal','tactics','scout'].includes(o.choice),'타워 보상을 선택하세요.');
   else if(!reward.won)check(o.choice==='draw','패배 보상은 상대 구단 영입권입니다.');
   if(o.choice==='draw'){
-    s.pending=draw({machine:'opponent',team:reward.team,boost:reward.boost,year:reward.year},1,()=>random(s));
+    s.pending=draw(opponentOptions(reward),1,()=>random(s));
   }else if(o.choice==='growth'){
     const target=findPlayer(s,o.id??s.roster[0]?.id), category=o.category??'general';
     if(category==='general')develop(target,3,s.mode);

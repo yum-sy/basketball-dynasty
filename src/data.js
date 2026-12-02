@@ -136,6 +136,9 @@ function boostMatches(s,kind,options) {
     default: return false;
   }
 }
+export function opponentOptions(reward) {
+  return {machine:'opponent',team:reward.team,boost:reward.boost,year:reward.year,round:reward.round};
+}
 export function opponentBoost({team,year,pool=players},rng) {
   const local=pool.filter(s=>s.team===team);
   const valid=Object.entries(balance.opponent).filter(([kind])=>local.some(s=>boostMatches(s,kind,{year})));
@@ -147,6 +150,8 @@ export function opponentBoost({team,year,pool=players},rng) {
 export function preview(options={}) {
   const {machine,filters}=settings(options);
   if(machine==='special'&&!options.pool) throw new Error('스페셜 테마 선수 풀이 필요합니다.');
+  const progress=machine==='opponent' && Number.isInteger(options.round)
+    ? Math.min(1,Math.max(0,(options.round-1)/81)) : null;
   const byId=new Map();
   for (const s of options.pool??players) {
     if (['franchise','opponent'].includes(machine)&&s.team!==options.team) continue;
@@ -168,7 +173,8 @@ export function preview(options={}) {
       const raw=options.rewardBoost?.kind??options.boost;
       const boost=raw===true?'starter':({allstar:'allStar',legendary:'legend'}[raw]??raw);
       const factor=machine==='opponent'&&boostMatches(player,boost,options.rewardBoost??options)?balance.opponent[boost][1]:1;
-      const probability=(player.baseWeight??1)*balance.version[v]/denominator/seasons.length*balance.filterMultiplier**matches*factor;
+      const stage=progress===null?1:Math.exp((progress-.5)*balance.progressionSlope*Math.max(0,player.ovr-70));
+      const probability=stage*(player.baseWeight??1)*balance.version[v]/denominator/seasons.length*balance.filterMultiplier**matches*factor;
       rows.push({player,probability}); mass+=probability;
     }
     total+=mass; groups.push({rows,mass});

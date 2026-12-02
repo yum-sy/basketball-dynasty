@@ -1143,6 +1143,7 @@ function oddsReport(opts) {
     opts.version,
     opts.boost,
     opts.year,
+    opts.round,
     state.team,
     state.special?.active?.id,
     state.season,
@@ -1200,7 +1201,7 @@ const pct = (x) => (x * 100).toFixed(4) + "%";
 function probability() {
   const r = !isCareer() ? state.reward : null;
   const opts = r
-    ? { machine: "opponent", team: r.team, boost: r.boost, year: r.year }
+    ? data.opponentOptions(r)
     : poolOptions();
   if (slot !== "normal" && !r) opts.version = slot;
   let report;

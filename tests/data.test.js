@@ -108,3 +108,9 @@ test('archive preserves source nulls and separates team stints from multi-team t
   assert.equal(suns.playByPlay.sf_percent,2);
   assert.equal(seasonDetailsFor('h-duranke01-2022-2TM'),undefined);
 });
+test('opponent pool progression keeps early stars possible and raises late-star odds',()=>{
+  const pool=['a','b','c','d'].map((id,i)=>fixture(id,'STANDARD',{ovr:i===0?90:65}));
+  const opts={machine:'opponent',pool,team:pool[0].team};
+  const early=prob(preview({...opts,round:1}),'a'),late=prob(preview({...opts,round:82}),'a');
+  assert(early>0&&late>early&&late<=.5);
+});
