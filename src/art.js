@@ -50,39 +50,120 @@ function ellipse(c, x, y, rx, ry, color, outline = false) {
     } else box(c, x - w, y + i, 2 * w + 1, 1, color);
   }
 }
+const hairColors = [
+  "#302d29",
+  "#4e352b",
+  "#28292c",
+  "#77533e",
+  "#ac8358",
+  "#716451",
+  "#533e39",
+  "#24272a",
+];
+const gearColors = ["#f3e8c5", "#293e38", "#9a6347", "#d49c54", "#638c85"];
+const appearances = new Map();
+function appearance(seed) {
+  if (appearances.has(seed)) return appearances.get(seed);
+  const pick = rng(hash(seed)),
+    choose = (n) => Math.floor(pick() * n);
+  const profile = {
+    skin: skins[choose(8)],
+    hairColor: hairColors[choose(8)],
+    build: choose(6),
+    height: choose(7),
+    reach: choose(5),
+    hair: choose(24),
+    beard: choose(10),
+    headband: choose(5),
+    sleeve: choose(10),
+    leg: choose(8),
+    undershirt: choose(6),
+    shoe: choose(12),
+    number: choose(100),
+  };
+  appearances.set(seed, profile);
+  return profile;
+}
+const digits = [
+  "111101101101111",
+  "010110010010111",
+  "111001111100111",
+  "111001011001111",
+  "101101111001001",
+  "111100111001111",
+  "111100111101111",
+  "111001010010010",
+  "111101111101111",
+  "111101111001111",
+];
+function jerseyNumber(c, number) {
+  String(number)
+    .padStart(2, "0")
+    .split("")
+    .forEach((digit, index) => {
+      for (let bit = 0; bit < 15; bit++)
+        if (digits[digit][bit] === "1")
+          box(
+            c,
+            -3 + index * 4 + (bit % 3),
+            -17 + Math.floor(bit / 3),
+            1,
+            1,
+            "#fff1c8",
+          );
+    });
+}
 export function sprite(c, x, y, seed, jersey = "#eb8757", pose = 0, scale = 1) {
-  const n = hash(seed),
-    skin = skins[n % 8],
+  const a = appearance(seed),
+    skin = a.skin,
     dark = "#25332e",
-    hair = ["#362d29", "#502f27", "#332c2f", "#70513e"][n % 4];
+    hair = a.hairColor;
   c.save();
   c.translate(Math.round(x), Math.round(y));
-  c.scale(scale, scale);
-  const wide = n % 3,
-    high = n % 2,
+  c.scale(scale * (0.9 + a.build * 0.04), scale * (0.91 + a.height * 0.03));
+  const wide = a.build % 3,
+    high = a.height % 2,
     step = pose % 2;
   box(c, -5, -3, 11, 3, "#936849");
   box(c, -4, -9, 3, 8 - step, skin);
   box(c, 2, -9, 3, 7 + step, skin);
-  box(c, -5, -2 - step, 4, 2, dark);
-  box(c, 2, -3 + step, 5, 2, "#fbecbe");
+  if (a.leg > 2) box(c, -4, -8, 3, 2 + (a.leg % 3), gearColors[a.leg % 5]);
+  box(c, -5, -2 - step, 4, 2, gearColors[a.shoe % 5]);
+  box(c, 2, -3 + step, 4 + (a.shoe % 2), 2, gearColors[a.shoe % 5]);
   box(c, -4, -12, 9, 5, dark);
   box(c, -4, -8, 3, 1, "#f1dfb0");
   box(c, 2, -8, 3, 1, "#f1dfb0");
   box(c, -4, -19 - high, 8 + wide, 9 + high, jersey);
   box(c, -3, -20 - high, 6, 2, skin);
   box(c, -5, -18 - high, 2, 5, skin);
-  box(c, -6, -15 + step, 2, 5, skin);
+  box(c, -6, -15 + step, 2, 3 + a.reach, skin);
   box(c, 4 + wide, -18 - high, 2, 5, skin);
   box(c, 5 + wide, -15 - (pose % 3), 3, 3, skin);
-  box(c, -2, -17, 1, 4, "#fff0c5");
-  box(c, 0, -17, 2, 1, "#fff0c5");
-  box(c, 1, -16, 1, 3, "#fff0c5");
+  if (a.undershirt > 2) {
+    box(c, -5, -18 - high, 2, 2, gearColors[a.undershirt % 5]);
+    box(c, 4 + wide, -18 - high, 2, 2, gearColors[a.undershirt % 5]);
+  }
+  if (a.sleeve > 2)
+    box(c, -6, -15 + step, 2, 2 + (a.sleeve % 3), gearColors[a.sleeve % 5]);
+  jerseyNumber(c, a.number);
   box(c, -3, -26 - high, 6, 7, skin);
   box(c, -4, -25 - high, 1, 4, skin);
-  box(c, -3, -27 - high, 6, 2, hair);
-  box(c, -4, -26 - high, 2, 3 + (n % 3), hair);
-  if (n % 4 === 0) box(c, -3, -25 - high, 6, 1, "#f2d6a3");
+  if (a.hair > 1) {
+    box(c, -3, -27 - high, 6, 2, hair);
+    box(c, -4, -26 - high, 2, 2 + (a.hair % 4), hair);
+    if (a.hair >= 8) box(c, -2, -28 - high, (a.hair % 4) + 2, 2, hair);
+    if (a.hair >= 16) box(c, -5, -27 - high, 3, 2 + (a.hair % 5), hair);
+  }
+  if (a.beard >= 6)
+    box(
+      c,
+      -2,
+      -21 - high,
+      3 + (a.beard % 2),
+      1 + (a.beard % 3 === 0 ? 1 : 0),
+      hair,
+    );
+  if (a.headband > 1) box(c, -3, -25 - high, 6, 1, gearColors[a.headband % 5]);
   box(c, 2, -23 - high, 1, 1, dark);
   c.restore();
 }
@@ -287,11 +368,16 @@ export function arena(canvas, match = null, progress = 1) {
     .sort((a, b) => a.y - b.y)
     .forEach(({ x, y, i }) => {
       ellipse(c, x + 3, y, 9, 2, "#ac795c");
+      const teamIndex = Math.floor(i / 5),
+        id = match?.active?.[teamIndex]?.[i % 5];
+      const identity = match?.sides?.[teamIndex]?.find(
+        (p) => p.id === id,
+      )?.identityId;
       sprite(
         c,
         x,
         y,
-        match?.active?.[Math.floor(i / 5)]?.[i % 5] ?? 22 + i,
+        identity ?? 22 + i,
         i < 5 ? "#297967" : "#be5544",
         (i + Math.floor(progress * 4)) % 3,
       );
