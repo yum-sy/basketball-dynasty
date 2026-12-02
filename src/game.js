@@ -7,7 +7,7 @@ import {specialOptions,updateSpecial} from './special.js';
 import {profileName,players,teams,draw,drawCost,opponentBoost,opponentOptions,overall} from './data.js';
 import {advanceBracket,assemble,beginPlayoffs,finishRound,generated,grant,poolFor,ranking,seedLeague,setOpponent,snapshot} from './league.js';
 import {coachPlan} from './ai.js';
-import {openMatch,possession} from './match.js';
+import {openMatch,possession,prepareInstruction} from './match.js';
 import {clamp,luxuryTax,positions,random,rules,salaryFor,shuffle} from './rules.js';
 export {luxuryTax,salaryFor,rules,ranking};
 const check=(condition,message)=>{if(!condition)throw new Error(message);};
@@ -339,7 +339,7 @@ export function command(state,type,o={}){
       if(s.match.done)settle(s);
       break;
     }
-    case 'timeout':{check(s.match&&s.match.timeouts[0]>0,'남은 타임아웃이 없습니다.');s.match.timeouts[0]--;s.match.dead=true;break;}
+    case 'timeout':{check(s.match&&s.match.timeouts[0]>0,'남은 타임아웃이 없습니다.');s.match.timeouts[0]--;prepareInstruction(s.match,0,true);prepareInstruction(s.match,1,true);s.match.dead=true;break;}
     case 'emergency':emergency(s,o.pos);break;
     case 'release':{
       career(s);const p=findPlayer(s,o.id);
@@ -362,8 +362,12 @@ export function command(state,type,o={}){
       const attack=o.offense??s.tactics.offense, defense=o.defense??s.tactics.defense;
       check(rules.offense.includes(attack)&&rules.defense.includes(defense),'전술을 확인하세요.');
       if(attack!==s.tactics.offense||defense!==s.tactics.defense)s.familiarity=Math.max(0,(s.familiarity??0)-12);
-      s.tactics={...s.tactics,offense:attack,defense};if(o.focusId)s.tactics.focusId=findPlayer(s,o.focusId).id;
+      const previous=s.tactics;
+      s.tactics={...previous,offense:attack,defense};
+      if(o.focusId!==undefined)s.tactics.focusId=o.focusId?findPlayer(s,o.focusId).id:undefined;
       for(const key of ['tempo','outside'])if(Number.isFinite(o[key]))s.tactics[key]=clamp(o[key],-1,1);
+      if(['offense','focusId','tempo','outside'].some(key=>(previous[key]??0)!==(s.tactics[key]??0)))prepareInstruction(s.match,0);
+      if(previous.defense!==defense)prepareInstruction(s.match,1);
       break;
     }
     case 'rotation':{
@@ -376,6 +380,7 @@ export function command(state,type,o={}){
     case 'matchup':{
       check(s.match,'경기 중 수비 매치업을 설정할 수 있습니다.');
       const defender=findPlayer(s,o.id);check(s.match.sides[1].some(p=>p.id===o.opponentId),'상대 선수를 확인하세요.');
+      if(s.tactics.matchups?.[o.opponentId]!==defender.id)prepareInstruction(s.match,1);
       s.tactics.matchups={...s.tactics.matchups,[o.opponentId]:defender.id};break;
     }
     case 'lineup':{
