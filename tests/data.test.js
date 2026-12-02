@@ -84,3 +84,27 @@ test('each season has exactly one champion and two finalists',async()=>{
     assert.ok(players.find(p=>p.identityId==='h-bryanko01').legendary);
   }
 });
+
+test('archive preserves source nulls and separates team stints from multi-team totals',async()=>{
+  const {profileName,seasonDetailsFor}=await import('../src/data.js');
+  assert.equal(seasonDetailsFor('unlisted-season'),undefined);
+  if(profileName==='original'){
+    assert.equal(seasonDetailsFor(players[0].id),undefined);
+    return;
+  }
+  const early=seasonDetailsFor('h-zelleha01-1946-PIT');
+  assert.equal(early.advanced.ts_percent,.394);
+  assert.equal(early.advanced.per,null);
+  assert.equal(early.shooting,null);
+  assert.equal(early.playByPlay,null);
+  const nets=seasonDetailsFor('h-duranke01-2022-BRK'),suns=seasonDetailsFor('h-duranke01-2022-PHO');
+  assert.equal(nets.provenance,'OBSERVED');
+  assert.equal(nets.sourceVersion,58);
+  assert.equal(nets.advanced.usg_percent,31.5);
+  assert.equal(suns.advanced.usg_percent,26.8);
+  assert.equal(nets.shooting.avg_dist_fga,14.9);
+  assert.equal(suns.shooting.avg_dist_fga,16.6);
+  assert.equal(nets.playByPlay.sf_percent,0);
+  assert.equal(suns.playByPlay.sf_percent,2);
+  assert.equal(seasonDetailsFor('h-duranke01-2022-2TM'),undefined);
+});

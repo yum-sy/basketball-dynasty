@@ -88,6 +88,18 @@ function summarizeStyle(player) {
 }
 players.forEach(summarizeStyle);
 export const identities=profile?.identities??Object.fromEntries(players.map(p=>[p.identityId,{identityId:p.identityId,name:p.name,awards:p.awards,provenance:'GENERATED'}]));
+// Expand only the selected season. Historical source summaries stay out of mutable game instances and saves.
+export function seasonDetailsFor(seasonId) {
+  const archive=profile?.details;
+  const values=archive?.bySeason[seasonId];
+  if(!values)return undefined;
+  const result={provenance:archive.provenance,sourceVersion:archive.sourceVersion};
+  Object.entries(archive.tables).forEach(([group,table],index)=>{
+    const row=values[index];
+    result[group]=row?Object.fromEntries(table.columns.map((key,i)=>[key,row[i]])):null;
+  });
+  return result;
+}
 const f=(id,label,cost,matches)=>({id,label,cost,matches});
 export const filterCatalog=[
   ...positions.map(p=>f(p,p,balance.cost.position,s=>s.pos===p||s.secondaryPositions?.includes(p))),
