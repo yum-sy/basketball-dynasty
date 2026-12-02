@@ -15,6 +15,7 @@ import {
   salaryFor,
   rules,
   recruitmentOptions,
+  inheritancePreview,
 } from "./game.js";
 import * as data from "./data.js";
 import { specialOptions } from "./special.js";
@@ -81,12 +82,16 @@ try {
 document.body.classList.toggle("reduced", reduced);
 const isCareer = () => state?.mode === "career";
 function toast(message) {
-  $("toast").textContent = String(message);
+  const target = $("modal").open ? $("dialogStatus") : $("toast");
+  target.textContent = String(message);
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => ($("toast").textContent = ""), 4300);
+  toastTimer = setTimeout(() => {
+    target.textContent = "";
+  }, 4300);
 }
 function modal(title, html) {
   stop();
+  $("dialogStatus").textContent = "";
   $("dialogtitle").textContent = title;
   $("dialogbody").innerHTML = html;
   if (!$("modal").open) $("modal").showModal();
@@ -210,6 +215,19 @@ function seasonLabel(year) {
     ? `${year}–${String(year + 1).slice(-2)}`
     : String(year ?? "—");
 }
+function scoutInfo() {
+  const report = state.scoutingReport;
+  if (!report || report.team !== state.opponent) return "";
+  return (
+    "<details><summary>상대 분석 · " +
+    h(teamLabel(report.team)) +
+    "</summary>" +
+    report.leaders
+      .map((p) => list(p.pos + " · " + p.name, "OVR " + num(p.ovr)))
+      .join("") +
+    "</details>"
+  );
+}
 function fixture() {
   if (state.phase === "tower") return "타워 " + num(state.floor) + "단계";
   if (state.phase === "playoffs") {
@@ -251,8 +269,10 @@ function matchPanel() {
           "계승 선수",
           "inheritId",
           '<option value="">계승 없이 도전</option>' + playerOptions(),
-        ) + btn("inherit", "선수 계승 후 다시 도전", "primary");
-  return `<p class="small">${h(fixture())}</p><p>${h(teamLabel(state.team))} <b>vs</b> ${h(teamLabel(state.opponent))}</p><div class="actions space">${btn("openmatch", state.match ? "경기 이어보기" : "경기 시작 →", "primary")}${link("tactics", "전술 설정")}</div>`;
+        ) +
+          '<p id="inheritNote" class="small"></p>' +
+          btn("inherit", "새 도전 시작", "primary");
+  return `<p class="small">${h(fixture())}</p>${scoutInfo()}<p>${h(teamLabel(state.team))} <b>vs</b> ${h(teamLabel(state.opponent))}</p><div class="actions space">${btn("openmatch", state.match ? "경기 이어보기" : "경기 시작 →", "primary")}${link("tactics", "전술 설정")}</div>`;
 }
 function playerOptions() {
   return state.roster
@@ -272,7 +292,7 @@ function rewardPanel() {
     legend: "명예의 전당 집중 ×20",
     mvp: "MVP 집중 ×30",
   };
-  return `<div class="panel pending"><h3>${r.won ? "승리 보상" : "경기 보상"}</h3><p>${h(teamLabel(r.team))} ${h(boostLabels[r.boost] ?? "")}</p>${r.won && !r.tower ? field("성장 대상", "rewardId", playerOptions()) : ""}<div class="actions space">${!r.tower ? btn("reward", "상대 구단 영입", "primary", 'data-choice="draw"') + btn("prob", "실제 확률 보기") : ""}${r.won ? (r.tower ? "" : btn("reward", "선수 강화", "", 'data-choice="growth"')) + btn("reward", "회복 및 치료", "", 'data-choice="recover"') : ""}</div></div>`;
+  return `<div class="panel pending"><h3>${r.won ? "승리 보상" : "경기 보상"}</h3><p>${h(teamLabel(r.team))} ${h(boostLabels[r.boost] ?? "")}</p>${r.won ? field(r.tower ? "치료 대상" : "성장 대상", "rewardId", playerOptions()) + (!r.tower ? field("성장 분야", "rewardCategory", select(["general", "scoring", "shooting", "playmaking", "defense", "rebounding", "physical"], "general", { general: "종합", scoring: "득점", shooting: "슈팅", playmaking: "플레이메이킹", defense: "수비", rebounding: "리바운드", physical: "신체" })) : "") : ""}<div class="actions space">${!r.tower ? btn("reward", "상대 구단 영입", "primary", 'data-choice="draw"') + btn("prob", "실제 확률 보기") : ""}${r.won ? (r.tower ? btn("reward", "선수 치료", "", 'data-choice="heal"') + btn("reward", "다음 상대 분석", "", 'data-choice="scout"') + btn("reward", "다음 경기 전술 강화", "", 'data-choice="tactics"') : btn("reward", "선수 강화", "", 'data-choice="growth"')) + btn("reward", "회복 및 치료", "", 'data-choice="recover"') : ""}</div></div>`;
 }
 function clockLabel(sec) {
   sec = Math.max(0, Math.round(Number(sec) || 0));
@@ -382,10 +402,108 @@ function lastMatch(m) {
     boxScore(m)
   );
 }
+const archive = { query: "", team: "", page: 0 };
+function playerArchive() {
+  const needle = archive.query.trim().toLocaleLowerCase();
+  const matches = data.players.filter(
+    (p) =>
+      (!archive.team || p.team === archive.team) &&
+      p.name.toLocaleLowerCase().includes(needle),
+  );
+  const offset = archive.page * 30;
+  modal(
+    "선수 도감",
+    `<div class="inputGrid"><label class="field">선수 이름<input id="archiveSearch" type="search" value="${h(archive.query)}"></label>${field("프랜차이즈", "archiveTeam", select(["", ...data.teams], archive.team, { "": "전체 구단", ...cities }))}</div><p class="small">${num(matches.length)}개 시즌 · ${data.profileName === "original" ? "생성 선수" : "역사 데이터 프로필"}</p><div class="tableWrap"><table><thead><tr><th>선수 / 시즌</th><th>포지션</th><th>OVR</th></tr></thead><tbody>${matches
+      .slice(offset, offset + 30)
+      .map(
+        (p) =>
+          `<tr><td>${btn("archivePlayer", h(p.name) + " · " + h(p.year), "playerLink", `data-id="${h(p.id)}"`)}</td><td>${h(p.pos)}</td><td>${num(p.ovr)}</td></tr>`,
+      )
+      .join(
+        "",
+      )}</tbody></table></div><div class="controls space">${btn("archivePrev", "이전", "compact", offset ? "" : "disabled")}<small>${matches.length ? offset + 1 : 0}–${Math.min(matches.length, offset + 30)}</small>${btn("archiveNext", "다음", "compact", offset + 30 < matches.length ? "" : "disabled")}</div>`,
+  );
+}
+function archiveDetail(id) {
+  const p = data.players.find((p) => p.id === id);
+  if (!p) return;
+  modal(
+    p.name,
+    `<div class="player"><canvas data-person="${h(p.identityId)}"></canvas><strong>${h(teamLabel(p.team))} · ${h(p.pos)} · OVR ${num(p.ovr)}</strong></div>${list("시즌 / 버전", p.year + " / " + versionName[p.version])}${list("나이 / 신장", num(p.age) + "세 / " + num(p.height) + " cm")}${p.legendary ? list("명예의 전당", p.passive ?? "헌액") : ""}${list("수상", p.awards?.join(", ") || "기록 없음")}<details><summary>능력치 25개</summary>${Object.entries(
+      p.attributes ?? {},
+    )
+      .map(([k, v]) => list(attrNames[k] ?? k, num(v)))
+      .join("")}</details>${btn("archive", "도감으로 돌아가기")}`,
+  );
+}
+function emergencyEditor() {
+  modal(
+    "긴급 선수 영입",
+    field(
+      "포지션",
+      "emergencyPos",
+      select(["", ...data.positions], "", { "": "부족한 포지션 자동 선택" }),
+    ) +
+      "<p>영입 비용 0.25 M · 연봉 0.5 M</p>" +
+      btn("emergency", "긴급 선수 영입", "primary"),
+  );
+}
+function releaseEditor(id) {
+  const p = state.roster.find((v) => v.id === id);
+  if (!p) return;
+  const amount = p.salary * p.years * 0.5;
+  modal(
+    "선수 방출 확인",
+    "<p><b>" +
+      h(p.name) +
+      "</b> 선수를 선수단에서 방출합니다.</p>" +
+      list("잔여 계약 보상금", num(amount) + " M") +
+      list("방출 후 운영 자금", num(state.money - amount) + " M") +
+      '<div class="actions space">' +
+      btn("release", "방출 확정", "danger", 'data-id="' + h(id) + '"') +
+      btn("player", "취소", "", 'data-id="' + h(id) + '"') +
+      "</div>",
+  );
+}
+function coachEditor(role) {
+  const labels = {
+    prospect: "유망주 육성",
+    veteran: "베테랑 관리",
+    morale: "사기 관리",
+    crisis: "재정 위기 대응",
+  };
+  const current = state.coachProfiles?.[role];
+  const effects = {
+    prospect: "24세 이하 훈련 효과 +15%",
+    veteran: "30세 이상 훈련 효과 +15%",
+    morale: "경기당 사기 +1",
+    crisis: "적자 운영 시 경기당 수입 +0.6 M",
+  };
+  const benefits =
+    Object.entries(effects)
+      .map(([key, description]) => list(labels[key], description))
+      .join("") +
+    "<p class='small'>같은 전문 분야의 효과는 한 번만 적용됩니다.</p>";
+  modal(
+    "코칭스태프 전문 분야",
+    field(
+      "전문 분야",
+      "coachProfile",
+      select(Object.keys(labels), current, labels),
+    ) +
+      list("현재 전문 분야", labels[current] ?? "미배정") +
+      benefits +
+      list("교체 비용", num(rules.coachFee ?? 2) + " M") +
+      '<div class="actions space">' +
+      btn("coach", "코치 교체", "primary", 'data-role="' + h(role) + '"') +
+      "</div>",
+  );
+}
+
 function rosterScreen() {
   return panel(
     "선수단 · " + state.roster.length + " / 12",
-    `<div class="actions">${isCareer() && state.roster.length < 12 ? btn("emergency", "긴급 선수 영입") : ""}${link("gacha", "영입 센터")}${state.roster.length ? btn("lineup", "선발 라인업 설정") : ""}</div>${state.roster.length ? `<div class="tableWrap space"><table><thead><tr><th>선수</th><th>역할</th><th>OVR</th><th>별</th><th>상태</th>${isCareer() ? "<th>계약</th>" : ""}</tr></thead><tbody>${state.roster.map((p, i) => `<tr><td>${btn("player", `<canvas width="42" height="38" data-person="${h(p.identityId)}"></canvas>${h(p.name)}`, "playerLink", `data-id="${h(p.id)}"`)}</td><td>${h(p.pos)} · ${i < 5 ? "선발" : "벤치"}</td><td><strong>${num(p.ovr)}</strong></td><td>${num(p.stars)}★</td><td>${p.injury ? "부상 " + num(p.injury) + "경기" : "피로 " + num(p.fatigue)}</td>${isCareer() ? `<td>${num(p.salary)} M / ${num(p.years)}년</td>` : ""}</tr>`).join("")}</tbody></table></div>` : '<p class="empty">선수 영입 또는 긴급 영입으로 첫 선수단을 구성하세요.</p>'}`,
+    `<div class="actions">${isCareer() && state.roster.length < 12 ? btn("emergencyEdit", "긴급 선수 영입") : ""}${link("gacha", "영입 센터")}${btn("archive", "선수 도감")}${state.roster.length ? btn("lineup", "선발 라인업 설정") : ""}</div>${state.roster.length ? `<div class="tableWrap space"><table><thead><tr><th>선수</th><th>역할</th><th>OVR</th><th>별</th><th>상태</th>${isCareer() ? "<th>계약</th>" : ""}</tr></thead><tbody>${state.roster.map((p, i) => `<tr><td>${btn("player", `<canvas width="42" height="38" data-person="${h(p.identityId)}"></canvas>${h(p.name)}`, "playerLink", `data-id="${h(p.id)}"`)}</td><td>${h(p.pos)} · ${i < 5 ? "선발" : "벤치"}</td><td><strong>${num(p.ovr)}</strong></td><td>${num(p.stars)}★</td><td>${p.injury ? "부상 " + num(p.injury) + "경기" : "피로 " + num(p.fatigue)}</td>${isCareer() ? `<td>${num(p.salary)} M / ${num(p.years)}년</td>` : ""}</tr>`).join("")}</tbody></table></div>` : '<p class="empty">선수 영입 또는 긴급 영입으로 첫 선수단을 구성하세요.</p>'}`,
   );
 }
 function playerDetail(id) {
@@ -396,13 +514,13 @@ function playerDetail(id) {
   if (!p) return;
   modal(
     p.name,
-    `<div class="player"><canvas data-person="${h(p.identityId)}"></canvas><b>${h(p.pos)} · OVR ${num(p.ovr)} · ${num(p.stars)}★</b></div>${list("연령 / 잠재력", num(p.age) + "세 / " + num(p.potential))}${list("시즌 버전", versionName[p.version ?? source?.version] ?? "생성 선수")}${list("피로 / 부상", num(p.fatigue) + " / " + num(p.injury) + "경기")}${p.legendary ? list("명예의 전당", p.passive?.name ?? p.passive ?? "헌액") : ""}${isCareer() ? list("연봉 / 계약", num(p.salary) + " M / " + num(p.years) + "년") : ""}${p.styles?.length ? list("플레이 스타일", p.styles.join(", ")) : ""}${p.awards?.length ? list("수상", p.awards.join(", ")) : ""}${list("성장", num(p.growth))}<details><summary>선수 능력치</summary>${
+    `<div class="player"><canvas data-person="${h(p.identityId)}"></canvas><b>${h(p.pos)} · OVR ${num(p.ovr)} · ${num(p.stars)}★</b></div>${list("컨디션 / 사기", num(p.condition ?? 100) + " / " + num(p.morale ?? 65)) + list("연령 / 잠재력", num(p.age) + "세 / " + num(p.potential))}${list("시즌 버전", versionName[p.version ?? source?.version] ?? "생성 선수")}${list("피로 / 부상", num(p.fatigue) + " / " + num(p.injury) + "경기")}${p.legendary ? list("명예의 전당", p.passive?.name ?? p.passive ?? "헌액") : ""}${isCareer() ? list("연봉 / 계약", num(p.salary) + " M / " + num(p.years) + "년") : ""}${p.styles?.length ? list("플레이 스타일", p.styles.join(", ")) : ""}${p.awards?.length ? list("수상", p.awards.join(", ")) : ""}${list("성장", num(p.growth))}<details><summary>선수 능력치</summary>${
       Object.entries(
         p.currentAttributes ?? p.attributes ?? source?.attributes ?? {},
       )
         .map(([k, v]) => list(attrNames[k] ?? k, num(v)))
         .join("") || "<p>개별 능력치 기록이 없습니다.</p>"
-    }</details>${isCareer() && state.phase === "offseason" && p.years === 1 ? field("재계약 기간", "renewYears", select(["1", "2", "3", "4"], "2")) + btn("renew", "재계약", "primary", `data-id="${h(p.id)}"`) : ""}`,
+    }</details>${isCareer() && !state.match ? btn("releaseEdit", "선수 방출", "danger", `data-id="${h(p.id)}"`) : ""}${isCareer() && state.phase === "offseason" && p.years === 1 ? field("재계약 기간", "renewYears", select(["1", "2", "3", "4"], "2")) + btn("renew", "재계약", "primary", `data-id="${h(p.id)}"`) : ""}`,
   );
 }
 function rotationEditor(id = state.roster[0]?.id) {
@@ -553,7 +671,7 @@ function clubScreen() {
         Object.entries(obj)
           .map(
             ([key, v]) =>
-              `<div class="lineItem"><span>${labels[key]} · Lv.${v}</span>${btn("upgrade", v >= 10 ? "최고 레벨" : num(v * 3) + " M 투자", "compact", `data-key="${h(key)}" ${v >= 10 || state.money < v * 3 ? "disabled" : ""}`)}</div>`,
+              `<div class="lineItem"><span>${h(labels[key] ?? key)} · Lv.${num(v)}</span>${btn("upgrade", v >= 10 ? "최고 레벨" : num(v * 3) + " M 투자", "compact", `data-key="${h(key)}" ${v >= 10 || state.money < v * 3 ? "disabled" : ""}`)}${i ? btn("coachEdit", "전문 분야", "compact", `data-role="${h(key)}"`) : ""}</div>`,
           )
           .join(""),
       ),
@@ -968,7 +1086,9 @@ function download(mode) {
   const anchor = document.createElement("a");
   anchor.href = url;
   anchor.download = `basketball-dynasty-${mode}.json`;
+  document.body.append(anchor);
   anchor.click();
+  anchor.remove();
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
 async function click(a) {
@@ -1123,6 +1243,57 @@ async function click(a) {
       toast("훈련을 마쳤습니다.");
     return;
   }
+  if (act === "archive") {
+    playerArchive();
+    return;
+  }
+  if (act === "archivePrev" || act === "archiveNext") {
+    archive.page += act === "archivePrev" ? -1 : 1;
+    playerArchive();
+    return;
+  }
+  if (act === "archivePlayer") {
+    archiveDetail(id);
+    return;
+  }
+  if (act === "emergencyEdit") {
+    emergencyEditor();
+    return;
+  }
+  if (act === "emergency") {
+    if (await apply("emergency", { pos: read("emergencyPos") || undefined })) {
+      close();
+      toast("긴급 선수를 영입했습니다.");
+    }
+    return;
+  }
+  if (act === "releaseEdit") {
+    releaseEditor(id);
+    return;
+  }
+  if (act === "release") {
+    if (await apply("release", { id })) {
+      close();
+      toast("선수를 방출했습니다.");
+    }
+    return;
+  }
+  if (act === "coachEdit") {
+    coachEditor(a.dataset.role);
+    return;
+  }
+  if (act === "coach") {
+    if (
+      await apply("coach", {
+        role: a.dataset.role,
+        profile: read("coachProfile"),
+      })
+    ) {
+      close();
+      toast("코치를 교체했습니다.");
+    }
+    return;
+  }
   if (act === "lineup") {
     lineupEditor();
     return;
@@ -1219,7 +1390,13 @@ async function click(a) {
     return;
   }
   if (act === "reward") {
-    if (await apply("reward", { choice, id: read("rewardId") })) {
+    if (
+      await apply("reward", {
+        choice,
+        id: read("rewardId"),
+        category: read("rewardCategory", "general"),
+      })
+    ) {
       if (pending()) {
         go(state.mode + "/gacha");
         setTimeout(() => {
@@ -1234,7 +1411,7 @@ async function click(a) {
       go(state.mode + "/home");
     return;
   }
-  if (["upgrade", "event", "emergency", "nextSeason"].includes(act)) {
+  if (["upgrade", "event", "nextSeason"].includes(act)) {
     if (await apply(act, { id, key: a.dataset.key, choice }))
       toast(
         {
@@ -1280,6 +1457,17 @@ document.addEventListener("change", async (e) => {
       probPage = 0;
       probability();
     }
+    if (el.id === "archiveTeam") {
+      archive.team = el.value;
+      archive.page = 0;
+      playerArchive();
+    }
+    if (el.id === "inheritId") {
+      const p = el.value ? inheritancePreview(state, el.value) : null;
+      $("inheritNote").textContent = p
+        ? `계승 후 ${p.age}세 · OVR ${p.ovr} · ${p.stars}★ · 은퇴 확률 ${(p.retirementRisk * 100).toFixed(1)}%`
+        : "";
+    }
     if (el.id === "rotId") rotationEditor(el.value);
     if (el.id === "watch") watch = el.value;
     if (el.id === "clutch") clutch = el.checked;
@@ -1308,6 +1496,16 @@ document.addEventListener("input", (e) => {
   if (["music", "effects"].includes(e.target.id)) {
     setVolume(e.target.id, e.target.value);
     if (e.target.id === "effects") playSound("dribble");
+  }
+  if (e.target.id === "archiveSearch") {
+    archive.query = e.target.value;
+    archive.page = 0;
+    playerArchive();
+    $("archiveSearch").focus();
+    $("archiveSearch").setSelectionRange(
+      archive.query.length,
+      archive.query.length,
+    );
   }
   if (e.target.id === "probSearch") {
     probSearch = e.target.value;
