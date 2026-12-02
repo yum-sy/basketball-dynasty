@@ -84,6 +84,35 @@ def hall_records(root):
 def normalize_name(name):
     return ''.join(c.lower() for c in unicodedata.normalize('NFKD',name) if c.isalnum())
 
+def archive_summaries(source_db,totals):
+    """Columnar storage avoids repeating 60 field names for every team-season."""
+    source_tables={'advanced':'Advanced','shooting':'Player Shooting','playByPlay':'Player Play By Play'}
+    context={'season','lg','player','player_id','age','team','pos','g','gs','mp'}
+    core={key(r):r for r in totals}
+    tables={}
+    observations={}
+    position_shares={}
+    for index,(group,table) in enumerate(source_tables.items()):
+        matched=set()
+        for row in rows(source_db,table):
+            if not eligible(row) or re.fullmatch(r'\d+TM|TOT',row['team']) or int(row['g'])<=0:continue
+            join_key=key(row)
+            basic=core.get(join_key)
+            if not basic or row['g']!=basic['g'] or row['player']!=basic['player'] or join_key in matched:
+                raise ValueError(f'{table}: invalid player-season-team join {join_key}')
+            matched.add(join_key)
+            if group not in tables:
+                tables[group]={'source':table+'.csv','columns':[k for k in row if k not in context]}
+            values=[number(row[k]) for k in tables[group]['columns']]
+            player,end_year,team=join_key
+            season_id=f'h-{player}-{end_year-1}-{team}'
+            observations.setdefault(season_id,[None]*len(source_tables))[index]=values
+            if group=='playByPlay':
+                position_shares[join_key]={position:(number(row[position.lower()+'_percent']) or 0) for position in WEIGHTS}
+        tables[group]['rows']=len(matched)
+    details={'provenance':'OBSERVED','sourceVersion':58,'tables':tables,'bySeason':observations}
+    return details,position_shares
+
 def make_profile(source_db, archive, directory, guide):
     careers={x['player_id']:x for x in rows(source_db,'Player Career Info')}
     totals=[x for x in rows(source_db,'Player Totals') if eligible(x) and not re.fullmatch(r'\d+TM|TOT',x['team']) and int(x['g'])>0]
@@ -99,7 +128,7 @@ def make_profile(source_db, archive, directory, guide):
     for name,year in [*guide['hof'],('Nat Clifton',2014),*directory]:
         eligible_ids=names[normalize_name(aliases.get(name,name))]
         if len(eligible_ids)==1: hof[eligible_ids[0]]=year
-    play_by_play={key(r):r for r in rows(source_db,'Player Play By Play') if eligible(r)}
+    details,position_shares=archive_summaries(source_db,totals)
     awards=collections.defaultdict(set)
     for x in rows(source_db,'All-Star Selections'):
         if eligible(x): awards[x['player_id']].add('allStar')
@@ -172,8 +201,8 @@ def make_profile(source_db, archive, directory, guide):
         styles=[k for k,stat in [('scorer','insideScoring'),('shooter','threePoint'),('slasher','driving'),('post','postScoring'),
                                  ('playmaker','passing'),('defender','perimeterDefense'),('rim','block'),('rebounder','defensiveRebound')] if attrs[stat]>=78]
         legend=p in hof
-        pos_share=play_by_play.get((p,y,t),{})
-        secondary=[k for k in WEIGHTS if k!=pos and (number(pos_share.get(k.lower()+'_percent')) or 0)>=25]
+        pos_share=position_shares.get((p,y,t),{})
+        secondary=[k for k in WEIGHTS if k!=pos and pos_share.get(k,0)>=25]
         player={'id':f'h-{p}-{y-1}-{t}','identityId':'h-'+p,'name':r['player'],'year':y-1,'team':franchise(t),'pos':pos,
                 'secondaryPositions':secondary,'ovr':ovr,'age':age,'height':round(height*2.54) if height else None,
                 'attributes':attrs,'styles':styles,'awards':sorted(awards[p]),'potential':potential,'legendary':legend,
@@ -203,7 +232,7 @@ def make_profile(source_db, archive, directory, guide):
                 for r in rows(source_db,'Team Summaries') if eligible(r) and r['abbreviation'] not in MISSING]
     apply_finals(guide,franchises)
     assert len({p['id'] for p in players})==len(players)
-    return dict(identities=identities,players=players,franchiseSeasons=franchises)
+    return dict(identities=identities,players=players,franchiseSeasons=franchises,details=details)
 
 def main():
     parser=argparse.ArgumentParser()
@@ -218,6 +247,8 @@ def main():
         json.dump(profile,out,ensure_ascii=False,separators=(',',':'),allow_nan=False)
         out.write(';\n')
     os.replace(out.name,root/'profile.js')
-    print(json.dumps({key:len(value) for key,value in profile.items()}))
+    summary={key:len(profile[key]) for key in ['identities','players','franchiseSeasons']}
+    summary['seasonSummaryRows']={key:table['rows'] for key,table in profile['details']['tables'].items()}
+    print(json.dumps(summary))
 if __name__=='__main__':
     main()

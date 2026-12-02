@@ -1,3 +1,6 @@
+import {getLanguage,setLanguage,localize,translateTree} from "./i18n.js";
+import { translateGame } from "./game-locale.js";
+import { currentTax, fanMetrics } from "./finance.js";
 import {
   modeName,
   phaseName,
@@ -10,7 +13,6 @@ import {
 import {
   createGame,
   command,
-  luxuryTax,
   ranking,
   salaryFor,
   rules,
@@ -18,10 +20,27 @@ import {
   inheritancePreview,
 } from "./game.js";
 import * as data from "./data.js";
+import { franchiseMilestones } from "./milestones.js";
 import { specialOptions } from "./special.js";
 import { load, save, exportSave, importSave } from "./storage.js";
 import { playSound, getVolume, setVolume } from "./audio.js";
 import { arena, portrait, badge, capsuleMachine } from "./art.js";
+
+const searchableNames = { ko: new Map(), en: new Map() };
+
+function nameMatches(name, query) {
+  if (!query || name.toLowerCase().includes(query)) return true;
+  const language = getLanguage();
+  const names = searchableNames[language];
+  if (!names.has(name)) names.set(name, translateGame(name, language).toLowerCase());
+  return names.get(name).includes(query);
+}
+
+function periodLabel(quarter) {
+  const korean = getLanguage() === "ko";
+  if (quarter > 4) return (korean ? "연장 " : "OT ") + (quarter - 4);
+  return korean ? quarter + "쿼터" : "Q" + quarter;
+}
 
 const $ = (id) => document.getElementById(id);
 const h = (value) =>
@@ -33,8 +52,8 @@ const h = (value) =>
       ],
   );
 const num = (value) =>
-  Number.isFinite(Number(value))
-    ? Number(value).toLocaleString("ko-KR", { maximumFractionDigits: 2 })
+  value != null && value !== "" && Number.isFinite(Number(value))
+    ? Number(value).toLocaleString(getLanguage()==="en"?"en-US":"ko-KR", { maximumFractionDigits: 2 })
     : "—";
 const teamLabel = (t) => cities[t] ?? String(t ?? "—");
 const select = (values, selected, labels = {}) =>
@@ -83,7 +102,7 @@ document.body.classList.toggle("reduced", reduced);
 const isCareer = () => state?.mode === "career";
 function toast(message) {
   const target = $("modal").open ? $("dialogStatus") : $("toast");
-  target.textContent = String(message);
+  target.textContent = localize(String(message));
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => {
     target.textContent = "";
@@ -97,6 +116,7 @@ function modal(title, html) {
   const play = document.querySelector('[data-act="play"]');
   if (play) play.textContent = "▶ 관전";
   if (!$("modal").open) $("modal").showModal();
+  translateTree($("modal"));
   art($("dialogbody"));
 }
 function close() {
@@ -146,11 +166,11 @@ function homeTitle() {
   const cards = ["career", "legendary"]
     .map(
       (m, i) =>
-        `<button class="mode ${i ? "legend" : ""}" data-act="choose" data-mode="${m}"><span class="iconWell"><canvas data-badge="${m}" aria-hidden="true"></canvas></span><span><span class="eyebrow">${i ? "LEGENDARY SEASON" : "CAREER MODE"}</span><h2>${modeName[m]}</h2><p>${i ? "82경기를 거쳐 15단계 레전더리 타워에 도전하세요." : "선수를 발굴하고 구단을 운영해 나만의 왕조를 세우세요."}</p></span><span class="arrow" aria-hidden="true">↗</span></button>`,
+        `<button class="mode ${i ? "legend" : ""}" data-act="choose" data-mode="${m}"><span class="iconWell"><canvas data-badge="${m}" aria-hidden="true"></canvas></span><span><h2>${modeName[m]}</h2><p>${i ? "82경기를 거쳐 15단계 레전더리 타워에 도전하세요." : "선수를 발굴하고 구단을 운영해 나만의 왕조를 세우세요."}</p></span><span class="arrow" aria-hidden="true">↗</span></button>`,
     )
     .join("");
   const saved = Object.values(saves).filter(Boolean);
-  return `<section class="hero"><div class="heroCopy"><span class="eyebrow"><i class="light"></i> BASKETBALL MANAGEMENT SIM</span><h1>Basketball<br><em>Dynasty</em></h1><p>선수 영입부터 마지막 작전 타임까지.<br>당신의 농구는 감독석에서 시작됩니다.</p></div><div class="heroArt"><canvas data-arena="title" role="img" aria-label="해 질 무렵 도심 코트에서 경기하는 열 명의 픽셀 농구 선수"></canvas><span class="broadcast"><i></i> COURTSIDE</span></div></section><div class="sectionTitle"><h2>게임 모드</h2><span class="eyelabel">MODE SELECT</span></div><div class="modes">${cards}</div>${saved.length ? `<div class="sectionTitle"><h2>이어하기</h2></div>${saved.map((s) => `<div class="panel row"><span><b>${h(teamLabel(s.team))}</b> · ${modeName[s.mode]} · ${s.games}경기</span>${btn("continue", "이어하기 →", "primary", `data-mode="${s.mode}"`)}</div>`).join("")}` : ""}<div class="actions space">${btn("allrecords", "시즌 기록 보기")}${btn("settings", "저장 및 설정")}</div>`;
+  return `<section class="hero"><div class="heroCopy"><span class="eyebrow"><i class="light"></i> BASKETBALL MANAGEMENT SIM</span><h1>Basketball<br><em>Dynasty</em></h1><p>선수 영입부터 마지막 작전 타임까지.<br>당신의 농구는 감독석에서 시작됩니다.</p></div><div class="heroArt"><canvas data-arena="title" role="img" aria-label="해 질 무렵 도심 코트에서 경기하는 열 명의 픽셀 농구 선수"></canvas><span class="broadcast"><i></i> COURTSIDE</span></div></section>${saved.length ? `<div class="sectionTitle"><h2>이어하기</h2></div>${saved.map((s) => `<div class="panel row"><span><b>${h(teamLabel(s.team))}</b> · ${modeName[s.mode]} · ${s.games}경기</span>${btn("continue", "이어하기 →", "primary", `data-mode="${s.mode}"`)}</div>`).join("")}` : ""}<div class="sectionTitle"><h2>게임 모드</h2></div><div class="modes">${cards}</div><div class="actions space">${btn("allrecords", "시즌 기록 보기")}${btn("settings", "저장 및 설정")}</div>`;
 }
 function choose(m) {
   const s = saves[m];
@@ -164,7 +184,7 @@ function choose(m) {
 function setup(m) {
   modal(
     modeName[m],
-    `${field("프랜차이즈", "startTeam", select(data.teams, data.teams[0], Object.fromEntries(data.teams.map((t) => [t, teamLabel(t)]))))}${m === "career" ? field("난이도", "difficulty", select(["Easy", "Normal", "Hard", "Legendary", "Dynamic"], "Normal", { Easy: "쉬움", Normal: "보통", Hard: "어려움", Legendary: "레전더리", Dynamic: "다이내믹" })) : ""}${saves[m] ? "<p>시작하면 이 모드의 이전 세이브를 교체합니다. 설정에서 먼저 내보낼 수 있습니다.</p>" : ""}<div class="actions space">${btn("start", "감독 커리어 시작 →", "primary", `data-mode="${m}"`)}</div>`,
+    `${field("프랜차이즈", "startTeam", select(data.teams, data.teams[0], Object.fromEntries(data.teams.map((t) => [t, teamLabel(t)]))))}${m === "career" ? field("난이도", "difficulty", select(["Easy", "Normal", "Hard", "Legendary", "Dynamic"], "Normal", { Easy: "쉬움", Normal: "보통", Hard: "어려움", Legendary: "레전더리", Dynamic: "다이내믹" })) : ""}${saves[m] ? "<p>시작하면 이 모드의 이전 세이브를 교체합니다. 설정에서 먼저 내보낼 수 있습니다.</p>" : ""}<div class="actions space">${btn("start", m==="career"?"감독 커리어 시작 →":"도전 시작 →", "primary", `data-mode="${m}"`)}</div>`,
   );
 }
 function route() {
@@ -182,6 +202,7 @@ function route() {
 function render() {
   if (!state) {
     $("main").innerHTML = homeTitle();
+    translateTree($("main"));
     art($("main"));
     return;
   }
@@ -201,6 +222,12 @@ function render() {
     achievements: achievementsScreen,
   };
   $("main").innerHTML = heading + pages[page]();
+  translateTree($("main"));
+  const selected = $("main").querySelector(".tabs [aria-current]");
+  if (selected) {
+    const tabs = selected.parentElement;
+    if (tabs.scrollWidth > tabs.clientWidth) tabs.scrollLeft = selected.offsetLeft - tabs.offsetLeft - (tabs.clientWidth - selected.offsetWidth) / 2;
+  }
   art($("main"));
 }
 function dashboard() {
@@ -294,7 +321,7 @@ function rewardPanel() {
     legend: "명예의 전당 집중 ×20",
     mvp: "MVP 집중 ×30",
   };
-  return `<div class="panel pending"><h3>${r.won ? "승리 보상" : "경기 보상"}</h3><p>${h(teamLabel(r.team))} ${h(boostLabels[r.boost] ?? "")}</p>${r.won ? field(r.tower ? "치료 대상" : "성장 대상", "rewardId", playerOptions()) + (!r.tower ? field("성장 분야", "rewardCategory", select(["general", "scoring", "shooting", "playmaking", "defense", "rebounding", "physical"], "general", { general: "종합", scoring: "득점", shooting: "슈팅", playmaking: "플레이메이킹", defense: "수비", rebounding: "리바운드", physical: "신체" })) : "") : ""}<div class="actions space">${!r.tower ? btn("reward", "상대 구단 영입", "primary", 'data-choice="draw"') + btn("prob", "실제 확률 보기") : ""}${r.won ? (r.tower ? btn("reward", "선수 치료", "", 'data-choice="heal"') + btn("reward", "다음 상대 분석", "", 'data-choice="scout"') + btn("reward", "다음 경기 전술 강화", "", 'data-choice="tactics"') : btn("reward", "선수 강화", "", 'data-choice="growth"')) + btn("reward", "회복 및 치료", "", 'data-choice="recover"') : ""}</div></div>`;
+  return `<div class="panel pending"><h3>${r.won ? "승리 보상" : "경기 보상"}</h3><p><span>${h(teamLabel(r.team))}</span> <span>${h(boostLabels[r.boost] ?? "")}</span></p>${r.won ? field(r.tower ? "치료 대상" : "성장 대상", "rewardId", playerOptions()) + (!r.tower ? field("성장 분야", "rewardCategory", select(["general", "scoring", "shooting", "playmaking", "defense", "rebounding", "physical"], "general", { general: "종합", scoring: "득점", shooting: "슈팅", playmaking: "플레이메이킹", defense: "수비", rebounding: "리바운드", physical: "신체" })) : "") : ""}<div class="actions space">${!r.tower ? btn("reward", "상대 구단 영입", "primary", 'data-choice="draw"') + btn("prob", "실제 확률 보기") : ""}${r.won ? (r.tower ? btn("reward", "선수 치료", "", 'data-choice="heal"') + btn("reward", "다음 상대 분석", "", 'data-choice="scout"') + btn("reward", "다음 경기 전술 강화", "", 'data-choice="tactics"') : btn("reward", "선수 강화", "", 'data-choice="growth"')) + btn("reward", "회복 및 치료", "", 'data-choice="recover"') : ""}</div></div>`;
 }
 function clockLabel(sec) {
   sec = Math.max(0, Math.round(Number(sec) || 0));
@@ -319,7 +346,7 @@ function matchScreen() {
       (state.lastMatch ? lastMatch(state.lastMatch) : "")
     );
   const simple = !isCareer() && state.phase === "regular";
-  return `<div class="score"><div>${h(teamLabel(state.team))}<b>${num(m.score[0])}</b></div><div><small>${m.quarter > 4 ? "OT " + (m.quarter - 4) : "Q" + num(m.quarter)}</small><strong style="display:block">${clockLabel(m.clock)}</strong></div><div>${h(teamLabel(m.opponent ?? state.opponent))}<b>${num(m.score[1])}</b></div></div><canvas data-arena="match" class="court" aria-label="포제션별 경기 상황"></canvas><div class="call" aria-live="off">${h(m.last?.text ?? "경기 시작을 기다립니다.")}</div>${possessionPanel(m)}${liveLineup(m)}<div class="controls space">${btn("play", !watching ? "▶ 관전" : "Ⅱ 일시정지", "primary")}${simple ? "" : btn("step", "다음 포제션")}${btn("skip", "결과까지 스킵")}${simple ? "" : btn("timeout", "타임아웃", "", m.timeouts[0] > 0 ? "" : "disabled")}${simple ? "" : field("관전 속도", "watch", select(["FAST", "SMART", "LIVE"], watch))}${simple ? "" : '<label><input type="checkbox" id="clutch" ' + (clutch ? "checked" : "") + "> 클러치 집중</label>"}</div>${simple ? "" : tacticsScreen()}${boxScore(m)}`;
+  return `<div class="score"><div>${h(teamLabel(state.team))}<b>${num(m.score[0])}</b></div><div><small>${periodLabel(m.quarter)}</small><strong style="display:block">${clockLabel(m.clock)}</strong></div><div>${h(teamLabel(m.opponent ?? state.opponent))}<b>${num(m.score[1])}</b></div></div><canvas data-arena="match" class="court" aria-label="포제션별 경기 상황"></canvas><div class="call" aria-live="off">${h(m.last?.text ?? "경기 시작을 기다립니다.")}</div>${possessionPanel(m)}${liveLineup(m)}<div class="controls space">${btn("play", !watching ? "▶ 관전" : "Ⅱ 일시정지", "primary")}${simple ? "" : btn("step", "다음 포제션")}${btn("skip", "결과까지 스킵")}${simple ? "" : btn("timeout", "타임아웃", "", m.timeouts[0] > 0 ? "" : "disabled")}${simple ? "" : field("관전 속도", "watch", select(["FAST", "SMART", "LIVE"], watch))}${simple ? "" : '<label><input type="checkbox" id="clutch" ' + (clutch ? "checked" : "") + "> 클러치 집중</label>"}</div>${simple ? "" : tacticsScreen()}${boxScore(m)}`;
 }
 function boxScore(m) {
   if (!m?.box) return "";
@@ -386,7 +413,7 @@ function highLights(m) {
     highlights
       .map((e) =>
         list(
-          "Q" + e.quarter + " " + clockLabel(e.clock) + " · " + e.text,
+          periodLabel(e.quarter) + " " + clockLabel(e.clock) + " · " + e.text,
           e.score.join(" – "),
         ),
       )
@@ -420,7 +447,7 @@ function liveLineup(m) {
 function lastMatch(m) {
   const quarters = m.periods
     .map((score, i) =>
-      list(i < 4 ? "Q" + (i + 1) : "연장 " + (i - 3), score.join(" – ")),
+      list(periodLabel(i + 1), score.join(" – ")),
     )
     .join("");
   return (
@@ -445,7 +472,7 @@ function playerArchive() {
   const matches = data.players.filter(
     (p) =>
       (!archive.team || p.team === archive.team) &&
-      p.name.toLocaleLowerCase().includes(needle),
+      nameMatches(p.name, needle),
   );
   const offset = archive.page * 30;
   modal(
@@ -461,6 +488,62 @@ function playerArchive() {
       )}</tbody></table></div><div class="controls space">${btn("archivePrev", "이전", "compact", offset ? "" : "disabled")}<small>${matches.length ? offset + 1 : 0}–${Math.min(matches.length, offset + 30)}</small>${btn("archiveNext", "다음", "compact", offset + 30 < matches.length ? "" : "disabled")}</div>`,
   );
 }
+function evidenceDetails(player) {
+  const details = data.seasonDetailsFor(player.sourceSeasonId ?? player.id);
+  const tendencies = player.tendencies ?? {};
+  const tendencyLabels = {
+    usage: "공격 관여",
+    threePoint: "3점 비중",
+    driving: "돌파",
+    post: "포스트업",
+    passing: "패스",
+    offBall: "오프볼",
+    screen: "스크린",
+    defensiveAggression: "수비 적극성",
+    reboundingAggression: "리바운드 적극성",
+    transition: "속공",
+    clutch: "클러치",
+  };
+  let content = Object.keys(tendencies).length
+    ? `<details><summary>게임 행동 성향</summary><p class="small">${player.tendencyProvenance === "ESTIMATED" ? "시즌 기록과 역할을 바탕으로 추정한 게임 수치입니다." : "생성 선수의 게임 수치입니다."}</p>${Object.entries(
+        tendencies,
+      )
+        .map(([k, v]) => list(tendencyLabels[k] ?? k, num(v * 100) + " / 100"))
+        .join("")}</details>`
+    : "";
+  if (!details) return content;
+  const asPercent = (n, m = 1) => (Number.isFinite(n) ? num(n * m) + "%" : "—");
+  const advanced = details.advanced,
+    shoot = details.shooting,
+    pbp = details.playByPlay;
+  const rows = [
+    ["선수 효율 지수 (PER)", num(advanced?.per)],
+    ["트루 슈팅 (TS%)", asPercent(advanced?.ts_percent, 100)],
+    ["사용률 (USG%)", asPercent(advanced?.usg_percent)],
+    [
+      "평균 슛 거리",
+      Number.isFinite(shoot?.avg_dist_fga)
+        ? num(shoot.avg_dist_fga) + " ft"
+        : "—",
+    ],
+    [
+      "골밑 0–3 ft 시도 비중",
+      asPercent(shoot?.percent_fga_from_x0_3_range, 100),
+    ],
+    ["코트 위 100포제션당 득실차", num(pbp?.on_court_plus_minus_per_100_poss)],
+  ];
+  if (pbp)
+    for (const pos of data.positions)
+      rows.push([
+        pos + " 출전 비중",
+        asPercent(pbp[pos.toLowerCase() + "_percent"]),
+      ]);
+  return (
+    content +
+    `<details><summary>역사적 시즌 기록</summary><p class="small">수집된 원본 통계 · 자료가 없는 항목은 —로 표시합니다.</p>${rows.map(([key, val]) => list(key, val)).join("")}</details>`
+  );
+}
+
 function archiveDetail(id) {
   const p = data.players.find((p) => p.id === id);
   if (!p) return;
@@ -470,7 +553,9 @@ function archiveDetail(id) {
       p.attributes ?? {},
     )
       .map(([k, v]) => list(attrNames[k] ?? k, num(v)))
-      .join("")}</details>${btn("archive", "도감으로 돌아가기")}`,
+      .join(
+        "",
+      )}</details>${evidenceDetails(p)}${btn("archive", "도감으로 돌아가기")}`,
   );
 }
 function emergencyEditor() {
@@ -543,6 +628,69 @@ function rosterScreen() {
     `<div class="actions">${isCareer() && state.roster.length < 12 ? btn("emergencyEdit", "긴급 선수 영입") : ""}${link("gacha", "영입 센터")}${btn("archive", "선수 도감")}${state.roster.length ? btn("lineup", "선발 라인업 설정") : ""}</div>${state.roster.length ? `<div class="tableWrap space"><table><thead><tr><th>선수</th><th>역할</th><th>OVR</th><th>별</th><th>상태</th>${isCareer() ? "<th>계약</th>" : ""}</tr></thead><tbody>${state.roster.map((p, i) => `<tr><td>${btn("player", `<canvas width="42" height="38" data-person="${h(p.identityId)}"></canvas>${h(p.name)}`, "playerLink", `data-id="${h(p.id)}"`)}</td><td>${h(p.pos)} · ${i < 5 ? "선발" : "벤치"}</td><td><strong>${num(p.ovr)}</strong></td><td>${num(p.stars)}★</td><td>${p.injury ? "부상 " + num(p.injury) + "경기" : "피로 " + num(p.fatigue)}</td>${isCareer() ? `<td>${num(p.salary)} M / ${num(p.years)}년</td>` : ""}</tr>`).join("")}</tbody></table></div>` : '<p class="empty">선수 영입 또는 긴급 영입으로 첫 선수단을 구성하세요.</p>'}`,
   );
 }
+function healthDetails(p) {
+  const hState = p.health;
+  const label = {
+    minor: "경미한 부상",
+    moderate: "중간 부상",
+    severe: "장기 부상",
+    illness: "질병",
+    recurring: "재발",
+  };
+  const history = hState?.history ?? [];
+  const control =
+    hState?.kind === "minor" && !state.match
+      ? btn(
+          "availability",
+          hState.playThrough ? "회복 전념" : "위험을 감수하고 출전",
+          "",
+          `data-id="${h(p.id)}" data-active="${hState.playThrough ? 0 : 1}"`,
+        )
+      : "";
+  return (
+    '<details><summary>컨디션 및 건강</summary><p class="small">이 구단 운영에서 발생한 게임 기록입니다.</p>' +
+    list(
+      "게임 내 상태",
+      hState?.kind
+        ? (label[hState.kind] ?? hState.kind)
+        : p.injury > 0
+          ? "부상"
+          : "정상",
+    ) +
+    (hState?.daysRemaining
+      ? list(
+          "예상 회복",
+          num(hState.daysRemaining) + "일 / 약 " + num(p.injury) + "경기",
+        )
+      : "") +
+    list(
+      "경기 감각 / 스트레스",
+      num(p.sharpness ?? 75) + " / " + num(p.stress ?? 20),
+    ) +
+    list(
+      "팀 호흡 / 잔여 내구도",
+      num(p.chemistry ?? 20) +
+        " / " +
+        num(hState?.residualDurability ?? p.attributes?.durability),
+    ) +
+    (hState?.kind === "minor"
+      ? list("경미한 부상 출전", hState.playThrough ? "출전 허용" : "회복 중") +
+        "<p class='small'>출전하면 부상이 악화될 수 있습니다.</p>"
+      : "") +
+    control +
+    history
+      .slice(-4)
+      .reverse()
+      .map((e) =>
+        list(
+          "게임 " + num(e.day) + "일차 · " + (label[e.kind] ?? e.kind),
+          num(e.duration) + "일",
+        ),
+      )
+      .join("") +
+    "</details>"
+  );
+}
 function playerDetail(id) {
   const p = state.roster.find((v) => v.id === id),
     source = data.players.find(
@@ -557,7 +705,7 @@ function playerDetail(id) {
       )
         .map(([k, v]) => list(attrNames[k] ?? k, num(v)))
         .join("") || "<p>개별 능력치 기록이 없습니다.</p>"
-    }</details>${isCareer() && !state.match ? btn("releaseEdit", "선수 방출", "danger", `data-id="${h(p.id)}"`) : ""}${isCareer() && state.phase === "offseason" && p.years === 1 ? field("재계약 기간", "renewYears", select(["1", "2", "3", "4"], "2")) + btn("renew", "재계약", "primary", `data-id="${h(p.id)}"`) : ""}`,
+    }</details>${evidenceDetails(p)}${healthDetails(p)}${isCareer() && !state.match ? btn("releaseEdit", "선수 방출", "danger", `data-id="${h(p.id)}"`) : ""}${isCareer() && state.phase === "offseason" && p.years === 1 ? field("재계약 기간", "renewYears", select(["1", "2", "3", "4"], "2")) + btn("renew", "재계약", "primary", `data-id="${h(p.id)}"`) : ""}`,
   );
 }
 function rotationEditor(id = state.roster[0]?.id) {
@@ -688,6 +836,28 @@ function trainingScreen() {
         .join(""),
   );
 }
+function financePanel() {
+  const f = fanMetrics(state),
+    rows = state.finance ?? {};
+  const categories = {
+    tickets: "입장권",
+    merchandise: "굿즈",
+    broadcast: "중계권",
+    sponsor: "후원",
+    performance: "성적 보상",
+    salary: "연봉",
+    tax: "사치세",
+  };
+  return panel(
+    "시즌 수입·지출",
+    list("팬 규모 지수", num(f.market)) +
+      list("구단 명성", num(f.prestige)) +
+      list("스타 선수", num(f.stars) + "명") +
+      Object.entries(categories)
+        .map(([k, label]) => list(label, num(rows[k] ?? 0) + " M"))
+        .join(""),
+  );
+}
 function clubScreen() {
   const payroll = state.roster.reduce((n, p) => n + p.salary, 0);
   const labels = {
@@ -698,7 +868,7 @@ function clubScreen() {
     offense: "공격 코치",
     defense: "수비 코치",
   };
-  return `<div class="metrics">${metric("운영 자금", num(state.money) + " M")}${metric("총 연봉", num(payroll) + " M")}${metric("샐러리캡", num(rules.cap) + " M")}${metric("연간 사치세", num(luxuryTax(payroll)) + " M")}${metric("팬 지지", num(state.fans))}</div><div class="two space">${[
+  return `<div class="metrics">${metric("운영 자금", num(state.money) + " M")}${metric("총 연봉", num(payroll) + " M")}${metric("샐러리캡", num(rules.cap) + " M")}${metric("연간 사치세", num(currentTax(state, payroll)) + " M")}${metric("팬 지지", num(state.fans))}</div><div class="two space">${[
     state.buildings,
     state.coaches,
   ]
@@ -713,7 +883,7 @@ function clubScreen() {
           .join(""),
       ),
     )
-    .join("")}</div>${eventPanel()}`;
+    .join("")}</div>${financePanel()}${eventPanel()}`;
 }
 function eventPanel() {
   const event = state.event;
@@ -726,65 +896,174 @@ function eventPanel() {
     event.title ?? "구단 이벤트",
     "<p>" +
       h(event.description ?? fallback) +
-      '</p><div class="actions space">' +
+      "</p>" +
+      (event.acceptEffect ? list(event.acceptLabel, event.acceptEffect) : "") +
+      (event.declineEffect
+        ? list(event.declineLabel, event.declineEffect)
+        : "") +
+      '<div class="actions space">' +
       btn(
         "event",
         h(event.acceptLabel ?? "제안 수락"),
         "primary",
         'data-choice="accept"',
       ) +
-      btn("event", "거절", "", 'data-choice="pass"') +
+      btn("event", h(event.declineLabel ?? "거절"), "", 'data-choice="pass"') +
       "</div>",
   );
 }
+let awardYear = null,
+  milestoneTeam = "";
+function awardsPanel() {
+  const all = state.seasons.map((s) => s.awards).filter(Boolean);
+  if (
+    state.seasonAwards &&
+    !all.some((a) => a.season === state.seasonAwards.season)
+  )
+    all.push(state.seasonAwards);
+  if (!all.length) return "";
+  const years = all.map((a) => String(a.season)).reverse();
+  if (!years.includes(awardYear)) awardYear = years[0];
+  const a = all.find((x) => String(x.season) === awardYear);
+  const sources = {
+    BOX_SCORE: "경기 박스 스코어",
+    BOX_SCORE_AND_PROJECTION: "박스 스코어 + AI 시즌 추정",
+    SERIES_PROJECTION: "AI 시리즈 추정",
+  };
+  function recipient(label, p) {
+    if (!p) return "";
+    const stats = p.perGame;
+    const line = stats
+      ? " · 팀 경기당 " +
+        num(stats.pts) +
+        "득점 / " +
+        num(stats.reb) +
+        "리바운드 / " +
+        num(stats.ast) +
+        "도움"
+      : "";
+    return `<div class="lineItem"><span>${h(label)}</span><span><b>${h(p.name)} · ${h(teamLabel(p.team))}</b><br><small>${h(sources[p.source] ?? p.source)}${h(line)}</small></span></div>`;
+  }
+  const awards = {
+    mvp: "MVP",
+    dpoy: "올해의 수비수",
+    rookie: "신인상",
+    sixth: "식스맨",
+    improved: "기량발전상",
+    finalsMvp: "파이널 MVP",
+  };
+  const teams = [
+    ["올 리그 팀", a.allLeague],
+    ["올스타", a.allStars],
+  ]
+    .map(([label, rows]) =>
+      rows?.length
+        ? `<details><summary>${label} · ${rows.length}명</summary>${rows.map((p) => recipient(p.pos, p)).join("")}</details>`
+        : "",
+    )
+    .join("");
+  return panel(
+    "시즌 시상식",
+    field(
+      "시즌",
+      "awardYear",
+      select(
+        years,
+        awardYear,
+        Object.fromEntries(years.map((y) => [y, seasonLabel(Number(y))])),
+      ),
+    ) +
+      Object.entries(awards)
+        .map(([k, l]) => recipient(l, a[k]))
+        .join("") +
+      teams,
+  );
+}
+
 function recordsScreen() {
-  return `<div class="two">${panel(
-    "경기 기록",
-    state.history
-      .slice()
-      .reverse()
-      .map((r) =>
-        list(
-          (r.won ? "승" : "패") + " · " + teamLabel(r.opponent),
-          r.score.join(" – "),
-        ),
+  const news = state.news?.length
+    ? panel(
+        "최근 구단 소식",
+        state.news
+          .slice(-12)
+          .reverse()
+          .map((n) => "<p class='lineItem'>" + h(n) + "</p>")
+          .join(""),
       )
-      .join("") || "<p>첫 경기를 마치면 기록됩니다.</p>",
-  )}${panel(
-    "리그 순위",
-    ranking(state)
-      .map((t, i) =>
-        list(
-          i + 1 + "위 · " + teamLabel(t),
-          num(state.table[t]?.wins ?? state.table[t]?.w) + "승",
-        ),
-      )
-      .join(""),
-  )}</div>${panel(
-    "선수 통산 기록",
-    Object.values(state.records)
-      .sort((a, b) => b.pts - a.pts)
-      .map((r) =>
-        list(
-          r.name,
-          num(r.pts) +
-            "득점 · " +
-            num(r.reb) +
-            "리바운드 · " +
-            num(r.ast) +
-            "도움",
-        ),
-      )
-      .join("") || "<p>등록된 기록이 없습니다.</p>",
-  )}${panel("지난 시즌", state.seasons.map((r) => list(r.season ? seasonLabel(r.season) : "레전더리 시즌", r.wins + "승 " + r.losses + "패")).join("") || "<p>완료한 시즌이 없습니다.</p>")}${panel("구단 명예의 전당", (state.hallOfFame ?? []).map((r) => list(r.name, num(r.year) + "년")).join("") || "<p>헌액된 선수가 없습니다.</p>")}`;
+    : "";
+  return (
+    awardsPanel() +
+    news +
+    `<div class="two">${panel(
+      "경기 기록",
+      state.history
+        .slice()
+        .reverse()
+        .map((r) =>
+          list(
+            (r.won ? "승" : "패") + " · " + teamLabel(r.opponent),
+            r.score.join(" – "),
+          ),
+        )
+        .join("") || "<p>첫 경기를 마치면 기록됩니다.</p>",
+    )}${panel(
+      "리그 순위",
+      ranking(state)
+        .map((t, i) =>
+          list(
+            i + 1 + "위 · " + teamLabel(t),
+            num(state.table[t]?.wins ?? state.table[t]?.w) + "승",
+          ),
+        )
+        .join(""),
+    )}</div>${panel(
+      "선수 통산 기록",
+      Object.values(state.records)
+        .sort((a, b) => b.pts - a.pts)
+        .map((r) =>
+          list(
+            r.name,
+            num(r.pts) +
+              "득점 · " +
+              num(r.reb) +
+              "리바운드 · " +
+              num(r.ast) +
+              "도움",
+          ),
+        )
+        .join("") || "<p>등록된 기록이 없습니다.</p>",
+    )}${panel("지난 시즌", state.seasons.map((r) => list(r.season ? seasonLabel(r.season) : "레전더리 시즌", r.wins + "승 " + r.losses + "패")).join("") || "<p>완료한 시즌이 없습니다.</p>")}${panel("구단 명예의 전당", (state.hallOfFame ?? []).map((r) => list(r.name, num(r.year) + "년")).join("") || "<p>헌액된 선수가 없습니다.</p>")}`
+  );
 }
 function achievementsScreen() {
+  const team = milestoneTeam || state.team;
+  const offers = franchiseMilestones.filter((m) => m.team === team);
+  const catalog =
+    field("프랜차이즈", "milestoneTeam", select(data.teams, team, cities)) +
+    offers
+      .map(
+        (m) =>
+          '<div class="lineItem"><div><b>' +
+          h(m.name) +
+          '</b><p class="small">' +
+          h(m.description) +
+          "</p></div><small>" +
+          h(
+            state.achievements.includes(m.name)
+              ? "달성"
+              : "보상 " + m.coins + "코인",
+          ) +
+          "</small></div>",
+      )
+      .join("");
   return (
+    panel("프랜차이즈 도전", catalog) +
     panel(
       "달성한 업적",
       state.achievements.map((x) => list("★", x)).join("") ||
         "<p>첫 승리와 리그 우승에 도전하세요.</p>",
-    ) + eventPanel()
+    ) +
+    eventPanel()
   );
 }
 function poolOptions() {
@@ -953,6 +1232,7 @@ function oddsReport(opts) {
     opts.version,
     opts.boost,
     opts.year,
+    opts.round,
     state.team,
     state.special?.active?.id,
     state.season,
@@ -1010,7 +1290,7 @@ const pct = (x) => (x * 100).toFixed(4) + "%";
 function probability() {
   const r = !isCareer() ? state.reward : null;
   const opts = r
-    ? { machine: "opponent", team: r.team, boost: r.boost, year: r.year }
+    ? data.opponentOptions(r)
     : poolOptions();
   if (slot !== "normal" && !r) opts.version = slot;
   let report;
@@ -1021,7 +1301,7 @@ function probability() {
   }
   const { identity, season, matched, shares } = report;
   const filtered = report[probView].filter((v) =>
-    v.name.toLowerCase().includes(probSearch.toLowerCase()),
+    nameMatches(v.name, probSearch.toLowerCase()),
   );
   const pageSize = 35,
     start = probPage * pageSize;
@@ -1050,7 +1330,7 @@ function settings() {
   const available = Object.values(saves).filter(Boolean);
   modal(
     "설정 및 저장",
-    `<label class="field">효과음 <input id="effects" type="range" min="0" max="1" step=".05" value="${getVolume("effects")}"></label><label class="field">음악 <input id="music" type="range" min="0" max="1" step=".05" value="${getVolume("music")}"></label><label><input id="reduced" type="checkbox" ${reduced ? "checked" : ""}> 화면 효과 감소</label><h3 class="space">세이브 파일</h3>${available.map((s) => `<div class="lineItem"><span>${modeName[s.mode]} · ${h(teamLabel(s.team))}</span>${btn("export", "내보내기", "compact", `data-mode="${s.mode}"`)}</div>`).join("")}<label class="field">세이브 가져오기<input type="file" accept=".json,application/json" id="importFile"></label><p class="small">데이터 프로필 · ${data.profileName === "original" ? "오리지널 가상 선수" : "역사적 선수"}</p>`,
+    `${field("언어","language",select(["ko","en"],getLanguage(),getLanguage()==="en"?{ko:"Korean",en:"English"}:{ko:"한국어",en:"영어"}))}<label class="field">효과음 <input id="effects" type="range" min="0" max="1" step=".05" value="${getVolume("effects")}"></label><label class="field">음악 <input id="music" type="range" min="0" max="1" step=".05" value="${getVolume("music")}"></label><label><input id="reduced" type="checkbox" ${reduced ? "checked" : ""}> 화면 효과 감소</label><h3 class="space">세이브 파일</h3>${available.map((s) => `<div class="lineItem"><span>${modeName[s.mode]} · ${h(teamLabel(s.team))}</span>${btn("export", "내보내기", "compact", `data-mode="${s.mode}"`)}</div>`).join("")}<div class="actions space">${btn("importPicker","세이브 가져오기")}</div><input type="file" accept=".json,application/json" id="importFile" hidden><p class="small">데이터 프로필 · ${data.profileName === "original" ? "오리지널 가상 선수" : "역사적 선수"}</p>`,
   );
 }
 async function commit(next) {
@@ -1210,6 +1490,7 @@ async function click(a) {
     playSound("whistle");
     return;
   }
+  if(act==="importPicker"){$("importFile").click();return;}
   if (act === "export") {
     download(m);
     return;
@@ -1374,6 +1655,15 @@ async function click(a) {
       toast("전술을 적용했습니다.");
     return;
   }
+  if (act === "availability") {
+    if (
+      await apply("availability", { id, playThrough: a.dataset.active === "1" })
+    ) {
+      playerDetail(id);
+      toast("출전 방침을 저장했습니다.");
+    }
+    return;
+  }
   if (act === "player") {
     playerDetail(id);
     return;
@@ -1496,6 +1786,23 @@ $("settings").onclick = settings;
 document.addEventListener("change", async (e) => {
   const el = e.target;
   try {
+    if(el.id==="language"){
+      const controls=[...$("main").querySelectorAll("input[id],select[id]")].map(node=>({id:node.id,value:node.value,checked:node.checked}));
+      const expanded=[...$("main").querySelectorAll("details")].map(node=>node.open);
+      setLanguage(el.value);oddsCache=null;
+      render();
+      for(const draft of controls){const node=$(draft.id);if(node){node.value=draft.value;if(node.type==="checkbox")node.checked=draft.checked;}}
+      $("main").querySelectorAll("details").forEach((node,i)=>node.open=!!expanded[i]);
+      settings();translateTree(document.documentElement);$("language").focus();return;
+    }
+    if (el.id === "awardYear") {
+      awardYear = el.value;
+      render();
+    }
+    if (el.id === "milestoneTeam") {
+      milestoneTeam = el.value;
+      render();
+    }
     if (el.id === "machine") {
       machine = el.value;
       filters = [];
@@ -1595,6 +1902,7 @@ if ("serviceWorker" in navigator)
     () => ($("offline").textContent = "오프라인 플레이 준비 완료"),
   );
 async function init() {
+  translateTree(document.documentElement);
   for (const m of Object.keys(modeName)) {
     try {
       saves[m] = await load(m);

@@ -1,4 +1,6 @@
 // Headless end-to-end runs through the same public commands as the browser.
+import {mkdir,writeFile} from 'node:fs/promises';
+import {exportSave} from '../src/storage.js';
 import {performance} from 'node:perf_hooks';
 import {createGame,command,salaryFor} from '../src/game.js';
 import {teams,drawCost} from '../src/data.js';
@@ -49,6 +51,12 @@ for(let i=0;i<runs;i++){
     if(s.reason==='bankruptcy'){report.bankruptcies++;break;}
     if(s.reason==='clear')report.clears++;
     if(year+1<seasons)s=command(s,mode==='career'?'nextSeason':'inherit',{id:[...s.roster].sort((a,b)=>b.ovr-a.ovr)[0]?.id});
+  }
+  if(process.argv.includes('--save-last')&&i===runs-1){
+    await mkdir('.local-data',{recursive:true});
+    const text=exportSave(s);
+    report.finalSaveBytes=Buffer.byteLength(text);
+    await writeFile('.local-data/'+mode+'-simulation-save.json',text);
   }
 }
 console.log(JSON.stringify({...report,meanScore:[report.homePoints/report.matches,report.awayPoints/report.matches],seconds:(performance.now()-started)/1000},null,2));

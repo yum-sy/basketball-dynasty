@@ -21,8 +21,8 @@ function validMatch(m) {
       !Array.isArray(m.score) || m.score.length !== 2 || !m.score.every(Number.isFinite) ||
       !Array.isArray(m.sides) || m.sides.length !== 2 || !Array.isArray(m.box) || m.box.length !== 2 ||
       !Array.isArray(m.events) || !Array.isArray(m.periods) || !Array.isArray(m.active)) return false;
-  return (/** @type {any[]} */ (m.sides)).every((side,k) => Array.isArray(side) && side.length >= 5 && side.length <= 12 &&
-    side.every(p => validSeason(p) && m.box[k]?.[p.id] && Number.isFinite(m.box[k][p.id].seconds)));
+  return (/** @type {any[]} */ (m.sides)).every((side,k) => Array.isArray(side) && side.length >= 5 && side.filter(p=>!p?.temporary).length <= 12 &&
+    side.every(p => (validSeason(p) || (p?.temporary === true && /^reserve-[01]-[0-9]+$/.test(p.id) && Number.isFinite(p.ovr))) && m.box[k]?.[p.id] && Number.isFinite(m.box[k][p.id].seconds)));
 }
 
 /** @param {unknown} input */
@@ -59,7 +59,7 @@ function checksum(text) {
 /** @param {Record<string,any>} state */
 export function exportSave(state) {
   const data = JSON.stringify(validate(state));
-  return JSON.stringify({game:gameId,profile:profileName,schemaVersion,dataVersion:state.dataVersion ?? 1,checksum:checksum(data),data});
+  return JSON.stringify({game:gameId,profile:profileName,schemaVersion,gameVersion:'0.2.0',dataVersion:state.dataVersion ?? (profileName==='historical'?'nba-2026-12-03':'original-2'),checksum:checksum(data),data});
 }
 
 /** @param {string} text */

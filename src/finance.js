@@ -1,0 +1,53 @@
+import {economy} from '../data/economy.js';
+import {rules,luxuryTax,clamp} from './rules.js';
+export function currentTax(s,payroll){
+  const multiplier=(s.taxStreak??0)>=economy.repeaterSeasons?economy.repeaterMultiplier:1;
+  return luxuryTax(payroll)*multiplier;
+}
+export function fanMetrics(s){
+  return {
+    market:s.fanbase??economy.baseMarket,
+    satisfaction:s.fans??economy.startFans,
+    prestige:Math.min(12,s.seasons.filter(year=>year.champion===s.team).length),
+    stars:s.roster.reduce((v,p)=>v+Number(p.ovr>=85||p.legendary),0)
+  };
+}
+export function bookGame(s,won,playoffs=false){
+  const fans=fanMetrics(s),annual=s.roster.reduce((n,p)=>n+p.salary,0);
+  const cash={
+    tickets:s.home?economy.ticketFloor+economy.ticketFacility*s.buildings.stadium+economy.ticketMarket*fans.market+economy.ticketSatisfaction*fans.satisfaction:0,
+    merchandise:economy.merchandise+economy.merchMarket*fans.market+economy.merchStar*fans.stars,
+    broadcast:economy.broadcast,
+    sponsor:economy.sponsor+economy.sponsorPrestige*fans.prestige+(s.money<0&&Object.values(s.coachProfiles??{}).includes('crisis')?economy.crisisSponsor:0),
+    performance:playoffs?(won?3:1):won?economy.winBonus:0,
+    salary:playoffs?0:-annual/29,tax:playoffs?0:-currentTax(s,annual)/29
+  };
+  s.finance??={};
+  for(const [key,amount] of Object.entries(cash)){
+    s.finance[key]=(s.finance[key]??0)+amount;
+    s.money+=amount;
+  }
+  const homegrown=s.roster.filter(p=>p.team===s.team&&!p.emergency).length;
+  s.fanbase=clamp(fans.market+(won?.34:-.14)+fans.stars*.025+homegrown*.014,5,100);
+  s.fans=clamp(s.fans+(won?2:-1),0,100);
+}
+export function closeAccounts(s){
+  const finance=s.finance??{};
+  const last=s.seasons.at(-1);
+  if(last){last.finance={...finance};last.fanbase=s.fanbase??economy.baseMarket;}
+  s.taxStreak=-(finance.salary??0)>rules.cap?(s.taxStreak??0)+1:0;
+  s.finance={};
+}
+export function planClub(s,team,prior){
+  s.aiAccounts??={};
+  const teamRow=s.table[team],wins=teamRow?.w??14;
+  const cost=prior.reduce((n,p)=>n+(p.salary??0),0);
+  const opening=s.aiAccounts[team]?.cash??80;
+  const receipts=113+2.45*wins+prior.filter(p=>p.ovr>=85||p.legendary).length*3;
+  const cash=clamp(opening+receipts-cost-luxuryTax(cost),-200,400);
+  const youth=prior.filter(p=>p.age<=24).length;
+  const strategy=cash<0?'recovery':wins>=19?'contender':wins<=10?youth>=4?'youth':'rebuilding':'competitive';
+  const budget=rules.cap*economy.budgets[strategy];
+  s.aiAccounts[team]={cash,strategy,budget,wins};
+  return s.aiAccounts[team];
+}

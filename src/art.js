@@ -113,14 +113,27 @@ function jerseyNumber(c, number) {
           );
     });
 }
-export function sprite(c, x, y, seed, jersey = "#eb8757", pose = 0, scale = 1) {
+export function sprite(
+  c,
+  x,
+  y,
+  seed,
+  jersey = "#eb8757",
+  pose = 0,
+  scale = 1,
+  motion = "idle",
+  facing = 1,
+) {
   const a = appearance(seed),
     skin = a.skin,
     dark = "#25332e",
     hair = a.hairColor;
   c.save();
   c.translate(Math.round(x), Math.round(y));
-  c.scale(scale * (0.9 + a.build * 0.04), scale * (0.91 + a.height * 0.03));
+  c.scale(
+    facing * scale * (0.9 + a.build * 0.04),
+    scale * (0.91 + a.height * 0.03) * (motion === "defend" ? 0.94 : 1),
+  );
   const wide = a.build % 3,
     high = a.height % 2,
     step = pose % 2;
@@ -135,10 +148,21 @@ export function sprite(c, x, y, seed, jersey = "#eb8757", pose = 0, scale = 1) {
   box(c, 2, -8, 3, 1, "#f1dfb0");
   box(c, -4, -19 - high, 8 + wide, 9 + high, jersey);
   box(c, -3, -20 - high, 6, 2, skin);
-  box(c, -5, -18 - high, 2, 5, skin);
-  box(c, -6, -15 + step, 2, 3 + a.reach, skin);
-  box(c, 4 + wide, -18 - high, 2, 5, skin);
-  box(c, 5 + wide, -15 - (pose % 3), 3, 3, skin);
+  if (["shoot", "block", "rebound", "celebrate", "dunk"].includes(motion)) {
+    line(c, -4, -18 - high, -7, -21 - high, skin, 2);
+    line(c, -7, -21 - high, -6, -25 - high, skin, 2);
+    line(c, 4 + wide, -18 - high, 7, -23 - high, skin, 2);
+    line(c, 7, -23 - high, motion === "dunk" ? 10 : 7, -28 - high, skin, 2);
+  } else if (motion === "pass" || motion === "defend" || motion === "steal") {
+    line(c, -4, -18 - high, -8, -15 - high, skin, 2);
+    line(c, 4 + wide, -18 - high, 10, -17 - high, skin, 2);
+    if (motion === "pass") line(c, -8, -15 - high, 4, -16 - high, skin, 2);
+  } else {
+    box(c, -5, -18 - high, 2, 5, skin);
+    box(c, -6, -15 + step, 2, 3 + a.reach, skin);
+    box(c, 4 + wide, -18 - high, 2, 5, skin);
+    box(c, 5 + wide, -15 - (pose % 3), 3, 3, skin);
+  }
   if (a.undershirt > 2) {
     box(c, -5, -18 - high, 2, 2, gearColors[a.undershirt % 5]);
     box(c, 4 + wide, -18 - high, 2, 2, gearColors[a.undershirt % 5]);
@@ -337,7 +361,25 @@ export function arena(canvas, match = null, progress = 1) {
   ];
   const moving = rng(index),
     side = event.side ?? match?.ball;
-  const action = match?.active.flat().indexOf(event.playerId);
+  const locate = (id, which) => {
+    const slot = id ? match?.active?.[which]?.indexOf(id) : -1;
+    return slot >= 0 ? which * 5 + slot : -1;
+  };
+  const action = locate(event.playerId, side),
+    passer = locate(event.assistId, side),
+    defender = locate(event.defenderId, 1 - side),
+    board = locate(event.rebounderId, event.reboundSide);
+  const right = side === 0,
+    rimX = right ? 461 : 17,
+    dir = right ? 1 : -1;
+  const shot = ["make", "miss", "free", "block", "offReb"].includes(event.type);
+  const passEnd = passer >= 0 ? 0.24 : 0,
+    releaseEnd = board >= 0 ? 0.68 : 0.85;
+  const shootTime = Math.max(
+    0,
+    Math.min(1, (progress - passEnd) / (releaseEnd - passEnd)),
+  );
+  const returnTime = Math.max(0, (progress - releaseEnd) / (1 - releaseEnd));
   const spacing = [
     [285, 172],
     [335, 146],
@@ -356,7 +398,21 @@ export function arena(canvas, match = null, progress = 1) {
         y += 5;
       }
       if (side === 1) x = 480 - x;
-      if (i === action && event.points === 3) x = side === 0 ? 321 : 159;
+      if (i === action) {
+        const releaseSpot = {
+          threePoint: 318,
+          midrange: 375,
+          post: 420,
+          inside: 428,
+          layup: 433,
+          dunk: 444,
+        }[event.shotType];
+        const distance = event.type === "free" ? 389 : releaseSpot;
+        if (distance) x = right ? distance : 480 - distance;
+        if (["dunk", "layup"].includes(event.shotType))
+          x += dir * Math.sin(shootTime * Math.PI) * 7;
+      }
+      if (i === board && returnTime > 0) x += (rimX - x) * 0.24 * returnTime;
     }
     return {
       x: x + Math.floor(moving() * 15 - 7),
@@ -373,40 +429,75 @@ export function arena(canvas, match = null, progress = 1) {
       const identity = match?.sides?.[teamIndex]?.find(
         (p) => p.id === id,
       )?.identityId;
+      let motion = teamIndex === side ? "idle" : "defend",
+        lift = 0;
+      if (i === action && shot && progress >= passEnd) {
+        motion = event.shotType === "dunk" ? "dunk" : "shoot";
+        if (event.type !== "free")
+          lift = Math.sin(Math.PI * shootTime) * (motion === "dunk" ? 12 : 5);
+        if (event.points > 0 && progress > 0.9) motion = "celebrate";
+      } else if (i === passer && progress < passEnd) motion = "pass";
+      if (i === board && returnTime > 0) {
+        motion = "rebound";
+        lift = Math.sin(Math.PI * returnTime) * 6;
+      }
+      if (i === defender && event.type === "block") {
+        motion = "block";
+        lift = Math.sin(Math.PI * shootTime) * 7;
+      }
+      if (i === defender && event.type === "steal") motion = "steal";
       sprite(
         c,
         x,
-        y,
+        y - lift,
         identity ?? 22 + i,
         i < 5 ? "#297967" : "#be5544",
         (i + Math.floor(progress * 4)) % 3,
+        1,
+        match ? motion : "idle",
+        match ? (teamIndex === side ? dir : -dir) : 1,
       );
     });
-  const active = match?.active?.flat() ?? [];
-  const eventPlayer = active.indexOf(event.playerId);
+  const at = (index) => athletes.find((a) => a.i === index);
   const carrier =
-    athletes.find(
-      (a) =>
-        a.i ===
-        (eventPlayer >= 0
-          ? eventPlayer
-          : match
-            ? match.ball === 0
-              ? 0
-              : 5
-            : index % 10),
-    ) ?? athletes[0];
-  const attacksRight = event.side === 0,
-    targetX = attacksRight ? 461 : 17;
-  let bx = carrier.x + 8,
-    by = carrier.y - 9;
-  const shot = ["make", "miss", "free", "block", "offReb"].includes(event.type);
-  if (match && shot) {
-    bx += (targetX - bx) * progress;
-    by += (120 - by) * progress - 45 * Math.sin(Math.PI * progress);
-  } else if (match) {
-    by += Math.sin(progress * Math.PI) * 7;
-  }
+    at(action) ??
+    at(match ? (match.ball === 0 ? 0 : 5) : index % 10) ??
+    athletes[0];
+  const hand = (athlete) => ({ x: athlete.x + dir * 6, y: athlete.y - 17 });
+  const holder = hand(carrier),
+    assistant = at(passer),
+    rebounder = at(board),
+    guard = at(defender);
+  const rim = { x: rimX, y: 119 };
+  const arc = (from, to, t, height) => ({
+    x: from.x + (to.x - from.x) * t,
+    y: from.y + (to.y - from.y) * t - Math.sin(Math.PI * t) * height,
+  });
+  let ball = holder;
+  if (assistant && progress < passEnd)
+    ball = arc(hand(assistant), holder, progress / passEnd, 5);
+  else if (match && shot) {
+    const destination =
+      event.type === "block" && guard ? { x: guard.x, y: guard.y - 26 } : rim;
+    if (progress <= releaseEnd)
+      ball = arc(
+        holder,
+        destination,
+        shootTime,
+        event.shotType === "dunk" ? 8 : 34,
+      );
+    else if (rebounder) ball = arc(destination, hand(rebounder), returnTime, 9);
+    else
+      ball = {
+        x: destination.x,
+        y: destination.y + (event.points > 0 ? 7 : 1) * returnTime,
+      };
+  } else if (match && event.type === "steal" && guard)
+    ball = arc(holder, hand(guard), progress, 3);
+  else if (match)
+    ball = { x: holder.x, y: holder.y + Math.sin(Math.PI * progress) * 13 };
+  const bx = ball.x,
+    by = ball.y;
   hoop(c, 17, 115, 0.85);
   hoop(c, 461, 115, 0.85);
   ellipse(c, bx, by, 3, 3, "#793c2e");

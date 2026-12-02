@@ -1,0 +1,224 @@
+// CHROME_BIN selects a system Chromium. Run from the root with npm ci installed.
+import {readFile} from "node:fs/promises";
+import assert from "node:assert/strict";
+import { chromium } from "@playwright/test";
+import { createServer } from "vite";
+
+const server = await createServer({logLevel:"error",server:{host:"127.0.0.1",port:0}});
+let browser;
+try {
+  await server.listen();
+  browser = await chromium.launch(process.env.CHROME_BIN ? {executablePath:process.env.CHROME_BIN} : {});
+  const page = await browser.newPage({locale:"ko-KR",viewport:{width:1140,height:820}});
+  const failures = new Map();
+  const errors = [];
+  const screened = [];
+  page.on("pageerror", error => errors.push(error.message));
+  const act = (action, attrs="") => page.locator(`[data-act="${action}"]${attrs}`).first().click();
+  const close = () => page.locator(".dialoghead button").click();
+  const settings = () => page.locator("#settings").click();
+  async function audit(screen) {
+    const leftovers = await page.evaluate(() => {
+      const hangul = /[ㄱ-ㅎㅏ-ㅣ가-힣]/;
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      const found = new Set();
+      let node;
+      while ((node=walker.nextNode())) {
+        if (node.parentElement.closest("script,style,noscript,dialog:not([open])")) continue;
+        if (hangul.test(node.data)) found.add(node.data.trim());
+      }
+      for(const element of document.querySelectorAll("[aria-label],[title],[placeholder],[alt]")) {
+        if(element.closest("dialog:not([open])"))continue;
+        for(const key of ["aria-label","title","placeholder","alt"]) {
+          const value=element.getAttribute(key);
+          if(value && hangul.test(value))found.add(value);
+        }
+      }
+      if(hangul.test(document.title))found.add(document.title);
+      return [...found];
+    });
+    for(const text of leftovers) if(!failures.has(text)) failures.set(text,screen);
+    screened.push(screen);
+  }
+  async function nav(screen) {
+    await page.locator(`nav a[href$="/${screen}"]`).click();
+    await page.locator(`nav a[aria-current][href$="/${screen}"]`).waitFor();
+    await audit(screen);
+  }
+  async function language(value) {
+    await page.selectOption("#language",value);
+    await page.waitForFunction(v => document.documentElement.lang === v,value);
+  }
+  const saved=mode=>page.evaluate(async key=>JSON.stringify(await (await import("/src/storage.js")).load(key)),mode);
+
+  await page.goto(server.resolvedUrls.local[0]);
+  await page.locator(".hero").waitFor();
+  assert.equal(await page.locator("html").getAttribute("lang"),"ko");
+  await settings();
+  await language("en");
+  assert.deepEqual(await page.locator("#language option").allTextContents(),["Korean","English"]);
+  await audit("settings");
+  await close();
+  await audit("title");
+  await page.reload();
+  await page.locator(".hero").waitFor();
+  await audit("reloaded title");
+  for (const mode of ["career","legendary"]) {
+    await act("choose",`[data-mode=${mode}]`);
+    await audit("setup "+mode);
+    await act("start");
+    await page.locator("nav.tabs").waitFor();
+    await audit(mode+" home");
+    if(mode==="career"){
+      await nav("gacha");
+      await page.selectOption("#machine","enhanced");
+      await audit("enhanced filters");
+      await act("prob");
+      await audit("odds");
+      await page.selectOption("#probView","season");
+      await audit("season odds");
+      await close();
+      await act("draw",'[data-count="10"]');
+      await act("revealAll");
+      await audit("ten capsules");
+      for(let n=10;n>0;n--){
+        const choices=page.locator('[data-act="sign"][data-choice="sign"]');
+        if(await choices.count())await choices.first().click();
+        else await act("sign",'[data-choice="pass"]');
+        await page.waitForFunction(expected=>document.querySelectorAll('[data-act="sign"][data-choice="pass"]').length===expected,n-1);
+      }
+      await nav("training");
+      await page.selectOption("#category","shooting");
+      const before=await saved(mode);
+      await settings();
+      await language("ko");
+      assert.match(await page.locator("#dialogtitle").innerText(),/설정/);
+      await language("en");
+      await close();
+      assert.equal(await page.locator("#category").inputValue(),"shooting");
+      assert.equal(await saved(mode),before,"Language changes must preserve the career save");
+    }
+    await nav("roster");
+    await act("player");
+    await audit("player "+mode);
+    await close();
+    await act("archive");
+    await audit("archive "+mode);
+    await act("archivePlayer");
+    await audit("archived player "+mode);
+    await close();
+    await nav("tactics");
+    await act("rotationEdit");
+    await audit("rotations "+mode);
+    await close();
+    if(mode==="career"){
+      await nav("club");
+      await act("coachEdit");
+      await audit("coach");
+      await close();
+      await nav("achievements");
+    }
+    await nav("match");
+    await act("openmatch");
+    if(mode==="career") await act("step");
+    else await page.locator(".score").waitFor();
+    await audit("live "+mode);
+    await act("skip");
+    await page.locator("h2",{hasText:"highlights"}).first().waitFor();
+    await audit("final "+mode);
+    await nav("records");
+    await act("title");
+  }
+  // A finished season, a pinned player event and an injured reserve exercise
+  // strings that do not appear in a fresh save.
+  const fixture=await page.evaluate(async()=>{
+    const {createGame,command}=await import("/src/game.js");
+    const {save}=await import("/src/storage.js");
+    const {freshHealth}=await import("/src/health.js");
+    const {offerFor}=await import("/src/events.js");
+    const {events}=await import("/data/events.js");
+    const {players,profileName,seasonDetailsFor}=await import("/src/data.js");
+    let s=createGame("career","BOS",890);
+    for(let i=0;i<12;i++)s=command(s,"emergency");
+    for(let i=0;i<29;i++)s=command(s,"skip");
+    const player=s.roster.find(p=>p.pos==="PG");
+    player.health={...freshHealth(player),kind:"minor",daysRemaining:3};
+    player.injury=1;
+    player.morale=40;
+    s.event=offerFor(s,events.find(e=>e.kind==="role-PG-confidence"));
+    await save(s);
+    const archive=profileName==="historical"?players.find(p=>seasonDetailsFor(p.id)?.shooting?.avg_dist_fga!=null):null;
+    return {id:player.id,archive:archive&&{id:archive.id,name:archive.name}};
+  });
+  await page.goto(server.resolvedUrls.local[0]+"#career/home");
+  await page.reload();
+  await page.locator("nav.tabs").waitFor();
+  await audit("contextual offer");
+  await act("event","[data-choice=pass]");
+  await nav("records");
+  await audit("season awards and history");
+  await nav("roster");
+  await act("player",'[data-id="'+fixture.id+'"]');
+  await audit("minor injury");
+  await act("releaseEdit");
+  await audit("release contract");
+  await close();
+  if(fixture.archive){
+    await act("archive");
+    await page.locator("#archiveSearch").fill(fixture.archive.name);
+    await act("archivePlayer",'[data-id="'+fixture.archive.id+'"]');
+    await audit("historical measurements");
+    await close();
+  }
+  // Start at the last two tower floors to cover all choices and inheritance.
+  const tower=await page.evaluate(async()=>{
+    const {createGame,command}=await import("/src/game.js");
+    const {save}=await import("/src/storage.js");
+    for(let seed=1;seed<=100;seed++){
+      let s=createGame("legendary","BOS",seed);
+      s.games=82;s.phase="tower";s.floor=14;
+      s=command(s,"skip");
+      if(s.reward?.tower){await save(s);return true;}
+    }
+    return false;
+  });
+  assert(tower);
+  await page.goto(server.resolvedUrls.local[0]+"#legendary/match");
+  await page.reload();
+  await page.locator('[data-act=reward][data-choice=scout]').waitFor();
+  await audit("tower floor reward");
+  await act("reward","[data-choice=scout]");
+  await page.locator('[data-act=openmatch]').waitFor();
+  await audit("tower scouting report");
+  await act("openmatch");
+  await act("skip");
+  await page.locator("#inheritId").waitFor();
+  await page.selectOption("#inheritId",{index:1});
+  await audit("tower inheritance preview");
+
+  if(process.env.BD_LONG_CAREER_FILE){
+    const bytes=await readFile(process.env.BD_LONG_CAREER_FILE);
+    const data=JSON.parse(JSON.parse(bytes).data);
+    assert(data.seasons.length>=99,"Pass a completed 100-season career");
+    await settings();
+    await page.locator("#importFile").setInputFiles({name:"long-career.json",mimeType:"application/json",buffer:bytes});
+    await page.locator("[data-act=import]").waitFor();
+    await audit("100-season import confirmation");
+    await act("import");
+    await page.waitForURL("**/#career/home");
+    await nav("records");
+    assert((await page.locator("#awardYear option").count())>=99);
+    for(const index of [0,49,98]){
+      await page.selectOption("#awardYear",{index});
+      await audit("100-season awards "+index);
+    }
+    await nav("club");
+    await nav("achievements");
+  }
+  assert.deepEqual(errors,[]);
+  assert.deepEqual([...failures],[],JSON.stringify([...failures],null,2));
+  console.log(`Both languages verified across ${screened.length} screens, including settings persistence and game-save integrity.`);
+} finally {
+  await browser?.close();
+  await server.close();
+}

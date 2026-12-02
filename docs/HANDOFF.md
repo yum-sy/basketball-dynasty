@@ -1,9 +1,9 @@
 # 다음 개발 세션
 
-통합 브랜치는 feature/offline-shell, 공개 배포 브랜치는 main이다. 로컬 저장소와 GitHub의 커밋을 git status -sb 및 git log -1로 대조한다. 최초 플레이테스트 변경과 검사 기록은 PR #4에 있다.
+2026년 12월 3일 기준 시즌 검증과 이중 언어 UI 변경은 `balance/season-validation` 브랜치와 PR #6에서 진행했다. 이 문서를 작성할 때 확인한 UI 검사 커밋은 `41a705b`이며, 공개 배포 브랜치는 `main`이다. 이후의 병합·출시 여부와 실제 SHA는 저장소와 Actions에서 확인한다. [PR #6](https://github.com/yum-sy/basketball-dynasty/pull/6) · [배포 기록](https://github.com/yum-sy/basketball-dynasty/actions/workflows/pages.yml)
 
-1. AGENTS.md, GAME_DESIGN.md, DECISIONS.md, IMPLEMENTATION_STATUS.md를 확인한다.
-2. npm ci와 npm run check를 실행한다. 브라우저 흐름은 node scripts/browser-smoke.js로 검증한다. 역사적 데이터 경로는 DATA_SOURCES.md의 로컬 설치 절차를 사용한다.
-3. 출처 및 권리(#1), 시즌·경제 밸런스(#2), 실기기(#3) 이슈를 확인한다. 에이전트의 대화 내용 없이 저장소를 기준으로 작업한다.
-4. 추첨/경기/세이브 스키마를 변경하면 재현 시드, 테스트 출력 및 마이그레이션 영향을 남긴다. 저장 실패 시 UI가 미저장 결과를 확정하지 않아야 한다.
-5. 우선순위는 실제 플레이에서의 타워 보상 및 장기 경제, 실기기 검증, 업적·이벤트 확장이다. 실제 완료한 결과만 TEST_REPORT.md에 추가한다.
+1. AGENTS.md, GAME_DESIGN.md, DECISIONS.md, IMPLEMENTATION_STATUS.md를 읽고 `git status -sb`, `git log -1`로 브랜치와 최신 커밋을 확인한다.
+2. `npm ci`, `npm run check`로 빌드한다. `node scripts/browser-smoke.js`, `node scripts/language-ui.js`, `node scripts/update-smoke.js`로 공개 프로필의 오프라인·언어 전환·업데이트를 검사한다. 역사 프로필의 로컬 설치와 공개 재배포 조건은 DATA_SOURCES.md에 있다.
+3. TEST_REPORT.md에서 표본별 엔진 버전을 확인한다. 1,000구단 × 30시즌과 10,000회 타워 분산 실험은 `10d0826`에서 완료했다. 체력·경제 변경 이후에는 100시즌 연속 커리어와 4개 전략 100회 도전을 다시 실행했다. 같은 조건의 대규모 재검증에는 Season balance sample 워크플로를 사용한다.
+4. 장기 저장 회귀는 TEST_REPORT.md의 100시즌 세이브 생성·재가져오기 절차로 점검한다. 새 세이브 스키마가 도입되면 이전 공개 버전의 실제 내보내기 파일을 추가해 마이그레이션을 검사한다.
+5. 후속 우선순위는 최신 버전의 성장 전략별 타워 편차와 커리어 현금 축적, 역사 데이터 재배포 권한, 실제 iPad·폴더블의 설치·배터리·회전 확인이다. [데이터 이슈](https://github.com/yum-sy/basketball-dynasty/issues/1) · [밸런스 이슈](https://github.com/yum-sy/basketball-dynasty/issues/2) · [기기 이슈](https://github.com/yum-sy/basketball-dynasty/issues/3)

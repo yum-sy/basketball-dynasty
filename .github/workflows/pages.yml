@@ -25,12 +25,13 @@ jobs:
             npx playwright install --with-deps chromium
           fi
           node scripts/browser-smoke.js
+          node scripts/language-ui.js
           node scripts/update-smoke.js
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
   deploy:
-    if: github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: verify
     permissions:
       pages: write

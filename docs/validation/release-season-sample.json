@@ -1,0 +1,44 @@
+{
+  "profile": "original",
+  "firstSeed": 12345,
+  "career": {
+    "mode": "career",
+    "seedOffset": 0,
+    "runs": 1,
+    "seasons": 100,
+    "matches": 2960,
+    "bankruptcies": 0,
+    "clears": 0,
+    "meanScore": [
+      102.94864864864864,
+      110.90236486486486
+    ],
+    "firstYear": 2020,
+    "finalYear": 2119,
+    "archivedSeasons": 99,
+    "finalSaveBytes": 1970690,
+    "gameVersion": "0.2.0",
+    "dataVersion": "original-2",
+    "saveSHA256": "e6906cc8b77101f321ea7d837e6a260aa626bc27339ed8b91cf75624bb82dca1",
+    "offlineChromeImportAndReloadMs": 1230
+  },
+  "legendary": {
+    "mode": "legendary",
+    "seedOffset": 0,
+    "runs": 100,
+    "seasons": 1,
+    "matches": 8540,
+    "bankruptcies": 0,
+    "clears": 5,
+    "meanScore": [
+      108.56288056206088,
+      113.47927400468384
+    ],
+    "strategyClears": [
+      0,
+      1,
+      3,
+      1
+    ]
+  }
+}

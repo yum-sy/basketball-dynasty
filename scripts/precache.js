@@ -48,7 +48,7 @@ self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET' || !event.request.url.startsWith(self.registration.scope)) return;
   event.respondWith((async () => {
     const cache = await caches.open(cacheName);
-    const response = await cache.match(event.request.mode === 'navigate' ? './index.html' : event.request);
+    const response = await cache.match(event.request.mode === 'navigate' ? './index.html' : event.request, {ignoreVary:true});
     return response || fetch(event.request);
   })());
 });

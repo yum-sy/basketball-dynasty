@@ -1,3 +1,5 @@
+import { available, fitness } from './health.js';
+import { healthBalance } from '../data/health-balance.js';
 import { matchBalance } from '../data/match-balance.js';
 import { intervalAdjustment } from './ai.js';
 import { clamp, positions, random, rules } from './rules.js';
@@ -36,6 +38,7 @@ const blankStats = () => ({
 const messages = {
   make: '야투 성공',
   miss: '수비 리바운드',
+  teamBoard: '아웃 오브 바운즈 · 팀 리바운드',
   offReb: '공격 리바운드',
   steal: '스틸',
   turnover: '공격권 상실',
@@ -46,7 +49,13 @@ const messages = {
   clock: '공격 제한 시간 위반',
 };
 export function openMatch(s, opponents) {
-  const sides = [s.roster.map((p) => ({ ...p })), opponents.map((p) => ({ ...p }))];
+  const sides = [s.roster, opponents].map((roster) =>
+    roster.map((p) => ({
+      ...p,
+      ...(p.health ? { health: { ...p.health, history: [...p.health.history] } } : {}),
+      matchFitness: fitness(p),
+    })),
+  );
   const box = sides.map((side) =>
     Object.fromEntries(side.map((p) => [p.id, { id: p.id, name: p.name, ...blankStats() }])),
   );
@@ -70,6 +79,7 @@ export function openMatch(s, opponents) {
     events: [],
     timeouts: [7, 7],
     done: false,
+    team: s.team,
     opponent: s.opponent,
     phase: s.phase,
   };
@@ -77,13 +87,29 @@ export function openMatch(s, opponents) {
 function rotation(m, k) {
   const rows = m.box[k],
     side = m.sides[k];
-  const eligible = side.filter((p) => !p.injury && rows[p.id].pf < 6);
-  const pool = [
-    ...eligible,
-    ...side
-      .filter((p) => !eligible.includes(p))
-      .sort((a, b) => Number(!!a.injury) - Number(!!b.injury)),
-  ].slice(0, Math.max(5, eligible.length));
+  const pool = side.filter((p) => available(p) && rows[p.id].pf < 6);
+  // Match-only hardship players have no contract, recruitment or development value.
+  while (pool.length < 5) {
+    const pos = positions.find((pos) => !pool.some((p) => p.pos === pos)) ?? positions[pool.length];
+    const id = 'reserve-' + k + '-' + side.length;
+    const reserve = {
+      id,
+      identityId: id,
+      pos,
+      name: '임시 ' + pos,
+      team: k === 0 ? m.team : m.opponent,
+      temporary: true,
+      emergency: true,
+      ovr: healthBalance.reserveRating,
+      age: 24,
+      matchFitness: 1,
+      fatigue: 0,
+      injury: 0,
+    };
+    side.push(reserve);
+    pool.push(reserve);
+    rows[id] = { id, name: reserve.name, ...blankStats() };
+  }
   const elapsed = rows[side[0].id]
     ? Object.values(rows).reduce((n, row) => n + row.seconds, 0) / 5
     : 0;
@@ -109,8 +135,8 @@ const choose = (s, list) => list[Math.floor(random(s) * list.length)];
 function skill(p, key) {
   const value = Number(p.attributes?.[key] ?? p.ovr);
   return (
-    Math.min(100, value) +
-    Math.log1p(Math.max(0, value - 100)) * stamina.overCap -
+    (Math.min(100, value) + Math.log1p(Math.max(0, value - 100)) * stamina.overCap) *
+      (p.matchFitness ?? 1) -
     (p.fatigue ?? 0) * stamina.penalty
   );
 }
@@ -150,6 +176,7 @@ export function possession(s, m) {
   if (m.done) return;
   if (m.dead) {
     m.active = [rotation(m, 0), rotation(m, 1)];
+    m.starters ??= m.active.map((ids) => [...ids]);
   }
   const k = m.ball,
     d = 1 - k;
@@ -186,6 +213,10 @@ export function possession(s, m) {
           : -stamina.rest;
       player.fatigue = clamp(player.fatigue + rate * elapsed, 0, 100);
     }
+  let shotType = null,
+    assistId = null,
+    rebounderId = null,
+    reboundSide = null;
   let change = true,
     dead = false,
     remainingClock = 24,
@@ -233,7 +264,7 @@ export function possession(s, m) {
       random(s) <
         (tactics.offense === 'Pick and Roll' ? selection.roll : selection.rim) +
           tendency(p, 'driving') * selection.drive;
-    const shotType = three
+    shotType = three
       ? 'threePoint'
       : !rim
         ? 'midrange'
@@ -365,13 +396,13 @@ export function possession(s, m) {
           (tactics.offense === 'Isolation' ? assists.isolation : assists.base) +
             (passing - 65) * assists.skill +
             tendency(p, 'passing') * assists.preference
-        )
-          m.box[k][
-            choose(
-              s,
-              atk.filter((x) => x !== p),
-            ).id
-          ].ast++;
+        ) {
+          assistId = choose(
+            s,
+            atk.filter((x) => x !== p),
+          ).id;
+          m.box[k][assistId].ast++;
+        }
       }
       let rebound = !made;
       if (fouled) {
@@ -419,14 +450,24 @@ export function possession(s, m) {
           );
         const rebSide = offensive ? k : d,
           bigs = active[rebSide].slice(2);
-        const rebounder = choose(s, random(s) < boards.bigShare ? bigs : active[rebSide]);
-        m.box[rebSide][rebounder.id].reb++;
+        const teamBoard = m.clock === 0 || random(s) < boards.teamShare;
+        if (teamBoard) {
+          m.teamRebounds ??= [0, 0];
+          m.teamRebounds[rebSide]++;
+          dead = true;
+        } else {
+          const rebounder = choose(s, random(s) < boards.bigShare ? bigs : active[rebSide]);
+          rebounderId = rebounder.id;
+          reboundSide = rebSide;
+          m.box[rebSide][rebounder.id].reb++;
+          if (offensive) m.box[k][rebounder.id].oreb++;
+        }
         if (offensive) {
-          m.box[k][rebounder.id].oreb++;
           change = false;
           remainingClock = 14;
         }
-        if (!fouled) event = blocked ? 'block' : offensive ? 'offReb' : 'miss';
+        if (!fouled)
+          event = blocked ? 'block' : teamBoard ? 'teamBoard' : offensive ? 'offReb' : 'miss';
       } else {
         dead = dead || m.clock <= 120;
       }
@@ -444,6 +485,11 @@ export function possession(s, m) {
     playerId: p.id,
     name: p.name,
     type: event,
+    defenderId: guard.id,
+    shotType: event === 'foul' ? null : shotType,
+    assistId,
+    rebounderId,
+    reboundSide,
     points: point,
     score: [...m.score],
     text: p.name + ' · ' + messages[event] + (point ? ' +' + point : ''),
