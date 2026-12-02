@@ -25,7 +25,7 @@ header,footer{display:flex;align-items:center;justify-content:space-between;gap:
 header{min-height:62px;background:var(--deep);border-bottom:3px solid #df9860;box-shadow:0 3px #0b202b}
 .brand{display:flex;align-items:center;gap:12px;text-decoration:none;font-size:18px;font-weight:700;letter-spacing:.02em;line-height:1.1}
 .brand-ball{width:28px;height:28px;color:transparent;display:inline-block;flex:none;
-  background:url('../public/icon-192.png') center / 40px 40px;image-rendering:pixelated;clip-path:polygon(25% 0,75% 0,75% 8%,92% 8%,92% 25%,100% 25%,100% 75%,92% 75%,92% 92%,75% 92%,75% 100%,25% 100%,25% 92%,8% 92%,8% 75%,0 75%,0 25%,8% 25%,8% 8%,25% 8%)}
+  background:url('/icon-192.png') center / 40px 40px;image-rendering:pixelated;clip-path:polygon(25% 0,75% 0,75% 8%,92% 8%,92% 25%,100% 25%,100% 75%,92% 75%,92% 92%,75% 92%,75% 100%,25% 100%,25% 92%,8% 92%,8% 75%,0 75%,0 25%,8% 25%,8% 8%,25% 8%)}
 .quiet{background:#244552;border-color:#74958e;color:var(--cream);box-shadow:2px 2px #071b25;min-height:36px;font-size:14px}
 .quiet:hover{color:var(--ink)}main{width:min(1280px,92vw);min-width:0;margin:26px auto 40px;flex:1}
 footer{border-top:2px solid #547074;background:#142c35;color:#b4ccba;font-size:12px;min-height:50px}
@@ -60,9 +60,9 @@ footer{border-top:2px solid #547074;background:#142c35;color:#b4ccba;font-size:1
   font-size:14px;font-weight:700;text-decoration:none;white-space:nowrap;border:2px solid transparent;border-bottom:0}
 .tabs a:hover{background:#294957}.tabs a[aria-current]{background:#f7bd74;color:var(--ink);border-color:#ffd89a}
 .tabs a:before{content:"";width:18px;height:18px;background:currentColor;mask:url('./assets/menu.png') 0 center / 162px 18px no-repeat;image-rendering:pixelated}
-.tabs a[href$="/match"]:before{mask-position-x:-18px}.tabs a[href$="/roster"]:before{mask-position-x:-36px}.tabs a[href$="/gacha"]:before{mask-position-x:-54px}
-.tabs a[href$="/tactics"]:before{mask-position-x:-72px}.tabs a[href$="/training"]:before{mask-position-x:-90px}.tabs a[href$="/club"]:before{mask-position-x:-108px}
-.tabs a[href$="/records"]:before{mask-position-x:-126px}.tabs a[href$="/achievements"]:before{mask-position-x:-144px}
+.tabs a[href$="/match"]:before{mask-position:-18px center}.tabs a[href$="/roster"]:before{mask-position:-36px center}.tabs a[href$="/gacha"]:before{mask-position:-54px center}
+.tabs a[href$="/tactics"]:before{mask-position:-72px center}.tabs a[href$="/training"]:before{mask-position:-90px center}.tabs a[href$="/club"]:before{mask-position:-108px center}
+.tabs a[href$="/records"]:before{mask-position:-126px center}.tabs a[href$="/achievements"]:before{mask-position:-144px center}
 .panel{background:var(--panel);border:2px solid #112934;box-shadow:inset 0 2px #fffbea,3px 3px #102530;padding:18px;min-width:0}
 .panel h2,.panel h3{margin-bottom:12px;color:var(--ink)}.panel h2{padding-bottom:7px;border-bottom:2px solid #bbbea2}
 .panel .tag{color:var(--green)}.panel+.panel,.space{margin-top:15px}.two>.panel,.three>.panel{margin-top:0}

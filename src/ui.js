@@ -166,11 +166,11 @@ function homeTitle() {
   const cards = ["career", "legendary"]
     .map(
       (m, i) =>
-        `<button class="mode ${i ? "legend" : ""}" data-act="choose" data-mode="${m}"><span class="iconWell"><canvas data-badge="${m}" aria-hidden="true"></canvas></span><span><span class="eyebrow">${i ? "LEGENDARY SEASON" : "CAREER MODE"}</span><h2>${modeName[m]}</h2><p>${i ? "82경기를 거쳐 15단계 레전더리 타워에 도전하세요." : "선수를 발굴하고 구단을 운영해 나만의 왕조를 세우세요."}</p></span><span class="arrow" aria-hidden="true">↗</span></button>`,
+        `<button class="mode ${i ? "legend" : ""}" data-act="choose" data-mode="${m}"><span class="iconWell"><canvas data-badge="${m}" aria-hidden="true"></canvas></span><span><h2>${modeName[m]}</h2><p>${i ? "82경기를 거쳐 15단계 레전더리 타워에 도전하세요." : "선수를 발굴하고 구단을 운영해 나만의 왕조를 세우세요."}</p></span><span class="arrow" aria-hidden="true">↗</span></button>`,
     )
     .join("");
   const saved = Object.values(saves).filter(Boolean);
-  return `<section class="hero"><div class="heroCopy"><span class="eyebrow"><i class="light"></i> BASKETBALL MANAGEMENT SIM</span><h1>Basketball<br><em>Dynasty</em></h1><p>선수 영입부터 마지막 작전 타임까지.<br>당신의 농구는 감독석에서 시작됩니다.</p></div><div class="heroArt"><canvas data-arena="title" role="img" aria-label="해 질 무렵 도심 코트에서 경기하는 열 명의 픽셀 농구 선수"></canvas><span class="broadcast"><i></i> COURTSIDE</span></div></section>${saved.length ? `<div class="sectionTitle"><h2>이어하기</h2></div>${saved.map((s) => `<div class="panel row"><span><b>${h(teamLabel(s.team))}</b> · ${modeName[s.mode]} · ${s.games}경기</span>${btn("continue", "이어하기 →", "primary", `data-mode="${s.mode}"`)}</div>`).join("")}` : ""}<div class="sectionTitle"><h2>게임 모드</h2><span class="eyelabel">MODE SELECT</span></div><div class="modes">${cards}</div><div class="actions space">${btn("allrecords", "시즌 기록 보기")}${btn("settings", "저장 및 설정")}</div>`;
+  return `<section class="hero"><div class="heroCopy"><span class="eyebrow"><i class="light"></i> BASKETBALL MANAGEMENT SIM</span><h1>Basketball<br><em>Dynasty</em></h1><p>선수 영입부터 마지막 작전 타임까지.<br>당신의 농구는 감독석에서 시작됩니다.</p></div><div class="heroArt"><canvas data-arena="title" role="img" aria-label="해 질 무렵 도심 코트에서 경기하는 열 명의 픽셀 농구 선수"></canvas><span class="broadcast"><i></i> COURTSIDE</span></div></section>${saved.length ? `<div class="sectionTitle"><h2>이어하기</h2></div>${saved.map((s) => `<div class="panel row"><span><b>${h(teamLabel(s.team))}</b> · ${modeName[s.mode]} · ${s.games}경기</span>${btn("continue", "이어하기 →", "primary", `data-mode="${s.mode}"`)}</div>`).join("")}` : ""}<div class="sectionTitle"><h2>게임 모드</h2></div><div class="modes">${cards}</div><div class="actions space">${btn("allrecords", "시즌 기록 보기")}${btn("settings", "저장 및 설정")}</div>`;
 }
 function choose(m) {
   const s = saves[m];
