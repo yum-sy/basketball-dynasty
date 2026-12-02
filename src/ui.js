@@ -97,6 +97,7 @@ let state = null,
   oddsCache = null;
 let watching=false, clip=null, clipTime=0, clipThrough=0, frameId=null, lastFrame=null;
 let resumeKey="", checkpointSecond=-1;
+let quickSelection=null, pauseGeneration=0, tacticReview=[];
 const courts=new Map();
 const camera={};
 try {
@@ -134,20 +135,25 @@ function close() {
   if ($("modal").open) $("modal").close();
 }
 function rememberPlayback() {
-  if(!clip || clip.before!==state)return;
+  if(page!=="match" || !state?.match)return;
+  const current=clip?.before===state?clip:null;
+  if(!current && !tacticReview.length)return;
   try{
     sessionStorage.setItem("bd-watch-"+state.mode,JSON.stringify({
-      key:matchKey(state),mode:clip.mode,previousThrough:clip.previousThrough,
-      elapsed:clipTime,index:clip.index
+      key:matchKey(state),mode:current?.mode??watch,previousThrough:current?.previousThrough??0,
+      elapsed:current?clipTime:0,index:current?.index??null,reviewSides:tacticReview
     }));
   }catch{}
 }
 function stop(){
+  pauseGeneration++;
+  quickSelection=null;
   watching=false;
   lastFrame=null;
   rememberPlayback();
 }
 function clearPlayback(){
+  tacticReview=[];
   clip=null;clipTime=0;clipThrough=0;resumeKey="";lastFrame=null;checkpointSecond=-1;
 }
 function restorePlayback(){
@@ -158,7 +164,9 @@ function restorePlayback(){
   try{
     const stored=JSON.parse(sessionStorage.getItem("bd-watch-"+state.mode));
     if(stored?.key!==key || !Object.hasOwn(watchLabels,stored.mode))return;
-    const saved=planClip(state,stored.mode,stored.previousThrough);
+    tacticReview=[0,1].filter(side=>stored.reviewSides?.includes(side));
+    if(stored.index===null)return;
+    const saved=planClip(state,stored.mode,stored.previousThrough,false,tacticReview);
     if(saved.index!==stored.index)return;
     clip=saved;clip.previousThrough=stored.previousThrough;clipThrough=clip.through;prepareCourt();
     clipTime=Math.min(clip.duration,Math.max(0,Number(stored.elapsed)||0));
@@ -219,6 +227,8 @@ function paintScore(root,progress){
   const pointsShown=v.score[clip.event.side]-clip.score[clip.event.side];
   if(watching && pointsShown>(clip.pointsHeard??0))playSound("score");
   clip.pointsHeard=pointsShown;
+  root.dataset.watchDetailed=String(clip.detailed);
+  root.dataset.watchSide=String(clip.event.side);
   root.dataset.watchEvent=String(clip.index);
   root.dataset.watchProgress=progress.toFixed(3);
   root.dataset.watchQuarter=String(v.quarter);
@@ -1713,7 +1723,7 @@ function startClip(){
   if(!clip || clip.before!==state){
     const previous=clipThrough;
     try{
-      clip=planClip(state,watch,previous);
+      clip=planClip(state,watch,previous,false,tacticReview);
       clip.previousThrough=previous;clipThrough=clip.through;clipTime=0;checkpointSecond=-1;
       prepareCourt();rememberPlayback();
     }catch(e){stop();clip=null;toast(e.message);render();return;}
@@ -1733,7 +1743,9 @@ async function finishClip(continuePlay=false){
     return false;
   }
   if(state!==completed.next || page!=="match")return true;
+  tacticReview=tacticReview.filter(side=>side!==completed.event.side);
   try{sessionStorage.removeItem("bd-watch-"+state.mode);}catch{}
+  rememberPlayback();
   if(!state.match){stop();clearPlayback();playSound("buzzer");}
   else if(!completed.event.points && completed.detailed)playSound("dribble");
   if(continuePlay && watching && state.match)startClip();
@@ -1879,7 +1891,7 @@ async function click(a) {
     return;
   }
   if (act === "play") {
-    if (watching) {
+    if (watching || quickSelection) {
       watching = false;
       stop();
       render();
@@ -2136,7 +2148,12 @@ async function click(a) {
   }
 }
 document.addEventListener("focusin", (e) => {
-  if (!watching || page !== "match") return;
+  if(page!=="match")return;
+  if(e.target.matches("#quickOffense,#quickDefense") && (watching || quickSelection)){
+    stop();quickSelection=e.target;
+    return;
+  }
+  if(!watching)return;
   if (
     e.target.matches(
       "select, summary, [data-act=tactics], [data-act=lineup], [data-act=rotationEdit], [data-act=matchup]",
@@ -2146,6 +2163,19 @@ document.addEventListener("focusin", (e) => {
     const play = document.querySelector('[data-act="play"]');
     if (play) play.textContent = localize("▶ 관전");
   }
+});
+// Closing the native picker without a change also returns to its previous play state.
+function cancelPicker(){
+  if(!quickSelection || page!=="match" || $("modal").open || document.hidden)return;
+  quickSelection=null;watching=true;startClip();
+}
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape" && quickSelection===e.target)cancelPicker();
+});
+document.addEventListener("focusout",e=>{
+  if(!quickSelection || e.target!==quickSelection || e.relatedTarget?.closest("button,a,select"))return;
+  const picker=quickSelection;
+  setTimeout(()=>{if(quickSelection===picker && !picker.matches(":focus"))cancelPicker();},0);
 });
 document.addEventListener("click", (e) => {
   const a = e.target.closest("[data-act]");
@@ -2165,13 +2195,23 @@ document.addEventListener("change", async (e) => {
       settings();translateTree(document.documentElement);document.querySelector('[name="language"]:checked').focus();return;
     }
     if (el.id === "quickOffense" || el.id === "quickDefense") {
+      const resume=watching || quickSelection===el;
       stop();
+      const request=pauseGeneration;
       const key = el.id === "quickOffense" ? "offense" : "defense";
       const mode = state.mode, match = state.match?.opponent, value = el.value;
       await waitForGameWrite();
       if (state?.mode !== mode || !state.match || state.match.opponent !== match) return;
       if(!(await finishClip()) || !state.match)return;
-      if (await apply("tactics", { [key]: value })) toast("전술을 적용했습니다.");
+      if(await apply("tactics",{[key]:value},false) && state?.match && state.mode===mode){
+        const side=key==="offense"?0:1;
+        if(!tacticReview.includes(side))tacticReview.push(side);
+        rememberPlayback();
+        if(resume && request===pauseGeneration && page==="match" && !$("modal").open && !document.hidden){
+          watching=true;startClip();
+        }else render();
+        toast("전술을 적용했습니다.");
+      }
       return;
     }
     if (el.id === "awardYear") {

@@ -99,3 +99,18 @@ test("A stop and transition or an offensive rebound and second chance lead a hig
   assert.equal(highlightIndex([make,{...steal,type:"offReb"}, {...finish,side:1}]),1);
   assert.equal(highlightIndex([make,steal,{...finish,quarter:3}]),0);
 });
+test("Quick tactics show the first matching possession in detail and keep clutch seconds intact",()=>{
+  for(const mode of ["FAST","SMART","CLUTCH"]){
+    for(const side of [0,1]){
+      let s=fromClock(4,117,[75,80]);
+      let clip;
+      do {
+        clip=planClip(s,mode,0,false,[side]);
+        assert.equal(clip.count,1);
+        s=clip.next;
+      } while(clip.event.side!==side);
+      assert(clip.detailed);
+      if(mode==="CLUTCH")assert.equal(clip.duration,(clip.startClock-clip.event.clock)*1000/clip.clockStop);
+    }
+  }
+});

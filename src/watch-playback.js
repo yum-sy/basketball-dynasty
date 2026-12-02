@@ -37,18 +37,18 @@ function matchAfter(state){return state.match??state.lastMatch;}
 
 // Look ahead without writing or consuming the real game's random state. Only the
 // displayed boundary is committed, allowing a coach to change the next play.
-export function planClip(before,mode,through=0,manual=false){
+export function planClip(before,mode,through=0,manual=false,reviewSides=[]){
   const match=before.match;
   const prior=match.events.length;
   const continuous=manual || mode==="SMART" && prior<through ||
     mode==="CLUTCH" && match.quarter>=4 && match.clock<=120;
-  const lookahead=continuous?1:mode==="FAST"?5:12;
+  const lookahead=continuous || reviewSides.length?1:mode==="FAST"?5:12;
   let next=command(before,"step",{count:lookahead});
   const events=matchAfter(next).events.slice(prior);
   // Never elide a quarter-ending or game-ending play.
   const horn=events.findIndex(e=>e.clock===0);
   const span=horn<0?events:events.slice(0,horn+1);
-  let count=span.length, detailed=continuous;
+  let count=span.length, detailed=continuous || reviewSides.includes(span[0].side);
   if(!continuous && mode==="SMART"){
     const featured=highlightIndex(span);
     if(featured>=0){
@@ -70,7 +70,7 @@ export function planClip(before,mode,through=0,manual=false){
   // The public game clock is stopped while free throws are taken. Extend a
   // clutch clip by that dead-ball interval instead of speeding up live time.
   const clockStop=event.type==="free"?(event.court?.andOne?0.54:0.68):1;
-  const duration=detailed && mode==="CLUTCH" && !manual?Math.max(350,elapsed*1000/clockStop):
+  const duration=detailed && mode==="CLUTCH" && isClutch(event) && !manual?Math.max(350,elapsed*1000/clockStop):
     detailed?Math.max(1250,Math.min(3200,elapsed*170)):mode==="FAST"?500:650;
   return {before,next,mode,through,clockStop,index:prior+count,count,event,startClock,score,duration,detailed};
 }
