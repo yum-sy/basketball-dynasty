@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createGame,command} from "../src/game.js";
-import {planClip,moment,isHighlight,isClutch,matchKey} from "../src/watch-playback.js";
+import {planClip,moment,highlightIndex,isClutch,matchKey} from "../src/watch-playback.js";
 
 const started=()=>command(createGame("legendary","BOS",917),"startMatch");
 const eventsOf=s=>(s.match??s.lastMatch).events;
@@ -32,7 +32,7 @@ test("Highlights retain the setup, decisive play and follow-through in sequence"
     const preview=eventsOf(command(s,"step",{count:12})).slice(prev);
     if(prev<through){assert.equal(c.count,1);}
     else{
-      const feature=preview.findIndex(isHighlight);
+      const feature=highlightIndex(preview.slice(0,preview.some(e=>e.clock===0)?preview.findIndex(e=>e.clock===0)+1:preview.length));
       if(feature>0){
         assert.equal(c.index,prev+feature,"immediate preceding event first");
         context++;
@@ -89,4 +89,13 @@ test("The scoreboard credits the field goal and each successful free throw at th
   assert.deepEqual(moment(clip,.76).score,[48,51]);
   assert.deepEqual(moment(clip,.84).score,[48,51]);
   assert.deepEqual(moment(clip,.90).score,[49,51]);
+});
+
+test("A stop and transition or an offensive rebound and second chance lead a highlights segment",()=>{
+  const make={quarter:2,clock:240,side:0,type:"make",points:3,shotType:"threePoint",score:[30,24]};
+  const steal={...make,clock:226,side:1,type:"steal",points:0,shotType:null};
+  const finish={...make,clock:211,type:"miss",shotType:"layup",points:0};
+  assert.equal(highlightIndex([make,steal,finish]),1);
+  assert.equal(highlightIndex([make,{...steal,type:"offReb"}, {...finish,side:1}]),1);
+  assert.equal(highlightIndex([make,steal,{...finish,quarter:3}]),0);
 });

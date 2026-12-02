@@ -19,6 +19,20 @@ export function isHighlight(event){
     isClutch(event) && event.points>0 && margin(before)!==margin(event.score) ||
     event.clock===0;
 }
+// Prefer a linked basketball action to an isolated basket in the same preview.
+export function highlightIndex(events){
+  const linked=events.findIndex((play,i)=>{
+    const next=events[i+1];
+    if(isClutch(play) && isHighlight(play)) return true;
+    if(!next || next.quarter!==play.quarter) return false;
+    const finishesAttack=!!next.shotType || next.type==="free";
+    if(play.type==="offReb") return next.side===play.side && finishesAttack;
+    if(play.type==="steal" || play.type==="block") return finishesAttack &&
+      (next.side!==play.side || play.type==="block" && next.side===play.reboundSide);
+    return false;
+  });
+  return linked>=0?linked:events.findIndex(isHighlight);
+}
 function matchAfter(state){return state.match??state.lastMatch;}
 
 // Look ahead without writing or consuming the real game's random state. Only the
@@ -36,7 +50,7 @@ export function planClip(before,mode,through=0,manual=false){
   const span=horn<0?events:events.slice(0,horn+1);
   let count=span.length, detailed=continuous;
   if(!continuous && mode==="SMART"){
-    const featured=span.findIndex(isHighlight);
+    const featured=highlightIndex(span);
     if(featured>=0){
       count=Math.max(1,featured);
       through=prior+(horn<0?featured+2:Math.min(span.length,featured+2));

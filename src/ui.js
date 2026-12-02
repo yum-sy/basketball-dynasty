@@ -228,9 +228,9 @@ function paintScore(root,progress){
   write(points[0],num(v.score[0]));write(points[1],num(v.score[1]));
   write(score.querySelector("small"),periodLabel(v.quarter));
   write(score.querySelector("strong"),clockLabel(v.clock));
-  write(root.querySelector(".call"),broadcastCall(clip.event,progress));
+  write(root.querySelector(".call"),broadcastCall(clip.event,progress,clip.court.events.at(-2)));
 }
-function broadcastCall(event,progress){
+function broadcastCall(event,progress,previous){
   if(progress>=1) return localize(event.text);
   const team=teamLabel(event.side===0?state.team:state.opponent);
   const offense=event.court?.offense;
@@ -247,6 +247,10 @@ function broadcastCall(event,progress){
   }else if(t>=.68 && event.shotType){
     actor=event.name;
     cue=event.shotType==="threePoint"?"3점슛 시도":"슛 시도";
+  }else if(t<.18 && previous?.quarter===event.quarter && previous.type==="offReb" && previous.side===event.side){
+    cue="공격 리바운드 후 재공격";
+  }else if(t<.18 && previous?.quarter===event.quarter && previous.type==="steal" && previous.side!==event.side){
+    cue="스틸 후 공격 전환";
   }else if(offense==="Pick and Roll"){
     cue=t<.31?"스크린 접근":t<=.51?"스크린 이용":"골밑으로 롤";
   }else if(offense==="Run and Gun"){

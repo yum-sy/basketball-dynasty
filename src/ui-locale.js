@@ -27,6 +27,8 @@ export const uiMessages = {
   "스크린 이용":"Using the screen",
   "골밑으로 롤":"Rolling to the rim",
   "속공 출발":"Breaking upcourt",
+  "공격 리바운드 후 재공격":"Second chance off the rebound",
+  "스틸 후 공격 전환":"Turning the steal into offense",
   "앞선으로 패스":"Lead pass",
   "속공 전개":"In transition",
   "빠른 진행": "Fast",
