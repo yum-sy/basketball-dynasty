@@ -42,9 +42,14 @@ try {
     await page.locator('[data-act="reveal"][data-index="3"]').click();
     assert.equal(await page.locator(".scoutSheet").count(),1);
     assert.equal(await page.locator(".scoutStat").count(),6);
-    await controlFits('[data-choice="sign"]');
+    const sheet=page.locator(".scoutSheet");
+    const slot=page.locator('.traySlot[aria-pressed="true"]');
+    for(const attr of ["data-grade","data-version"])assert.equal(await slot.getAttribute(attr),await sheet.getAttribute(attr));
+    for(const selector of [".scoutRating",".scoutStrength",".scoutStats",'[data-choice="sign"]'])await controlFits(selector);
     const selected = await page.locator(".scoutPlayer h3").textContent();
     await page.locator(".scoutDetails > summary").click();
+    assert.equal(await page.locator(".scoutGroup").count(),6);
+    assert.equal(await page.locator(".scoutGroup h4 ~ *").count(),25);
     assert(await page.locator(".scoutDetails").evaluate(el=>el.scrollHeight>el.clientHeight));
     await page.reload();
     await page.locator(".scoutSheet").waitFor();
