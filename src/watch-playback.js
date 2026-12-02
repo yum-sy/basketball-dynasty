@@ -4,11 +4,22 @@ export const watchLabels={FAST:"빠른 진행",SMART:"하이라이트",CLUTCH:"�
 export const watchDescriptions={
   FAST:"빠르게 경기 흐름을 봅니다.",
   SMART:"주요 장면과 직전 플레이를 이어 봅니다.",
-  CLUTCH:"1~3쿼터 마지막 30초와 4쿼터·연장전 마지막 1분의 모든 플레이를 봅니다."
+  CLUTCH:"1~3쿼터 마지막 30초, 4쿼터·연장 마지막 1분을 봅니다. 1~3쿼터 1분 전, 4쿼터·연장 2분 전에 10점 차 이내면 그때부터 슈퍼 클러치로 봅니다."
 };
 
 export function isClutch(event){
   return event.clock<=(event.quarter<=3?30:60);
+}
+// Recover the score at the boundary from the first play that reaches it.
+// A basket exactly on the boundary counts; one finishing later does not.
+export function superClutch(event,history){
+  const threshold=event.quarter<=3?60:120;
+  if(event.clock>threshold)return false;
+  const crossing=history.find(e=>e.quarter===event.quarter && e.clock<=threshold);
+  if(!crossing)return false;
+  const score=[...crossing.score];
+  if(crossing.clock<threshold)score[crossing.side]-=crossing.points;
+  return Math.abs(score[0]-score[1])<=10;
 }
 export function isHighlight(event){
   const before=[...event.score];
@@ -41,7 +52,7 @@ export function planClip(before,mode,through=0,manual=false,reviewSides=[]){
   const match=before.match;
   const prior=match.events.length;
   const continuous=manual || mode==="SMART" && prior<through ||
-    mode==="CLUTCH" && isClutch(match);
+    mode==="CLUTCH" && (isClutch(match) || superClutch(match,match.events));
   const lookahead=continuous || reviewSides.length?1:mode==="FAST"?5:12;
   let next=command(before,"step",{count:lookahead});
   const events=matchAfter(next).events.slice(prior);
@@ -57,7 +68,7 @@ export function planClip(before,mode,through=0,manual=false,reviewSides=[]){
       detailed=true;
     }
   }else if(!continuous && mode==="CLUTCH"){
-    const index=span.findIndex(isClutch);
+    const index=span.findIndex(e=>isClutch(e) || superClutch(e,matchAfter(next).events));
     if(index>=0){count=index+1;detailed=true;}
   }
   if(count!==events.length)next=command(before,"step",{count});
@@ -71,7 +82,7 @@ export function planClip(before,mode,through=0,manual=false,reviewSides=[]){
   const clockStart=afterMadeBasket(event,previous) ? .19*(event.court?.andOne ? .60 : 1):0;
   const timeline=playTimeline(event,previous,elapsed,detailed);
   const duration=timeline.at(-1).ms;
-  return {before,next,mode,through,clockStart,clockStop,index:prior+count,count,event,startClock,score,duration,detailed,timeline};
+  return {before,next,mode,through,clockStart,clockStop,index:prior+count,count,event,superClutch:mode==="CLUTCH" && superClutch(event,end.events),startClock,score,duration,detailed,timeline};
 }
 
 function afterMadeBasket(event,previous){

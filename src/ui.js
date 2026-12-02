@@ -241,6 +241,7 @@ function paintScore(root,progress){
   root.dataset.watchQuarter=String(v.quarter);
   root.dataset.watchClock=String(v.clock);
   const write=(node,value)=>{if(node && node.textContent!==value)node.textContent=value;};
+  write(root.querySelector(".watch-mode"),localize(clip.superClutch?"슈퍼 클러치":watchLabels[watch]));
   const points=score.querySelectorAll("b");
   write(points[0],num(v.score[0]));write(points[1],num(v.score[1]));
   write(score.querySelector("small"),periodLabel(v.quarter));
