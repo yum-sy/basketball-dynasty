@@ -327,7 +327,9 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
   c.imageSmoothingEnabled = false;
   const event = match?.last;
   const reduced = options.reducedMotion ?? globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  const frame = event ? courtFrame(event, reduced ? 1 : progress) : demoFrame;
+  const previous = match?.events?.at(-2);
+  const frame = event ? courtFrame(event, reduced ? 1 : progress,
+    previous?.quarter === event.quarter ? previous : undefined) : demoFrame;
   const side = event?.side === 1 ? 1 : 0;
   const switchedEnds = match?.quarter >= 3;
   const worldX = x => switchedEnds ? 1 - x : x;
