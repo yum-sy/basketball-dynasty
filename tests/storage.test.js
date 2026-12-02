@@ -3,14 +3,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {load,save,exportSave,importSave} from '../src/storage.js';
 
-import {createGame} from '../src/game.js';
+import {createGame,command} from '../src/game.js';
 const base = createGame('career','ATL',41);
 test('independent atomic slots, resume and stale-writer protection',async () => {
   assert.equal(await load(),null);
   await save(base);
   const other = await import('../src/storage.js?tab=other');
   await other.load();
-  const next = {...base,games:1,rng:42,pending:[{id:'chosen'}]};
+  const next = command(base,'draw',{count:1});
   await save(next);
   await assert.rejects(other.save(base),/다른 창/);
   assert.deepEqual(await load(),next);

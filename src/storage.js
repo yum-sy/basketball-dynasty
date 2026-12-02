@@ -7,6 +7,24 @@ const revisions = new Map();
 /** @type {Promise<IDBDatabase> | undefined} */
 let opening;
 
+/** @param {any} p */
+function validSeason(p) {
+  return !!p && typeof p.id === 'string' && typeof p.identityId === 'string' &&
+    typeof p.name === 'string' && ['PG','SG','SF','PF','C'].includes(p.pos) &&
+    Number.isFinite(p.ovr) && p.ovr > 0 && p.attributes && typeof p.attributes === 'object';
+}
+
+/** @param {any} m */
+function validMatch(m) {
+  if (m === null) return true;
+  if (!m || !Number.isInteger(m.quarter) || m.quarter < 1 || !Number.isInteger(m.clock) ||
+      !Array.isArray(m.score) || m.score.length !== 2 || !m.score.every(Number.isFinite) ||
+      !Array.isArray(m.sides) || m.sides.length !== 2 || !Array.isArray(m.box) || m.box.length !== 2 ||
+      !Array.isArray(m.events) || !Array.isArray(m.periods) || !Array.isArray(m.active)) return false;
+  return (/** @type {any[]} */ (m.sides)).every((side,k) => Array.isArray(side) && side.length >= 5 && side.length <= 12 &&
+    side.every(p => validSeason(p) && m.box[k]?.[p.id] && Number.isFinite(m.box[k][p.id].seconds)));
+}
+
 /** @param {unknown} input */
 function validate(input) {
   if (!input || typeof input !== 'object') throw Error('세이브 형식을 확인해 주세요.');
@@ -20,7 +38,11 @@ function validate(input) {
       !Array.isArray(state.calendar) || !Array.isArray(state.achievements) || !Array.isArray(state.seasons) ||
       !Number.isSafeInteger(state.wins) || !Number.isSafeInteger(state.losses) ||
       (state.mode === 'career' && (!Number.isFinite(state.money) || !Number.isSafeInteger(state.coins))) ||
-      state.roster.some(p => !p || typeof p.id !== 'string' || typeof p.identityId !== 'string' || !Number.isFinite(p.ovr)) ||
+      !Array.isArray(state.retired) || !state.records || !Array.isArray(state.news) ||
+      !state.pending.every(validSeason) || !validMatch(state.match) || !validMatch(state.lastMatch) ||
+      !teams.every(team => Number.isInteger(state.table[team]?.w) && Number.isInteger(state.table[team]?.l)) ||
+      !state.roster.every(p => validSeason(p) && Number.isInteger(p.stars) && p.stars >= 1 && p.stars <= 5 &&
+        Number.isFinite(p.fatigue) && Number.isFinite(p.injury)) ||
       new Set(state.roster.map(p => p.identityId)).size !== state.roster.length) {
     throw Error('선수단 또는 시즌 기록이 손상되었습니다.');
   }
