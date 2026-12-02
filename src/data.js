@@ -114,8 +114,9 @@ export function preview(options={}) {
     let mass=0;
     for (const [v,seasons] of versions) for(const player of seasons) {
       const matches=filters.reduce((n,k)=>n+Number(k.matches(player)),0);
-      const boost=options.boost===true?'starter':options.boost;
-      const factor=machine==='opponent'&&boostMatches(player,boost,options)?balance.opponent[boost][1]:1;
+      const raw=options.rewardBoost?.kind??options.boost;
+      const boost=raw===true?'starter':({allstar:'allStar',legendary:'legend'}[raw]??raw);
+      const factor=machine==='opponent'&&boostMatches(player,boost,options.rewardBoost??options)?balance.opponent[boost][1]:1;
       const probability=(player.baseWeight??1)*balance.version[v]/denominator/seasons.length*balance.filterMultiplier**matches*factor;
       rows.push({player,probability}); mass+=probability;
     }
@@ -128,13 +129,26 @@ export function preview(options={}) {
     return g.rows.map(row=>({...row,probability:row.probability*scale}));
   });
 }
+// Compile the same displayed probability table into a cumulative distribution for repeated simulation.
+export function sampler(rows) {
+  const cumulative=new Float64Array(rows.length);
+  let sum=0;
+  rows.forEach(({probability},i)=>{ sum+=probability; cumulative[i]=sum; });
+  if(!rows.length || Math.abs(sum-1)>1e-8) throw new Error('잘못된 확률표입니다.');
+  return rng=>{
+    const target=rng();
+    let lo=0,hi=rows.length-1;
+    while(lo<hi) {
+      const middle=Math.floor((lo+hi)/2);
+      if(target<cumulative[middle]) hi=middle;
+      else lo=middle+1;
+    }
+    return rows[lo].player;
+  };
+}
 export function draw(options={},count=1,rng=Math.random) {
   drawCost(options,count);
-  const normal=preview(options);
-  const slots=count===10?[...Array(8).fill(normal),preview({...options,version:'ROOKIE'}),preview({...options,version:'PRIME'})]:[normal];
-  return slots.map(rows=>{
-    let roll=rng();
-    for (const {player,probability} of rows) if ((roll-=probability)<0) return player;
-    return rows.at(-1).player;
-  });
+  const normal=sampler(preview(options));
+  const slots=count===10?[...Array(8).fill(normal),sampler(preview({...options,version:'ROOKIE'})),sampler(preview({...options,version:'PRIME'}))]:[normal];
+  return slots.map(sample=>sample(rng));
 }
