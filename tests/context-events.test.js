@@ -204,3 +204,19 @@ test("legacy sponsor and camp offers resolve and unavailable budgets remain unto
   resolveEvent(s, "pass", () => {});
   assert.equal(s.money, 0);
 });
+
+test("rehabilitation offers shorten the same medical ledger the next game reads", () => {
+  const s = fixture(5);
+  s.phase = "regular";
+  const p = s.roster.find((p) => p.injury > 0);
+  p.health = {
+    kind: "moderate",
+    daysRemaining: 25,
+    history: [],
+    playThrough: false,
+  };
+  s.event = { kind: "clinic" };
+  resolveEvent(s, "accept", () => {});
+  assert.equal(p.health.daysRemaining, 5);
+  assert.equal(p.injury, 1);
+});

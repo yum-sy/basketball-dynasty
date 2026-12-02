@@ -1,3 +1,4 @@
+import { treatment, intervalDays } from "./health.js";
 import { events } from "../data/events.js";
 import { random, clamp } from "./rules.js";
 import { attrNames } from "./ko.js";
@@ -139,7 +140,8 @@ function applyEffects(s, effects, targets, develop) {
       p.morale = clamp((p.morale ?? 65) + effects.morale, 0, 100);
     if (effects.condition)
       p.condition = clamp((p.condition ?? 100) + effects.condition, 0, 100);
-    if (effects.injury) p.injury = Math.max(0, p.injury + effects.injury);
+    if (effects.injury < 0 && p.injury > 0)
+      treatment(p, s, -effects.injury * intervalDays(s));
   }
 }
 export function resolveEvent(s, choice, develop) {

@@ -602,6 +602,69 @@ function rosterScreen() {
     `<div class="actions">${isCareer() && state.roster.length < 12 ? btn("emergencyEdit", "긴급 선수 영입") : ""}${link("gacha", "영입 센터")}${btn("archive", "선수 도감")}${state.roster.length ? btn("lineup", "선발 라인업 설정") : ""}</div>${state.roster.length ? `<div class="tableWrap space"><table><thead><tr><th>선수</th><th>역할</th><th>OVR</th><th>별</th><th>상태</th>${isCareer() ? "<th>계약</th>" : ""}</tr></thead><tbody>${state.roster.map((p, i) => `<tr><td>${btn("player", `<canvas width="42" height="38" data-person="${h(p.identityId)}"></canvas>${h(p.name)}`, "playerLink", `data-id="${h(p.id)}"`)}</td><td>${h(p.pos)} · ${i < 5 ? "선발" : "벤치"}</td><td><strong>${num(p.ovr)}</strong></td><td>${num(p.stars)}★</td><td>${p.injury ? "부상 " + num(p.injury) + "경기" : "피로 " + num(p.fatigue)}</td>${isCareer() ? `<td>${num(p.salary)} M / ${num(p.years)}년</td>` : ""}</tr>`).join("")}</tbody></table></div>` : '<p class="empty">선수 영입 또는 긴급 영입으로 첫 선수단을 구성하세요.</p>'}`,
   );
 }
+function healthDetails(p) {
+  const hState = p.health;
+  const label = {
+    minor: "경미한 부상",
+    moderate: "중간 부상",
+    severe: "장기 부상",
+    illness: "질병",
+    recurring: "재발",
+  };
+  const history = hState?.history ?? [];
+  const control =
+    hState?.kind === "minor" && !state.match
+      ? btn(
+          "availability",
+          hState.playThrough ? "회복 전념" : "위험을 감수하고 출전",
+          "",
+          `data-id="${h(p.id)}" data-active="${hState.playThrough ? 0 : 1}"`,
+        )
+      : "";
+  return (
+    '<details><summary>컨디션 및 건강</summary><p class="small">이 구단 운영에서 발생한 게임 기록입니다.</p>' +
+    list(
+      "게임 내 상태",
+      hState?.kind
+        ? (label[hState.kind] ?? hState.kind)
+        : p.injury > 0
+          ? "부상"
+          : "정상",
+    ) +
+    (hState?.daysRemaining
+      ? list(
+          "예상 회복",
+          num(hState.daysRemaining) + "일 / 약 " + num(p.injury) + "경기",
+        )
+      : "") +
+    list(
+      "경기 감각 / 스트레스",
+      num(p.sharpness ?? 75) + " / " + num(p.stress ?? 20),
+    ) +
+    list(
+      "팀 호흡 / 잔여 내구도",
+      num(p.chemistry ?? 20) +
+        " / " +
+        num(hState?.residualDurability ?? p.attributes?.durability),
+    ) +
+    (hState?.kind === "minor"
+      ? list("경미한 부상 출전", hState.playThrough ? "출전 허용" : "회복 중") +
+        "<p class='small'>출전하면 부상이 악화될 수 있습니다.</p>"
+      : "") +
+    control +
+    history
+      .slice(-4)
+      .reverse()
+      .map((e) =>
+        list(
+          "게임 " + num(e.day) + "일차 · " + (label[e.kind] ?? e.kind),
+          num(e.duration) + "일",
+        ),
+      )
+      .join("") +
+    "</details>"
+  );
+}
 function playerDetail(id) {
   const p = state.roster.find((v) => v.id === id),
     source = data.players.find(
@@ -616,7 +679,7 @@ function playerDetail(id) {
       )
         .map(([k, v]) => list(attrNames[k] ?? k, num(v)))
         .join("") || "<p>개별 능력치 기록이 없습니다.</p>"
-    }</details>${evidenceDetails(p)}${isCareer() && !state.match ? btn("releaseEdit", "선수 방출", "danger", `data-id="${h(p.id)}"`) : ""}${isCareer() && state.phase === "offseason" && p.years === 1 ? field("재계약 기간", "renewYears", select(["1", "2", "3", "4"], "2")) + btn("renew", "재계약", "primary", `data-id="${h(p.id)}"`) : ""}`,
+    }</details>${evidenceDetails(p)}${healthDetails(p)}${isCareer() && !state.match ? btn("releaseEdit", "선수 방출", "danger", `data-id="${h(p.id)}"`) : ""}${isCareer() && state.phase === "offseason" && p.years === 1 ? field("재계약 기간", "renewYears", select(["1", "2", "3", "4"], "2")) + btn("renew", "재계약", "primary", `data-id="${h(p.id)}"`) : ""}`,
   );
 }
 function rotationEditor(id = state.roster[0]?.id) {
@@ -1563,6 +1626,15 @@ async function click(a) {
       })
     )
       toast("전술을 적용했습니다.");
+    return;
+  }
+  if (act === "availability") {
+    if (
+      await apply("availability", { id, playThrough: a.dataset.active === "1" })
+    ) {
+      playerDetail(id);
+      toast("출전 방침을 저장했습니다.");
+    }
     return;
   }
   if (act === "player") {
