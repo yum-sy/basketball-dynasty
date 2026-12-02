@@ -263,6 +263,8 @@ function broadcastCall(event,progress,previous){
   if(free){
     actor=event.name;
     cue=t<.66?"자유투 준비":"자유투 시도";
+  }else if(t<.19 && previous?.quarter===event.quarter && previous.side!==event.side && (previous.type==="make" || (previous.type==="free" && previous.court?.freeThrows?.at(-1)))){
+    cue=t<.12?"베이스라인 인바운드":"인바운드 패스";
   }else if(t>=.90){
     if(event.rebounderId || ["miss","offReb","teamBoard","block"].includes(event.type)) cue="리바운드 경합";
     else return andOne ? localize(event.name)+" · "+localize("야투 성공") : localize(event.text);
@@ -2340,7 +2342,7 @@ if ("serviceWorker" in navigator)
   );
 async function init() {
   const openGame = new URL(location.href);
-  if (["clubhouse","broadcast"].includes(openGame.searchParams.get("play"))) {
+  if (["clubhouse","broadcast","clutch"].includes(openGame.searchParams.get("play"))) {
     openGame.searchParams.delete("play");
     location.replace(openGame.href);
     return;

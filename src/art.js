@@ -399,12 +399,21 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
     if (frame.holder?.id===p.id && frame.holder.side===p.side) {
       ellipse(c,x,y+1,8,2,"#ffe3a2",true);
     } else if(p.pose==="screen"){
+      line(c,x-8,y+1,x-5,y+3,"#28443e",4);
+      line(c,x+5,y+3,x+8,y+1,"#28443e",4);
       line(c,x-8,y+1,x-5,y+3,"#d4eddf",2);
       line(c,x+5,y+3,x+8,y+1,"#d4eddf",2);
     }
     const lift=action && !reduced && frame.phase==="shot" ? Math.sin(progress*Math.PI)*5 : 0;
     sprite(c,x,y-lift,seed,p.side===0?"#177769":"#af4241",
       !reduced && event && motion!=="screen" ? Math.floor(progress*(motion==="sprint"?21:8))%3 : 0,size,motion,(p.side===0?1:-1)*(switchedEnds?-1:1));
+  }
+  const owner=frame.holder && frame.players.find(p=>p.id===frame.holder.id && p.side===frame.holder.side);
+  if(owner){
+    const [x,feet]=project(worldX(owner.x),owner.y);
+    const y=feet-34*1.17*(.84+owner.y*.27);
+    poly(c,[[x-4,y-4],[x+4,y-4],[x,y+2]],"#413125");
+    poly(c,[[x-2,y-3],[x+2,y-3],[x,y]],"#ffe77d");
   }
   const [bx,ground]=ballPoint, by=ground-frame.ball.z*200;
   ellipse(c,bx,by,4,4,"#532e26");

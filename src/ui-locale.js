@@ -23,6 +23,8 @@ export const uiMessages = {
   "리바운드 경합":"Chasing the rebound",
   "슛 시도":"Shot attempt",
   "3점슛 시도":"Three-point attempt",
+  "베이스라인 인바운드":"Baseline inbound",
+  "인바운드 패스":"Inbounds pass",
   "스크린 접근":"Setting the pick",
   "스크린 이용":"Using the screen",
   "골밑으로 롤":"Rolling to the rim",
