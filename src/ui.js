@@ -1,3 +1,4 @@
+import {getLanguage,setLanguage,localize,translateTree} from "./i18n.js";
 import { currentTax, fanMetrics } from "./finance.js";
 import {
   modeName,
@@ -35,7 +36,7 @@ const h = (value) =>
   );
 const num = (value) =>
   value != null && value !== "" && Number.isFinite(Number(value))
-    ? Number(value).toLocaleString("ko-KR", { maximumFractionDigits: 2 })
+    ? Number(value).toLocaleString(getLanguage()==="en"?"en-US":"ko-KR", { maximumFractionDigits: 2 })
     : "—";
 const teamLabel = (t) => cities[t] ?? String(t ?? "—");
 const select = (values, selected, labels = {}) =>
@@ -84,7 +85,7 @@ document.body.classList.toggle("reduced", reduced);
 const isCareer = () => state?.mode === "career";
 function toast(message) {
   const target = $("modal").open ? $("dialogStatus") : $("toast");
-  target.textContent = String(message);
+  target.textContent = localize(String(message));
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => {
     target.textContent = "";
@@ -98,6 +99,7 @@ function modal(title, html) {
   const play = document.querySelector('[data-act="play"]');
   if (play) play.textContent = "▶ 관전";
   if (!$("modal").open) $("modal").showModal();
+  translateTree($("modal"));
   art($("dialogbody"));
 }
 function close() {
@@ -165,7 +167,7 @@ function choose(m) {
 function setup(m) {
   modal(
     modeName[m],
-    `${field("프랜차이즈", "startTeam", select(data.teams, data.teams[0], Object.fromEntries(data.teams.map((t) => [t, teamLabel(t)]))))}${m === "career" ? field("난이도", "difficulty", select(["Easy", "Normal", "Hard", "Legendary", "Dynamic"], "Normal", { Easy: "쉬움", Normal: "보통", Hard: "어려움", Legendary: "레전더리", Dynamic: "다이내믹" })) : ""}${saves[m] ? "<p>시작하면 이 모드의 이전 세이브를 교체합니다. 설정에서 먼저 내보낼 수 있습니다.</p>" : ""}<div class="actions space">${btn("start", "감독 커리어 시작 →", "primary", `data-mode="${m}"`)}</div>`,
+    `${field("프랜차이즈", "startTeam", select(data.teams, data.teams[0], Object.fromEntries(data.teams.map((t) => [t, teamLabel(t)]))))}${m === "career" ? field("난이도", "difficulty", select(["Easy", "Normal", "Hard", "Legendary", "Dynamic"], "Normal", { Easy: "쉬움", Normal: "보통", Hard: "어려움", Legendary: "레전더리", Dynamic: "다이내믹" })) : ""}${saves[m] ? "<p>시작하면 이 모드의 이전 세이브를 교체합니다. 설정에서 먼저 내보낼 수 있습니다.</p>" : ""}<div class="actions space">${btn("start", m==="career"?"감독 커리어 시작 →":"도전 시작 →", "primary", `data-mode="${m}"`)}</div>`,
   );
 }
 function route() {
@@ -183,6 +185,7 @@ function route() {
 function render() {
   if (!state) {
     $("main").innerHTML = homeTitle();
+    translateTree($("main"));
     art($("main"));
     return;
   }
@@ -202,6 +205,7 @@ function render() {
     achievements: achievementsScreen,
   };
   $("main").innerHTML = heading + pages[page]();
+  translateTree($("main"));
   art($("main"));
 }
 function dashboard() {
@@ -446,7 +450,7 @@ function playerArchive() {
   const matches = data.players.filter(
     (p) =>
       (!archive.team || p.team === archive.team) &&
-      p.name.toLocaleLowerCase().includes(needle),
+      (p.name.toLocaleLowerCase().includes(needle)||localize(p.name).toLocaleLowerCase().includes(needle)),
   );
   const offset = archive.page * 30;
   modal(
@@ -1275,7 +1279,7 @@ function probability() {
   }
   const { identity, season, matched, shares } = report;
   const filtered = report[probView].filter((v) =>
-    v.name.toLowerCase().includes(probSearch.toLowerCase()),
+    v.name.toLowerCase().includes(probSearch.toLowerCase()) || localize(v.name).toLowerCase().includes(probSearch.toLowerCase()),
   );
   const pageSize = 35,
     start = probPage * pageSize;
@@ -1304,7 +1308,7 @@ function settings() {
   const available = Object.values(saves).filter(Boolean);
   modal(
     "설정 및 저장",
-    `<label class="field">효과음 <input id="effects" type="range" min="0" max="1" step=".05" value="${getVolume("effects")}"></label><label class="field">음악 <input id="music" type="range" min="0" max="1" step=".05" value="${getVolume("music")}"></label><label><input id="reduced" type="checkbox" ${reduced ? "checked" : ""}> 화면 효과 감소</label><h3 class="space">세이브 파일</h3>${available.map((s) => `<div class="lineItem"><span>${modeName[s.mode]} · ${h(teamLabel(s.team))}</span>${btn("export", "내보내기", "compact", `data-mode="${s.mode}"`)}</div>`).join("")}<label class="field">세이브 가져오기<input type="file" accept=".json,application/json" id="importFile"></label><p class="small">데이터 프로필 · ${data.profileName === "original" ? "오리지널 가상 선수" : "역사적 선수"}</p>`,
+    `${field("언어","language",select(["ko","en"],getLanguage(),getLanguage()==="en"?{ko:"Korean",en:"English"}:{ko:"한국어",en:"영어"}))}<label class="field">효과음 <input id="effects" type="range" min="0" max="1" step=".05" value="${getVolume("effects")}"></label><label class="field">음악 <input id="music" type="range" min="0" max="1" step=".05" value="${getVolume("music")}"></label><label><input id="reduced" type="checkbox" ${reduced ? "checked" : ""}> 화면 효과 감소</label><h3 class="space">세이브 파일</h3>${available.map((s) => `<div class="lineItem"><span>${modeName[s.mode]} · ${h(teamLabel(s.team))}</span>${btn("export", "내보내기", "compact", `data-mode="${s.mode}"`)}</div>`).join("")}<div class="actions space">${btn("importPicker","세이브 가져오기")}</div><input type="file" accept=".json,application/json" id="importFile" hidden><p class="small">데이터 프로필 · ${data.profileName === "original" ? "오리지널 가상 선수" : "역사적 선수"}</p>`,
   );
 }
 async function commit(next) {
@@ -1464,6 +1468,7 @@ async function click(a) {
     playSound("whistle");
     return;
   }
+  if(act==="importPicker"){$("importFile").click();return;}
   if (act === "export") {
     download(m);
     return;
@@ -1759,6 +1764,15 @@ $("settings").onclick = settings;
 document.addEventListener("change", async (e) => {
   const el = e.target;
   try {
+    if(el.id==="language"){
+      const controls=[...$("main").querySelectorAll("input[id],select[id]")].map(node=>({id:node.id,value:node.value,checked:node.checked}));
+      const expanded=[...$("main").querySelectorAll("details")].map(node=>node.open);
+      setLanguage(el.value);oddsCache=null;
+      render();
+      for(const draft of controls){const node=$(draft.id);if(node){node.value=draft.value;if(node.type==="checkbox")node.checked=draft.checked;}}
+      $("main").querySelectorAll("details").forEach((node,i)=>node.open=!!expanded[i]);
+      settings();translateTree(document.documentElement);$("language").focus();return;
+    }
     if (el.id === "awardYear") {
       awardYear = el.value;
       render();
@@ -1866,6 +1880,7 @@ if ("serviceWorker" in navigator)
     () => ($("offline").textContent = "오프라인 플레이 준비 완료"),
   );
 async function init() {
+  translateTree(document.documentElement);
   for (const m of Object.keys(modeName)) {
     try {
       saves[m] = await load(m);
