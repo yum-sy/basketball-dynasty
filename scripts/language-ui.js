@@ -85,7 +85,7 @@ try {
         const choices=page.locator('[data-act="sign"][data-choice="sign"]');
         if(await choices.count())await choices.first().click();
         else await act("sign",'[data-choice="pass"]');
-        await page.waitForFunction(expected=>document.querySelectorAll('[data-act="sign"][data-choice="pass"]').length===expected,n-1);
+        await page.waitForFunction(expected=>Number(document.querySelector(".recruitDesk")?.dataset.remaining ?? 0)===expected,n-1);
       }
       await nav("training");
       await page.selectOption("#category","shooting");
@@ -123,8 +123,18 @@ try {
     if(mode==="career") await act("step");
     else await page.locator(".score").waitFor();
     await audit("live "+mode);
+    for (const action of ["matchStats", "matchPlayers", ...(mode === "career" ? ["watchOptions", "matchCoaching"] : [])]) {
+      await act(action);
+      await audit(action+" "+mode);
+      await close();
+    }
     await act("skip");
-    await page.locator("h2",{hasText:"highlights"}).first().waitFor();
+    await page.locator('[data-act="finalHighlights"]').waitFor();
+    for (const action of ["finalHighlights","finalStats"]) {
+      await act(action);
+      await audit(action+" "+mode);
+      await close();
+    }
     await audit("final "+mode);
     await nav("records");
     await act("title");

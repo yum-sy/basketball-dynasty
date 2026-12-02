@@ -44,7 +44,8 @@ self.addEventListener('activate', event => {
     for (const key of await caches.keys()) if (key.startsWith(prefix) && key !== cacheName) await caches.delete(key);
     await self.clients.claim();
     for (const tab of await self.clients.matchAll({type:'window'})) {
-      if (new URL(tab.url).searchParams.has('settings') && tab.url.startsWith(self.registration.scope)) void tab.navigate(tab.url).catch(() => {});
+      const params = new URL(tab.url).searchParams;
+      if ((params.has('settings') || params.get('play') === 'clubhouse') && tab.url.startsWith(self.registration.scope)) void tab.navigate(tab.url).catch(() => {});
     }
   })());
 });

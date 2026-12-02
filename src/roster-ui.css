@@ -1,0 +1,32 @@
+.rosterPlayer { display: inline-flex; align-items: center; }
+.rosterIdentity small { display: none; }
+
+@media (max-width: 620px) {
+  .rosterPanel .actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .rosterPanel .actions > * { min-height: 44px; padding: 3px 5px; }
+  .rosterPanel .tableWrap { overflow: visible; }
+  .rosterPanel table { display: block; background: transparent; }
+  .rosterPanel thead, .rosterPanel td:not(:first-child) { display: none; }
+  .rosterPanel tbody {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .rosterPanel tr, .rosterPanel td:first-child {
+    display: block; min-width: 0; padding: 0; border: 0; background: transparent;
+  }
+  .rosterPanel .rosterPlayer {
+    display: flex; align-items: center; gap: 5px; width: 100%; min-height: 46px;
+    padding: 3px; border: 1px solid #788881; background: #fff8e3; color: var(--ink);
+    text-align: left; white-space: normal;
+  }
+  .rosterPanel .rosterPlayer:focus-visible { outline: 3px solid #195c72; outline-offset: 0; }
+  .rosterPanel .rosterPlayer canvas { flex: none; width: 24px; height: 24px; margin: 0; }
+  .rosterIdentity { min-width: 0; line-height: 1.2; }
+  .rosterIdentity strong { display: block; font-size: 13px; overflow-wrap: anywhere; }
+  .rosterIdentity small { display: block; font-size: 11px; margin-top: 2px; }
+}

@@ -34,8 +34,11 @@ try {
     page.locator(`[data-act="${name}"]${attributes}`).first();
   const click = (name, attributes = "") => action(name, attributes).click();
   const nav = async (screen) => {
-    await page.locator(`nav a[href$="/${screen}"]`).click();
-    await page.locator(`nav a[aria-current][href$="/${screen}"]`).waitFor();
+    const target = page.locator(`nav a[href$="/${screen}"]`);
+    await target.waitFor({state:"attached"});
+    if (!(await target.isVisible())) await page.locator(".more-tab").click();
+    await target.click();
+    await page.locator(`main[data-screen="${screen}"]`).waitFor();
   };
   const dismiss = () => page.locator(".dialoghead button").click();
   await page.goto(server.resolvedUrls.local[0]);
@@ -64,6 +67,8 @@ try {
   await click("draw", '[data-count="10"]');
   await click("reveal", '[data-index="3"]');
   await click("revealAll");
+  assert.equal(await page.locator(".scoutSheet").count(),1);
+  assert.equal(await page.locator(".scoutStat").count(),6);
   for (let remaining = 10; remaining; remaining--) {
     const canSign = action("sign", "[data-choice=sign]");
     await (
@@ -71,8 +76,7 @@ try {
     ).click();
     await page.waitForFunction(
       (n) =>
-        document.querySelectorAll('[data-act="sign"][data-choice="pass"]')
-          .length === n,
+        Number(document.querySelector(".recruitDesk")?.dataset.remaining ?? 0) === n,
       remaining - 1,
     );
   }
@@ -105,13 +109,33 @@ try {
   await nav("match");
   await click("openmatch");
   await click("step");
+  await page.setViewportSize({ width: 360, height: 720 });
+  for (const id of ["quickOffense", "quickDefense"]) {
+    const input = page.locator("#" + id);
+    const next = await input.locator("option").nth(1).getAttribute("value");
+    await input.selectOption(next);
+    await click("matchCoaching");
+    assert.equal(await page.locator(id === "quickOffense" ? "#offense" : "#defense").inputValue(), next);
+    await dismiss();
+  }
+  await click("matchStats");
+  await page.locator("#dialogbody table").first().waitFor();
+  await dismiss();
+  await click("matchPlayers");
+  await page.locator("#dialogbody .lineItem").first().waitFor();
+  await dismiss();
+  await page.setViewportSize(startingViewport);
+  await click("matchCoaching");
   await page.locator("summary", { hasText: "수비 매치업" }).click();
   await click("matchup");
+  await dismiss();
   await click("timeout");
   await click("play");
   await page.getByRole("button", { name: "Ⅱ 일시정지" }).click();
   await click("skip");
-  await page.locator("h2", { hasText: "경기 하이라이트" }).waitFor();
+  await click("finalHighlights");
+  await page.locator("#dialogbody h2", { hasText: "경기 하이라이트" }).waitFor();
+  await dismiss();
   await nav("records");
   await nav("achievements");
   await page.reload();
@@ -120,12 +144,28 @@ try {
   await click("choose", "[data-mode=legendary]");
   await click("start");
   await nav("roster");
-  assert.equal(await page.locator("tbody tr").count(), 12);
+  const rosterButtons = page.locator(".rosterPlayer");
+  assert.equal(await rosterButtons.count(), 12);
+  await page.setViewportSize({ width: 360, height: 740 });
+  const tiles = await rosterButtons.evaluateAll((buttons) =>
+    buttons.map((button) => button.getBoundingClientRect().toJSON()),
+  );
+  assert.equal(tiles[0].y, tiles[1].y);
+  assert(tiles.every((tile) => tile.height >= 44));
+  assert(tiles.at(-1).bottom - tiles[0].top < 360);
+  const lastPlayer = rosterButtons.last();
+  const playerName = await lastPlayer.locator("strong").textContent();
+  await lastPlayer.click();
+  await page.getByRole("dialog", { name: playerName, exact: true }).waitFor();
+  await dismiss();
+  await page.setViewportSize(startingViewport);
   await nav("match");
   await click("openmatch");
+  assert.equal(await page.locator("#quickDefense, [data-act=timeout]").count(), 0);
   await click("skip");
   await click("reward", "[data-choice=draw]");
-  await click("revealAll");
+  await page.locator(".scoutSheet").waitFor();
+  assert.equal(await page.locator(".traySlot").count(),1);
   await click("sign", "[data-choice=exchange]");
   await nav("home");
   for (const width of [360, 768, 1180]) {

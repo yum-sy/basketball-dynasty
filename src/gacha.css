@@ -1,0 +1,440 @@
+.recruitDesk {
+  max-width: 800px;
+  margin-inline: auto;
+  --capsule: #eb9d54;
+  --capsule-dark: #98492d;
+  --paper: #fff2d4;
+  color: #263934;
+}
+.recruitDesk .trayHead,
+.recruitDesk .trayFoot,
+.recruitDesk .scoutHeading,
+.recruitDesk .scoutPlayer,
+.recruitDesk .scoutActions {
+  display: flex;
+  align-items: center;
+}
+.recruitDesk .trayHead {
+  justify-content: space-between;
+  gap: 8px;
+}
+.recruitDesk .trayHead h2 {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.recruitDesk .trayHead > span {
+  font-size: 0.8rem;
+}
+.recruitTray {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 0.6rem 0;
+}
+.recruitTray .traySlot {
+  min-width: 45px;
+  min-height: 37px;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  color: #f1e7b5;
+  background: #2a4245;
+  border: 2px solid #122b32;
+  box-shadow: inset 0 2px #526b68;
+  font-size: 0.82rem;
+}
+.recruitTray .traySlot.selected {
+  background: #ffd498;
+  color: #293831;
+  border-color: #9a5634;
+  box-shadow: inset 0 2px #fff2bc;
+}
+.recruitTray .miniEgg {
+  width: 11px;
+  height: 14px;
+  display: inline-block;
+  flex: none;
+  clip-path: polygon(
+    28% 0,
+    73% 0,
+    73% 10%,
+    89% 10%,
+    89% 22%,
+    100% 22%,
+    100% 80%,
+    84% 80%,
+    84% 94%,
+    70% 94%,
+    70% 100%,
+    28% 100%,
+    28% 94%,
+    12% 94%,
+    12% 80%,
+    0 80%,
+    0 22%,
+    12% 22%,
+    12% 10%,
+    28% 10%
+  );
+  background: linear-gradient(
+    #fbd99e 0 16%,
+    #efab5b 16% 45%,
+    #533d32 45% 55%,
+    #b87944 55% 78%,
+    #976047 78%
+  );
+}
+.recruitTray .isOpen .miniEgg {
+  height: 12px;
+  clip-path: polygon(0 0, 78% 0, 100% 22%, 100% 100%, 0 100%);
+  background: repeating-linear-gradient(
+    to bottom,
+    #fbf2c5 0 3px,
+    #96a283 3px 4px
+  );
+  border: 1px solid #706951;
+}
+.recruitDesk .trayFoot {
+  justify-content: end;
+}
+.recruitDesk .trayFoot button {
+  min-height: 28px;
+  font-size: 0.78rem;
+  padding: 3px 8px;
+}
+.scoutSheet {
+  position: relative;
+  isolation: isolate;
+  margin-top: 0.7rem;
+}
+.scoutSheet[data-version="PRIME"] {
+  --capsule: #e4af49;
+  --capsule-dark: #935b21;
+}
+.scoutSheet[data-version="ROOKIE"] {
+  --capsule: #73b49c;
+  --capsule-dark: #336653;
+}
+.scoutSheet[data-version="VETERAN"] {
+  --capsule: #91a9c5;
+  --capsule-dark: #495f7a;
+}
+.scoutPaper {
+  position: relative;
+  border: 2px solid #594f3a;
+  background:
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0 17px,
+      #b6ab7912 17px 18px
+    ),
+    var(--paper, #fff2d4);
+  padding: clamp(10px, 2vw, 22px);
+  box-shadow: 3px 3px #a99a75;
+  transform-origin: 50% 0;
+}
+.scoutHeading {
+  justify-content: space-between;
+  gap: 10px;
+  border-bottom: 2px dashed #ab9c78;
+  padding-bottom: 7px;
+  font-size: 0.82rem;
+  letter-spacing: 0.015em;
+}
+.scoutHeading > span {
+  text-transform: uppercase;
+}
+.scoutHeading > b {
+  background: var(--capsule);
+  color: #1d302e;
+  padding: 2px 7px;
+  line-height: 1.35;
+  border: 1px solid var(--capsule-dark);
+}
+.scoutPlayer {
+  gap: 10px;
+  padding: 10px 0;
+}
+.scoutPlayer canvas {
+  width: 52px;
+  height: 52px;
+  flex: none;
+  border: 2px solid #62766b;
+  background: #cdd8ba;
+  image-rendering: pixelated;
+}
+.recruitDesk .scoutPlayer h3 {
+  margin: 0 0 4px;
+  font-size: clamp(1.12rem, 2.8vw, 1.8rem);
+  line-height: 1.13;
+  overflow-wrap: anywhere;
+}
+.scoutPlayer p {
+  margin: 0;
+  font-size: 0.82rem;
+}
+.scoutRating {
+  display: grid;
+  text-align: center;
+  line-height: 1;
+  margin-left: auto;
+  padding-left: 6px;
+}
+.scoutRating small {
+  font-size: 0.68rem;
+}
+.scoutRating strong {
+  font-size: 1.9rem;
+  color: #365c4b;
+}
+.scoutStats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 15px;
+  padding: 9px 0;
+  border-block: 1px solid #b5a788;
+}
+.scoutStat {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 3px 5px;
+  font-size: 0.85rem;
+}
+.scoutStat > i {
+  height: 5px;
+  background: #d4c9a3;
+  grid-column: span 2;
+}
+.scoutStat em {
+  display: block;
+  height: 100%;
+  background: #497865;
+}
+.scoutDetails {
+  margin: 7px 0;
+}
+.scoutDetails > summary {
+  cursor: pointer;
+  padding: 5px 0;
+  font-size: 0.87rem;
+}
+.scoutDecision {
+  border-top: 1px dashed #ad9e79;
+  padding-top: 8px;
+  display: flex;
+  align-items: end;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.scoutDecision .field {
+  flex: 1;
+  min-width: min(145px, 100%);
+  margin: 0;
+  font-size: 0.78rem;
+}
+.scoutActions {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.scoutDecision select,
+.scoutActions button {
+  min-height: 35px;
+}
+.shellStage {
+  display: none;
+  position: absolute;
+  pointer-events: none;
+  z-index: 2;
+  top: 10px;
+  left: 50%;
+  width: 70px;
+  height: 66px;
+  transform: translateX(-50%);
+}
+.capsuleHalf {
+  position: absolute;
+  width: 100%;
+  height: 50%;
+  left: 0;
+  border: 3px solid #5b4637;
+}
+.capTop {
+  top: 0;
+  background: linear-gradient(
+    #ffe0ac 0 24%,
+    var(--capsule) 24% 72%,
+    #d58b52 72%
+  );
+  clip-path: polygon(
+    0 100%,
+    0 70%,
+    8% 70%,
+    8% 42%,
+    20% 42%,
+    20% 20%,
+    35% 20%,
+    35% 0,
+    65% 0,
+    65% 20%,
+    80% 20%,
+    80% 42%,
+    92% 42%,
+    92% 70%,
+    100% 70%,
+    100% 100%
+  );
+}
+.capBottom {
+  top: 50%;
+  background: linear-gradient(
+    #fff2be 0 18%,
+    var(--capsule) 18% 55%,
+    var(--capsule-dark) 55%
+  );
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% 30%,
+    92% 30%,
+    92% 58%,
+    80% 58%,
+    80% 80%,
+    65% 80%,
+    65% 100%,
+    35% 100%,
+    35% 80%,
+    20% 80%,
+    20% 58%,
+    8% 58%,
+    8% 30%,
+    0 30%
+  );
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.reduced) .unseal .shellStage {
+    display: block;
+    animation: scoutShell 0.68s steps(1, end) both;
+  }
+  body:not(.reduced) .unseal .capTop {
+    animation: scoutCapTop 0.65s steps(8, end) both;
+  }
+  body:not(.reduced) .unseal .capBottom {
+    animation: scoutCapBottom 0.65s steps(8, end) both;
+  }
+  body:not(.reduced) .unseal .scoutPaper {
+    animation: scoutUnfold 0.77s steps(11, end) both;
+  }
+}
+@keyframes scoutShell {
+  0%,
+  97% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes scoutCapTop {
+  0%,
+  35% {
+    transform: none;
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-36px, -24px) rotate(-32deg);
+    opacity: 0;
+  }
+}
+@keyframes scoutCapBottom {
+  0%,
+  35% {
+    transform: none;
+    opacity: 1;
+  }
+  100% {
+    transform: translate(36px, 32px) rotate(28deg);
+    opacity: 0;
+  }
+}
+@keyframes scoutUnfold {
+  0%,
+  24% {
+    transform: translateY(38px) scale(0.15, 0.01);
+    opacity: 0;
+  }
+  31% {
+    opacity: 1;
+  }
+  57% {
+    transform: translateY(11px) scale(0.88, 0.22);
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+@media (max-width: 570px) {
+  .recruitDesk .recruitTray {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .recruitTray .traySlot {
+    min-width: 0;
+    min-height: 32px;
+  }
+  .recruitDesk .scoutStats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .recruitDesk .scoutDecision,
+  .recruitDesk .scoutActions {
+    width: 100%;
+  }
+  .recruitDesk .scoutActions button {
+    flex: 1;
+    line-height: 1.2;
+  }
+  .recruitDesk .scoutPaper {
+    padding: 9px;
+  }
+  .recruitDesk .scoutPlayer canvas {
+    width: 42px;
+    height: 42px;
+  }
+}
+.scoutPlayer p {
+  display: flex;
+  gap: 1px 6px;
+  flex-wrap: wrap;
+}
+.scoutPlayer p span {
+  white-space: nowrap;
+}
+.scoutPlayer p span + span:before {
+  content: "·";
+  margin-right: 5px;
+}
+.recruitDesk .trayFoot {
+  gap: 6px;
+}
+.trayGuarantees {
+  font-size: 0.73rem;
+  color: #465649;
+  margin-right: auto;
+}
+.recruitDesk .scoutDetails[open] {max-height:min(33dvh,220px);overflow:auto;overscroll-behavior:contain}
+.recruitDesk .scoutDetails[open] > summary {position:sticky;top:0;background:var(--paper);z-index:1}
+@media(max-width:700px){
+ .game-page .recruitDesk .trayHead h2{margin:0;padding:0}
+ .recruitDesk .recruitTray{margin:4px 0;gap:3px}.recruitDesk .scoutSheet{margin-top:5px}
+ .recruitDesk .scoutPaper{padding:7px}.recruitDesk .scoutHeading{padding-bottom:3px}
+ .recruitDesk .scoutPlayer{padding:4px 0;gap:6px}.recruitDesk .scoutStats{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 8px;padding:5px 0}
+ .recruitDesk .scoutStat{font-size:12px;gap:2px;line-height:1.2}.recruitDesk .scoutDetails{margin:2px 0}
+ .recruitDesk .scoutPaper:has(.scoutDetails[open]) .scoutStats{display:none}
+ .recruitDesk .scoutDecision{gap:4px;padding-top:4px}.game-page .recruitDesk .scoutDecision .field{margin:0;font-size:12px}
+ .game-page .scoutDecision .field:has(select[id^=years]){display:flex;align-items:center;justify-content:space-between}
+ .scoutDecision select[id^=years]{width:64px}.recruitDesk .scoutActions button{min-height:40px}
+}
