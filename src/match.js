@@ -486,7 +486,7 @@ export function possession(s, m) {
   m.last = {
     quarter: m.quarter,
     clock: m.clock,
-    court: { active: m.active, offense: tactics.offense, defense, freeThrows, andOne, elapsed },
+    court: { active: m.active, offense: tactics.offense, defense, freeThrows, andOne, elapsed, shotClock: m.shotClock },
     side: k,
     playerId: p.id,
     name: p.name,

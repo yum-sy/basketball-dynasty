@@ -238,6 +238,11 @@ function paintScore(root,progress){
   write(points[0],num(v.score[0]));write(points[1],num(v.score[1]));
   write(score.querySelector("small"),periodLabel(v.quarter));
   write(score.querySelector("strong"),clockLabel(v.clock));
+  const shotClock=clip.event.court?.shotClock;
+  if(Number.isFinite(shotClock)){
+    const remaining=Math.max(0,Math.min(v.clock,shotClock-(clip.startClock-v.clock)));
+    write(root.querySelector("[data-shot-clock]"),localize(num(remaining)+"초"));
+  }
   write(root.querySelector(".call"),broadcastCall(clip.event,progress,clip.court.events.at(-2)));
 }
 function broadcastCall(event,progress,previous){
@@ -480,7 +485,7 @@ function possessionPanel(m) {
   return (
     '<div class="metrics">' +
     metric("공격권", teamLabel(team)) +
-    metric("공격 제한", num(m.shotClock) + "초") +
+    '<div class="metric"><small>공격 제한</small><b data-shot-clock>' + num(m.shotClock) + "초</b></div>" +
     metric("팀 파울", m.fouls.join(" / ")) +
     metric("타임아웃", m.timeouts.join(" / ")) +
     "</div>"
