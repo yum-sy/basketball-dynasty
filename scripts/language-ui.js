@@ -129,7 +129,12 @@ try {
       await close();
     }
     await act("skip");
-    await page.locator("h2",{hasText:"highlights"}).first().waitFor();
+    await page.locator('[data-act="finalHighlights"]').waitFor();
+    for (const action of ["finalHighlights","finalStats"]) {
+      await act(action);
+      await audit(action+" "+mode);
+      await close();
+    }
     await audit("final "+mode);
     await nav("records");
     await act("title");
