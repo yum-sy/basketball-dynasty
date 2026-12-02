@@ -222,7 +222,33 @@ function paintScore(root,progress){
   write(points[0],num(v.score[0]));write(points[1],num(v.score[1]));
   write(score.querySelector("small"),periodLabel(v.quarter));
   write(score.querySelector("strong"),clockLabel(v.clock));
-  if(progress===1)write(root.querySelector(".call"),localize(clip.event.text));
+  write(root.querySelector(".call"),broadcastCall(clip.event,progress));
+}
+function broadcastCall(event,progress){
+  if(progress>=1) return localize(event.text);
+  const team=teamLabel(event.side===0?state.team:state.opponent);
+  const offense=event.court?.offense;
+  const andOne=event.court?.andOne;
+  const free=event.type==="free" && (!andOne || progress>.60);
+  const t=andOne ? free?(progress-.60)/.40:progress/.60 : progress;
+  let actor=team, cue="공격 전개";
+  if(free){
+    actor=event.name;
+    cue=t<.66?"자유투 준비":"자유투 시도";
+  }else if(t>=.90){
+    if(event.rebounderId || ["miss","offReb","teamBoard","block"].includes(event.type)) cue="리바운드 경합";
+    else return andOne ? localize(event.name)+" · "+localize("야투 성공") : localize(event.text);
+  }else if(t>=.68 && event.shotType){
+    actor=event.name;
+    cue=event.shotType==="threePoint"?"3점슛 시도":"슛 시도";
+  }else if(offense==="Pick and Roll"){
+    cue=t<.31?"스크린 접근":t<=.51?"스크린 이용":"골밑으로 롤";
+  }else if(offense==="Run and Gun"){
+    cue=t<.19?"속공 출발":event.assistId && t<.36?"앞선으로 패스":"속공 전개";
+  }else if(offense && tacticLabels[offense]){
+    cue=tacticLabels[offense];
+  }
+  return localize(actor)+" · "+localize(cue);
 }
 function art(root){
   for(const canvas of courts.keys())if(!canvas.isConnected){courtObserver.unobserve(canvas);courts.delete(canvas);}
