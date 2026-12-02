@@ -1,0 +1,32 @@
+{
+  "profileName": "historical",
+  "games": 100000,
+  "fixedSeed": 32279,
+  "season": 2020,
+  "homeWins": 46680,
+  "overtime": 2295,
+  "actions": 23052446,
+  "pointQuantiles": [
+    96,
+    114,
+    132
+  ],
+  "perTeam": {
+    "pts": 114.122135,
+    "fgm": 43.02722,
+    "fga": 88.90759,
+    "threeMade": 10.77177,
+    "threeAtt": 30.25656,
+    "ftm": 17.295925,
+    "fta": 22.567095,
+    "ast": 25.527065,
+    "reb": 48.67237,
+    "stl": 7.6393,
+    "blk": 4.791855,
+    "tov": 13.08427,
+    "pf": 17.9354
+  },
+  "fieldGoal": 0.4839544070421884,
+  "threePoint": 0.3560143651492437,
+  "freeThrow": 0.7664223064599143
+}
