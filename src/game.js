@@ -1,4 +1,4 @@
-import {recordMilestones,finishFranchiseSeason,onSigning} from './milestones.js';
+import {recordMilestones,finishFranchiseSeason,onSigning,reviewClubMilestones} from './milestones.js';
 import {collectAwardGame,issueSeasonAwards,finalsAward} from './season-awards.js';
 import {issueEvent,resolveEvent} from './events.js';
 import {specialOptions,updateSpecial} from './special.js';
@@ -418,5 +418,6 @@ export function command(state,type,o={}){
     case 'nextSeason':newSeason(s);break;
     default:throw new Error('지원하지 않는 감독 명령입니다.');
   }
+  reviewClubMilestones(state,s);
   return s;
 }

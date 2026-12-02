@@ -1,3 +1,4 @@
+import { rules } from './rules.js';
 import { teams } from './data.js';
 import { franchiseChallenges } from '../data/franchise-milestones.js';
 
@@ -104,4 +105,30 @@ export function finishFranchiseSeason(s, m) {
   }
   j.pureGames = 0;
   j.pureClub = null;
+}
+
+// These club-wide milestones depend on management choices that can span multiple seasons.
+export function reviewClubMilestones(before, s) {
+  if (s.mode !== 'career' || s.match) return;
+  const award = (name, coins) => {
+    if (!s.achievements.includes(name)) {
+      s.achievements.push(name);
+      s.coins += coins;
+    }
+  };
+  if (before.crisisDay != null && s.crisisDay === null && s.money >= 0) award('90일 재정 회복', 8);
+  if (s.fans >= 90 && s.buildings.stadium >= 8) award('도시의 홈 코트', 5);
+  if (Object.values(s.buildings).every((level) => level >= 8)) award('시설 종합 투자', 5);
+  if (
+    Object.values(s.coaches).every((level) => level >= 5) &&
+    new Set(Object.values(s.coachProfiles ?? {})).size === 3
+  )
+    award('전문 코치진', 4);
+  if (
+    s.phase === 'offseason' &&
+    s.champion === s.team &&
+    s.roster.reduce((n, p) => n + p.salary, 0) <= rules.cap
+  )
+    award('샐러리캡 안에서 우승', 6);
+  if ((s.hallOfFame?.length ?? 0) > 0) award('구단이 배출한 명예의 전당', 8);
 }

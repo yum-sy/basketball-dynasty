@@ -98,3 +98,16 @@ test('offensive and defensive event identities come from the measured possession
       assert.equal(rebounds.get(key) ?? 0, r.reb);
     }
 });
+test('recovery milestone requires the actual financial clock to clear', () => {
+  let s = createGame('career', 'CHI', 123);
+  s.money = 12;
+  s.crisisDay = 0;
+  s.positiveDays = 80;
+  s = command(s, 'skip');
+  assert.equal(s.crisisDay, null);
+  assert.ok(s.achievements.includes('90일 재정 회복'));
+  const saved = structuredClone(s);
+  s = command(s, 'skip');
+  assert.equal(s.achievements.filter((x) => x === '90일 재정 회복').length, 1);
+  assert.equal(saved.crisisDay, null);
+});
