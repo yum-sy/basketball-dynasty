@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import test from 'node:test';
 import {filterCatalog,players,teams} from '../src/data.js';
-import {translateGame} from '../src/game-locale.js';
+import {translateGame,translateNamesInText} from '../src/game-locale.js';
 import {attrNames,cities,modeName,phaseName,screens,tacticLabels,versionName} from '../src/ko.js';
 
 const hangul=/[가-힣]/u;
@@ -61,4 +61,13 @@ test('saved match commentary resolves names and basketball actions together',asy
   assert.equal(translateGame('한 경기 40득점','en'),'40 points in one game');
   assert.equal(translateGame('Five Out 25승','en'),'25 wins with Five Out');
   assert.equal(translateGame('시즌 20승','en'),'20 wins in a season');
+});
+
+test('captions localize embedded names and franchises while preserving unknown names and identifiers',()=>{
+  assert.equal(translateNamesInText('Selected 김도현 for 보스턴 (소식)','en'),'Selected Kim Do-hyeon for Boston (소식)');
+  assert.equal(translateNamesInText('Kim Do-hyeon / Boston / Eli Mercer','ko'),'김도현 / 보스턴 / 일라이 머서');
+  assert.equal(translateNamesInText('임시 PG, 이준 and 피닉스.','en'),'Reserve PG, Lee Jun and Phoenix.');
+  assert.equal(translateNamesInText('[BOS] 박민수 → ATL','en'),'[Boston] Park Min-su → Atlanta');
+  assert.equal(translateNamesInText('role_BOS / h-ATL-23 / 홍길동','en'),'role_BOS / h-ATL-23 / 홍길동');
+  assert.equal(translateNamesInText('Posted by 보스턴은행','en'),'Posted by 보스턴은행');
 });

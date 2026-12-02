@@ -177,7 +177,7 @@ const messages = {
   '트리플 더블':'Triple-double','연장 승부':'Overtime win','세대 교체':'Youth movement',
   '게임 커리어':'In-game career','게임 시작':'Start game','경기 시작을 기다립니다.':'Waiting for tipoff.',
   '연장':'Overtime','공격권':'Possession','공격 제한':'Shot clock','팀 파울':'Team fouls','타임아웃':'Timeout',
-  '아웃 오브 바운즈':'Out of bounds','팀 리바운드':'Team rebound','슛 블록':'Blocked shot',
+  '아웃 오브 바운즈':'Out of bounds','턴오버':'Turnovers','파울':'Fouls','상대 득점원':'Opposing scorer','공격자':'Attacker','수비수':'Defender','리바운드 획득':'Rebound secured','팀 리바운드':'Team rebound','슛 블록':'Blocked shot',
   '주전':'Starter','벤치':'Bench','선발':'Starting lineup','승':'Win','패':'Loss',
   '승리':'Win','패배':'Loss','총 연봉':'Payroll','연간 사치세':'Annual luxury tax',
   '경미':'Minor','중등도':'Moderate','심각':'Severe','재발':'Recurring injury',
@@ -291,4 +291,30 @@ export function translateGame(text,lang='ko') {
     if(text.includes(separator))return text.split(separator).map(s=>translateGame(s,lang)).join(separator);
   }
   return text;
+}
+
+// Captions may already be translated before player and franchise names are substituted.
+// Restrict this pass to display names, never to arbitrary Korean prose or identifier fragments.
+const embeddedNames = {ko:new Map(generatedNames.ko), en:new Map(generatedNames.en)};
+for(const code of Object.keys(cities)){
+  const ko=cities[code],en=dictionaries.en.get(code);
+  embeddedNames.en.set(ko,en);embeddedNames.en.set(code,en);
+  embeddedNames.ko.set(en,ko);embeddedNames.ko.set(code,ko);
+}
+for(const pos of ['PG','SG','SF','PF','C']){
+  embeddedNames.en.set('임시 '+pos,'Reserve '+pos);
+  embeddedNames.ko.set('Reserve '+pos,'임시 '+pos);
+}
+function namesMatcher(entries){
+  const literal=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  const names=[...entries.keys()].sort((a,b)=>b.length-a.length).map(literal);
+  // The prefix is captured instead of using lookbehind for older WebKit clients.
+  return new RegExp('(^|[^\\p{L}\\p{N}_-])('+names.join('|')+')(?=$|[^\\p{L}\\p{N}_-])','gu');
+}
+const embeddedPatterns={ko:namesMatcher(embeddedNames.ko),en:namesMatcher(embeddedNames.en)};
+
+/** Localize known player and city names inside already-formatted captions and announcements. */
+export function translateNamesInText(text,lang='ko'){
+  if(typeof text!=='string'||!Object.hasOwn(embeddedPatterns,lang))return text;
+  return text.replace(embeddedPatterns[lang],(_,prefix,name)=>prefix+embeddedNames[lang].get(name));
 }
