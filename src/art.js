@@ -46,7 +46,7 @@ function hoop(c,x,y,scale) {
   line(c,-7,6,-4,15,'#eed7ad');line(c,7,6,4,15,'#eed7ad');line(c,-3,7,1,14,'#f8e5bb');line(c,3,7,-1,14,'#eed7ad');
   box(c,-8,5,17,2,'#bb532e');box(c,-7,7,15,1,'#823f2b');c.restore();
 }
-export function arena(canvas,match=null) {
+export function arena(canvas,match=null,progress=1) {
   const c=canvas.getContext('2d');canvas.width=480;canvas.height=220;c.imageSmoothingEnabled=false;
   const rand=rng(107);
   const bands=['#456e75','#5c8287','#779997','#94aca1','#b6b79d','#d2bea0','#edc598'];
@@ -80,9 +80,21 @@ export function arena(canvas,match=null) {
   const event=match?.last||{},index=match?hash([match.quarter,match.clock,match.score,event.text].join('|')):83;
   const pos=[[110,152],[172,165],[99,189],[206,142],[240,188],[310,152],[365,178],[266,164],[326,194],[385,146]];
   const moving=rng(index),athletes=pos.map(([x,y],i)=>({x:x+Math.floor(moving()*19-9),y:y+Math.floor(moving()*7-3),i}));
-  athletes.sort((a,b)=>a.y-b.y).forEach(({x,y,i})=>{ellipse(c,x+3,y,9,2,'#ac795c');sprite(c,x,y,22+i,i<5?'#297967':'#be5544',i%3);});
-  const carrier=athletes[index%athletes.length];ellipse(c,carrier.x+10,carrier.y-8,3,3,'#793c2e');box(c,carrier.x+9,carrier.y-10,3,3,'#f3944f');
+  athletes.sort((a,b)=>a.y-b.y).forEach(({x,y,i})=>{ellipse(c,x+3,y,9,2,'#ac795c');sprite(c,x,y,match?.active?.[Math.floor(i/5)]?.[i%5]??22+i,i<5?'#297967':'#be5544',i%3);});
+  const active=match?.active?.flat()??[];
+  const eventPlayer=active.indexOf(event.playerId);
+  const carrier=athletes.find(a=>a.i===(eventPlayer>=0?eventPlayer:match?(match.ball===0?0:5):index%10))??athletes[0];
+  const attacksRight=event.side===0, targetX=attacksRight?461:17;
+  let bx=carrier.x+8,by=carrier.y-9;
+  const shot=['make','miss','free','block','offReb'].includes(event.type);
+  if(match && shot) {
+    bx+=(targetX-bx)*progress;
+    by+=(120-by)*progress-45*Math.sin(Math.PI*progress);
+  } else if(match) {
+    by+=Math.sin(progress*Math.PI)*7;
+  }
   hoop(c,17,115,.85);hoop(c,461,115,.85);
+  ellipse(c,bx,by,3,3,'#793c2e');box(c,bx-1,by-2,3,3,'#f3944f');
 }
 export function portrait(canvas,seed,jersey) {
   canvas.width=42;canvas.height=38;const c=canvas.getContext('2d');sprite(c,20,38,seed,jersey,0,1.2);
