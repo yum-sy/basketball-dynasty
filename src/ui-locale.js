@@ -463,6 +463,8 @@ export const uiMessages = {
 // Whole-node templates run before shorter fragments. Captures retain raw names
 // and team codes for the domain translator after number and word order change.
 export const uiPatterns = [
+  [/팀 경기당 ([\d,.]+)득점 \/ ([\d,.]+)리바운드 \/ ([\d,.]+)도움/gu,"Per team game: $1 PTS / $2 REB / $3 AST"],
+  [/부상 (\d+)경기/gu,(_,n)=>"Injured · "+n+" "+(n==="1"?"game":"games")],
   [/(\d{4}) (루키|일반|전성기|베테랑)(?=$|[ ·])/gu, (_,year,version)=>year+" "+({"루키":"Rookie","일반":"Standard","전성기":"Prime","베테랑":"Veteran"}[version])],
   [/([\d,]+)개 시즌/gu,(_,n)=>n+" player "+(n==="1"?"season":"seasons")],
   [/파울 (\d+)/gu,(_,n)=>n+" "+(n==="1"?"foul":"fouls")],

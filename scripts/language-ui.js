@@ -1,4 +1,5 @@
 // CHROME_BIN selects a system Chromium. Run from the root with npm ci installed.
+import {readFile} from "node:fs/promises";
 import assert from "node:assert/strict";
 import { chromium } from "@playwright/test";
 import { createServer } from "vite";
@@ -127,6 +128,92 @@ try {
     await audit("final "+mode);
     await nav("records");
     await act("title");
+  }
+  // A finished season, a pinned player event and an injured reserve exercise
+  // strings that do not appear in a fresh save.
+  const fixture=await page.evaluate(async()=>{
+    const {createGame,command}=await import("/src/game.js");
+    const {save}=await import("/src/storage.js");
+    const {freshHealth}=await import("/src/health.js");
+    const {offerFor}=await import("/src/events.js");
+    const {events}=await import("/data/events.js");
+    const {players,profileName,seasonDetailsFor}=await import("/src/data.js");
+    let s=createGame("career","BOS",890);
+    for(let i=0;i<12;i++)s=command(s,"emergency");
+    for(let i=0;i<29;i++)s=command(s,"skip");
+    const player=s.roster.find(p=>p.pos==="PG");
+    player.health={...freshHealth(player),kind:"minor",daysRemaining:3};
+    player.injury=1;
+    player.morale=40;
+    s.event=offerFor(s,events.find(e=>e.kind==="role-PG-confidence"));
+    await save(s);
+    const archive=profileName==="historical"?players.find(p=>seasonDetailsFor(p.id)?.shooting?.avg_dist_fga!=null):null;
+    return {id:player.id,archive:archive&&{id:archive.id,name:archive.name}};
+  });
+  await page.goto(server.resolvedUrls.local[0]+"#career/home");
+  await page.reload();
+  await page.locator("nav.tabs").waitFor();
+  await audit("contextual offer");
+  await act("event","[data-choice=pass]");
+  await nav("records");
+  await audit("season awards and history");
+  await nav("roster");
+  await act("player",'[data-id="'+fixture.id+'"]');
+  await audit("minor injury");
+  await act("releaseEdit");
+  await audit("release contract");
+  await close();
+  if(fixture.archive){
+    await act("archive");
+    await page.locator("#archiveSearch").fill(fixture.archive.name);
+    await act("archivePlayer",'[data-id="'+fixture.archive.id+'"]');
+    await audit("historical measurements");
+    await close();
+  }
+  // Start at the last two tower floors to cover all choices and inheritance.
+  const tower=await page.evaluate(async()=>{
+    const {createGame,command}=await import("/src/game.js");
+    const {save}=await import("/src/storage.js");
+    for(let seed=1;seed<=100;seed++){
+      let s=createGame("legendary","BOS",seed);
+      s.games=82;s.phase="tower";s.floor=14;
+      s=command(s,"skip");
+      if(s.reward?.tower){await save(s);return true;}
+    }
+    return false;
+  });
+  assert(tower);
+  await page.goto(server.resolvedUrls.local[0]+"#legendary/match");
+  await page.reload();
+  await page.locator('[data-act=reward][data-choice=scout]').waitFor();
+  await audit("tower floor reward");
+  await act("reward","[data-choice=scout]");
+  await page.locator('[data-act=openmatch]').waitFor();
+  await audit("tower scouting report");
+  await act("openmatch");
+  await act("skip");
+  await page.locator("#inheritId").waitFor();
+  await page.selectOption("#inheritId",{index:1});
+  await audit("tower inheritance preview");
+
+  if(process.env.BD_LONG_CAREER_FILE){
+    const bytes=await readFile(process.env.BD_LONG_CAREER_FILE);
+    const data=JSON.parse(JSON.parse(bytes).data);
+    assert(data.seasons.length>=99,"Pass a completed 100-season career");
+    await settings();
+    await page.locator("#importFile").setInputFiles({name:"long-career.json",mimeType:"application/json",buffer:bytes});
+    await page.locator("[data-act=import]").waitFor();
+    await audit("100-season import confirmation");
+    await act("import");
+    await page.waitForURL("**/#career/home");
+    await nav("records");
+    assert((await page.locator("#awardYear option").count())>=99);
+    for(const index of [0,49,98]){
+      await page.selectOption("#awardYear",{index});
+      await audit("100-season awards "+index);
+    }
+    await nav("club");
+    await nav("achievements");
   }
   assert.deepEqual(errors,[]);
   assert.deepEqual([...failures],[],JSON.stringify([...failures],null,2));
