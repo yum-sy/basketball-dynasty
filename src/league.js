@@ -1,7 +1,8 @@
-import {attributes,players,teams} from './data.js';
+import {attributes,franchiseSeasons,players,teams} from './data.js';
 import {clamp,positions,random,rules,salaryFor,shuffle} from './rules.js';
 export const east=['ATL','BOS','BKN','CHA','CHI','CLE','DET','IND','MIA','MIL','NYK','ORL','PHI','TOR','WAS'];
 const clubPools=new Map();
+const teamSet=new Set(teams);
 export function poolFor(team){
   if(!clubPools.has(team))clubPools.set(team,players.filter(p=>p.team===team));
   return clubPools.get(team);
@@ -71,17 +72,21 @@ function aiMargin(s,a,b){
   return Math.round(difference+(random(s)+random(s)+random(s)-1.5)*22)||1;
 }
 export function finishRound(s,score){
-  for(const [a,b] of s.calendar[s.round%s.calendar.length]){
-    let margin;
-    if(a===s.team||b===s.team){
-      const rival=a===s.team?b:a;
-      // Legendary opponents vary by historical season. Comparison clubs play the parallel schedule.
-      margin=s.mode==='legendary' && rival!==s.opponent?aiMargin(s,a,b):(a===s.team?1:-1)*(score[0]-score[1]);
-    }else margin=aiMargin(s,a,b);
+  const pairs=s.calendar[s.round%s.calendar.length];
+  const userPair=pairs.find(pair=>pair.includes(s.team));
+  const scheduled=userPair.find(team=>team!==s.team);
+  function opponentSwap(team){
+    if(s.mode!=='legendary'||scheduled===s.opponent)return team;
+    if(team===scheduled)return s.opponent;
+    return team===s.opponent?scheduled:team;
+  }
+  for(const pair of pairs){
+    const [a,b]=pair.map(opponentSwap);
+    const margin=a===s.team||b===s.team?(a===s.team?1:-1)*(score[0]-score[1]):aiMargin(s,a,b);
     record(s,a,b,margin);
   }
   s.round++;
-  if(s.mode==='legendary')Object.assign(s.table[s.team],{w:s.wins,l:s.losses});
+
 }
 export function setOpponent(s){
   if(['ended','offseason'].includes(s.phase)){s.opponent=null;return;}
@@ -93,6 +98,23 @@ export function setOpponent(s){
     const pair=s.calendar[s.round]?.find(p=>p.includes(s.team));
     s.opponent=pair?.find(t=>t!==s.team);s.home=pair?.[0]===s.team;
   }else{
+    const records=franchiseSeasons.filter(row=>teamSet.has(row.team)&&row.team!==s.team&&row.team!==s.opponent&&row.wins+row.losses>0);
+    if(records.length){
+      let eligible;
+      if(s.phase==='regular'){
+        const [lo,hi]=rules.opponentBands.find(([through])=>s.games<through).slice(1);
+        eligible=records.filter(row=>{const pct=row.wins/(row.wins+row.losses);return pct>=lo&&pct<=hi;});
+      }else{
+        const contenders=records.filter(row=>row.playoffs);
+        const byRecord=contenders.sort((a,b)=>b.wins/(b.wins+b.losses)-a.wins/(a.wins+a.losses));
+        const fraction=[1,.4,.22,.1,.04,.015][Math.min(5,Math.floor((s.floor-1)/3)+(s.floor===15?1:0))];
+        // Strong regular-season records approximate the upper tower tiers when title metadata is absent.
+        eligible=byRecord.slice(0,Math.max(1,Math.ceil(byRecord.length*fraction)));
+      }
+      const candidates=eligible.length?eligible:records;
+      const selected=candidates[Math.floor(random(s)*candidates.length)];
+      s.opponent=selected.team;s.opponentYear=selected.year;return;
+    }
     const available=teams.filter(t=>t!==s.opponent&&t!==s.team&&poolFor(t).length>=2);
     const sorted=shuffle(s,available.length?available:teams.filter(t=>t!==s.team)).sort((a,b)=>s.aiStrength[a]-s.aiStrength[b]);
     const progress=s.phase==='tower'?.55+.42*(s.floor-1)/14:.12+.53*s.games/82;
