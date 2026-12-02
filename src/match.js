@@ -25,8 +25,9 @@ function skill(p,key){
   const value=Number(p.attributes?.[key]??p.ovr);
   return Math.min(100,value)+Math.log1p(Math.max(0,value-100))*2-(p.fatigue??0)*.12;
 }
+const tendency = (player, key, neutral = .5) => (player.tendencies?.[key] ?? neutral) - neutral;
 function scorer(s,list,tactic,focus) {
-  const weights=list.map(p=>Math.max(1,skill(p,'insideScoring')-30)*(p.id===focus?2:1)*(p.role==='core'?1.4:p.role==='support'?.7:1)*(tactic==='Post Up' && ['PF','C'].includes(p.pos)?1.7:1));
+  const weights=list.map(p=>Math.max(1,skill(p,'insideScoring')-30)*(1+tendency(p,'usage'))*(p.traits?.includes('highUsage')?1.08:1)*(p.id===focus?2:1)*(p.role==='core'?1.4:p.role==='support'?.7:1)*(tactic==='Post Up' && ['PF','C'].includes(p.pos)?1.7:1));
   let point=random(s)*weights.reduce((a,b)=>a+b,0);
   return list.find((_,i)=>(point-=weights[i])<0)??list.at(-1);
 }
@@ -49,7 +50,7 @@ export function possession(s,m){
   const p=scorer(s,atk,tactics.offense,tactics.focusId);
   const guard=def.find(other=>d===0&&other.id===s.tactics.matchups?.[p.id])??def[atk.indexOf(p)];
   const b=m.box[k][p.id], g=m.box[d][guard.id];
-  const elapsed=Math.min(m.clock,m.shotClock, Math.max(2,Math.round((tactics.offense==='Run and Gun'?4:7)+random(s)*12-(tactics.tempo??0)*2)));
+  const elapsed=Math.min(m.clock,m.shotClock, Math.max(2,Math.round((tactics.offense==='Run and Gun'?4:7)+random(s)*12-(tactics.tempo??0)*2-tendency(p,'transition')*2)));
   m.clock-=elapsed;
   for(let i=0;i<2;i++)for(const id of m.active[i])m.box[i][id].seconds+=elapsed;
   for(let i=0;i<2;i++)for(const player of m.sides[i]){
@@ -66,18 +67,18 @@ export function possession(s,m){
     else {event='turnover';dead=true;}
   }else{
     const spacing=atk.reduce((sum,x)=>sum+skill(x,'threePoint'),0)/5;
-    const outside=clamp(.31+(tactics.offense==='Five Out'?.22:0)+(tactics.offense==='Post Up'?-.19:0)+(spacing-68)*.003+(tactics.outside??0)*.12,.07,.76);
+    const outside=clamp(.31+tendency(p,'threePoint',.34)*.48+(tactics.offense==='Five Out'?.22:0)+(tactics.offense==='Post Up'?-.19:0)+(spacing-68)*.003+(tactics.outside??0)*.12,.07,.76);
     const three=random(s)<outside;
-    const rim=!three && random(s)<(tactics.offense==='Pick and Roll'?.71:.60);
+    const rim=!three && random(s)<((tactics.offense==='Pick and Roll'?.71:.60)+tendency(p,'driving')*.20);
     const shotType=three?'threePoint':!rim?'midrange':tactics.offense==='Post Up'?'post':
       (random(s)<clamp(.13+(skill(p,'vertical')-65)*.006,.05,.3)?'dunk':random(s)<.35?'inside':'layup');
-    const fouled=random(s)<(three?.068:.194)+(press?.018:0);
+    const fouled=random(s)<(three?.068:.194)+(press?.018:0)+tendency(guard,'defensiveAggression')*.036;
     const shooting=fouled && random(s)<.69;
     if(fouled){g.pf++;m.fouls[d]++;if(m.clock<=120)m.lateFouls[d]++;dead=true;}
     const penalty=m.fouls[d]>(m.quarter>4?3:4)||m.lateFouls[d]>=2;
     if(fouled && !shooting && !penalty){change=false;remainingClock=Math.max(14,m.shotClock-elapsed);event='foul';}
     else {
-      const offSkill=skill(p,three?'threePoint':rim?'insideScoring':'midrange');
+      const offSkill=skill(p,three?'threePoint':shotType==='post'?'postScoring':rim?'insideScoring':'midrange');
       const stop=skill(guard,rim?'interiorDefense':'perimeterDefense');
       const interaction=(defense==='Drop Coverage' && three?.032:0)+(defense==='2-3 Zone'?(three?.033:-.023):0)+(defense==='3-2 Zone'?(three?-.025:.023):0)+(defense==='Double Team'?(p.id===tactics.focusId?-.04:.018):0)+(defense==='Switch Defense' && tactics.offense==='Pick and Roll'?-.025:0);
       const passing=atk.reduce((sum,x)=>sum+skill(x,'passing'),0)/5;
@@ -91,13 +92,13 @@ export function possession(s,m){
         legend==='Showtime'?(tactics.offense==='Run and Gun'?.035:0):
         legend==='Fundamental'?.025:legend && legend!=='Worm'?.012:0)*starScale;
       const assistBonus=atk.some(x=>x.legendary&&x.passive==='Gravity'&&x!==p)?.018:0;
-      const coaching=k===0?((s.coaches?.offense??1)-1)*.0015:0;
+      const coaching=k===0?((s.coaches?.offense??1)-1)*.0015:-((s.coaches?.defense??1)-1)*.0015;
       const familiarity=(k===0?s.familiarity??0:0)*.00015;
-      const chance=clamp(rules.shots[shotType]-(three?.008:rim?.052:.018)+(offSkill-65)*.003-(stop-65)*.0018+interaction+isolation+(movement?(passing-65)*.001:0)+passive+assistBonus+coaching+familiarity,.1,.94);
+      const chance=clamp(rules.shots[shotType]-(three?.008:rim?.052:.018)+(offSkill-65)*.003-(stop-65)*.0018+interaction+isolation+(movement?(passing-65)*.001:0)+passive+assistBonus+coaching+familiarity+(clutch&&p.traits?.includes('clutch')?.022:0),.1,.94);
       const made=(!fouled||shooting) && random(s)<chance*(shooting?.47:1);
       if(!fouled||made){b.fga++;if(three)b.threeAtt++;}
       if(made){point=three?3:2;b.fgm++;if(three)b.threeMade++;event='make';
-        if(random(s)<(tactics.offense==='Isolation'?.3:.60)+(passing-65)*.002)m.box[k][choose(s,atk.filter(x=>x!==p)).id].ast++;
+        if(random(s)<(tactics.offense==='Isolation'?.3:.60)+(passing-65)*.002+tendency(p,'passing')*.10)m.box[k][choose(s,atk.filter(x=>x!==p)).id].ast++;
       }
       let rebound=!made;
       if(fouled){
@@ -105,9 +106,9 @@ export function possession(s,m){
         for(let i=0;i<n;i++){b.fta++;const hit=random(s)<clamp(rules.shots.freeThrow+(skill(p,'freeThrow')-65)*.005,.35,.96);if(hit){point++;b.ftm++;}rebound=!hit;}
       }
       if(rebound){
-        const blocked=!fouled && random(s)<(rim?.19:.060);
+        const blocked=!fouled && random(s)<(rim?.19:.060)*clamp(1+(skill(guard,'block')-65)*.018,.35,1.8);
         if(blocked)g.blk++;
-        const offensive=random(s)<clamp(.245+(atk.some(x=>x.legendary&&x.passive==='Worm')?.045:0)+(skill(atk[4],'offensiveRebound')-skill(def[4],'defensiveRebound'))*.003,.09,.45);
+        const offensive=random(s)<clamp(.245+(tendency(atk[4],'reboundingAggression')-tendency(def[4],'reboundingAggression'))*.04+(atk.some(x=>x.legendary&&x.passive==='Worm')?.045:0)+(skill(atk[4],'offensiveRebound')-skill(def[4],'defensiveRebound'))*.003,.09,.45);
         const rebSide=offensive?k:d, bigs=active[rebSide].slice(2);
         const rebounder=choose(s,random(s)<.71?bigs:active[rebSide]);
         m.box[rebSide][rebounder.id].reb++;
