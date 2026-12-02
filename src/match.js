@@ -217,7 +217,8 @@ export function possession(s, m) {
     assistId = null,
     rebounderId = null,
     reboundSide = null,
-    freeThrows = null;
+    freeThrows = null,
+    andOne = false;
   let change = true,
     dead = false,
     remainingClock = 24,
@@ -408,6 +409,7 @@ export function possession(s, m) {
       let rebound = !made;
       if (fouled) {
         const n = made ? 1 : shooting && three ? 3 : 2;
+        andOne = made;
         event = 'free';
         freeThrows = [];
         for (let i = 0; i < n; i++) {
@@ -484,7 +486,7 @@ export function possession(s, m) {
   m.last = {
     quarter: m.quarter,
     clock: m.clock,
-    court: { active: m.active, offense: tactics.offense, defense, freeThrows, elapsed },
+    court: { active: m.active, offense: tactics.offense, defense, freeThrows, andOne, elapsed },
     side: k,
     playerId: p.id,
     name: p.name,

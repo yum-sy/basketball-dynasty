@@ -44,3 +44,37 @@ test('legacy and opening frames render ten players without changing the source',
     if(old) assert.ok(frame.players.some(p=>p.id==='old'));
   }
 });
+test('pick and roll plants a screen next to the defender before the handler turns and roller releases',()=>{
+  const pick={...event,court:{active,offense:'Pick and Roll'}};
+  const player=(id,t)=>courtFrame(pick,t).players.find(p=>p.id===id);
+  const screener='b',handler='d';
+  assert.deepEqual(player(screener,.34),player(screener,.50));
+  const screen=player(screener,.42);
+  const held=courtFrame(pick,.42).players.filter(p=>p.side===1).some(p=>Math.hypot(p.x-screen.x,p.y-screen.y)<.03);
+  assert.ok(held);
+  assert.ok(player(handler,.34).x<screen.x && player(handler,.51).x>screen.x);
+  assert.ok(player(screener,.64).x>screen.x+.1);
+  assert.equal(courtFrame(pick,.58).phase,'pass');
+});
+test('run and gun wings accelerate ahead of the handler and receive an early lead pass',()=>{
+  const run={...event,court:{active,offense:'Run and Gun'}};
+  const advance=id=>courtFrame(run,.17).players.find(p=>p.id===id).x-courtFrame(run,0).players.find(p=>p.id===id).x;
+  assert.ok(advance('b')>advance('d')+.12);
+  assert.equal(courtFrame(run,.27).phase,'pass');
+});
+test('retained board continues from the actual previous actors and ball coordinates',()=>{
+  const board={...event,type:'offReb',rebounderId:'c',reboundSide:0,quarter:1};
+  const next={...event,quarter:1,court:{active:[['e','b','c','d','a'],active[1]]}};
+  const prior=courtFrame(board,1),start=courtFrame(next,0,board);
+  for(const p of start.players){
+    const q=prior.players.find(q=>q.id===p.id&&q.side===p.side);
+    assert.deepEqual([p.x,p.y],[q.x,q.y]);
+  }
+  assert.deepEqual(start.ball,prior.ball);
+});
+test('an and-one shows the field goal at the rim before the free throw',()=>{
+  const andOne={...event,type:'free',court:{active,andOne:true,freeThrows:[true]}};
+  assert.equal(courtFrame(andOne,.48).phase,'shot');
+  assert.equal(courtFrame(andOne,.60).ball.x,.953);
+  assert.equal(courtFrame(andOne,.92).phase,'freeThrow');
+});
