@@ -1,6 +1,6 @@
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 
 async function walk(directory) {
   const paths = [];
@@ -16,7 +16,7 @@ const paths = await walk(output);
 const hash = createHash('sha256');
 for (const path of paths) hash.update(path).update(await readFile(path));
 const version = hash.digest('hex').slice(0,16);
-const assets = paths.map(path => './' + path.slice(output.length+1));
+const assets = paths.map(path => './' + path.slice(output.length+1).split(sep).join('/'));
 for (const required of ['index.html','manifest.webmanifest','icon-192.png','icon-512.png','offline.js']) {
   if (!assets.includes('./'+required)) throw Error('Missing offline asset '+required);
 }

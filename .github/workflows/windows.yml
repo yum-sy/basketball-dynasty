@@ -1,0 +1,32 @@
+name: Windows desktop verification
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'data/**'
+      - 'public/**'
+      - 'scripts/*smoke.js'
+      - '.github/workflows/windows.yml'
+permissions:
+  contents: read
+jobs:
+  edge:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - name: Verify installed Edge
+        shell: pwsh
+        run: |
+          $env:CHROME_BIN = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
+          if (!(Test-Path $env:CHROME_BIN)) {throw "Edge missing on runner"}
+          node scripts/browser-smoke.js
+          if ($LASTEXITCODE -ne 0) {exit $LASTEXITCODE}
+          node scripts/update-smoke.js
