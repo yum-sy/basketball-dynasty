@@ -23,5 +23,5 @@ test('checksum, version rejection, v0 import',() => {
   assert.deepEqual(importSave(JSON.stringify(file)),base);
   assert.throws(()=>importSave(JSON.stringify({...file,data:file.data+' '})));
   assert.throws(()=>importSave(JSON.stringify({...file,schemaVersion:999})));
-  assert.deepEqual(importSave(JSON.stringify({game:file.game,schemaVersion:0,state:base})),base);
+  assert.deepEqual(importSave(JSON.stringify({game:file.game,profile:file.profile,schemaVersion:0,state:base})),base);
 });

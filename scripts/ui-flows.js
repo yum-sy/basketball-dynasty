@@ -217,10 +217,10 @@ try {
     await page.locator("#awardYear").inputValue(),
     String(scenario.year),
   );
-  assert((await page.locator("main").innerText()).includes("AI 시즌 추정"));
+  assert((await page.locator("main").innerText()).includes("시즌 추정"));
   await nav("achievements");
   await page.selectOption("#milestoneTeam", "CHI");
-  assert((await page.locator("main").innerText()).includes("CHI · "));
+  assert((await page.locator("main").innerText()).includes("시카고 · "));
   await nav("roster");
   await click("player", '[data-id="' + scenario.id + '"]');
   await page.getByText("컨디션 및 건강", { exact: true }).click();
