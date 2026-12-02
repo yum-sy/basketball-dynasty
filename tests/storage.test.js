@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {load,save,exportSave,importSave} from '../src/storage.js';
 
-const base = {mode:'career',team:'A',roster:[],history:[],season:2020,games:0,phase:'regular',rng:41};
+import {createGame} from '../src/game.js';
+const base = createGame('career','ATL',41);
 test('independent atomic slots, resume and stale-writer protection',async () => {
   assert.equal(await load(),null);
   await save(base);

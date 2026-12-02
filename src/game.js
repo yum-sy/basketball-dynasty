@@ -1,3 +1,4 @@
+import {specialOptions,updateSpecial} from './special.js';
 import {profileName,players,teams,draw,drawCost,opponentBoost,overall} from './data.js';
 import {advanceBracket,assemble,beginPlayoffs,finishRound,generated,grant,poolFor,ranking,seedLeague,setOpponent,snapshot} from './league.js';
 import {openMatch,possession} from './match.js';
@@ -133,6 +134,7 @@ function settle(s){
     else {s.floor++;s.reward={won:true,tower:true,team:opponent};}
   }
   if(!s.reward)setOpponent(s);
+  updateSpecial(s,true);
 }
 export function recruitmentOptions(s,o={}){
   career(s);
@@ -140,8 +142,9 @@ export function recruitmentOptions(s,o={}){
   check(['general','enhanced','franchise','special'].includes(machine),'가챠 종류를 확인하세요.');
   const opts={machine,team:o.team??s.team,filters:o.filters??[]};
   if(machine==='special'){
-    check(s.achievements.includes('리그 우승'),'리그 우승 업적을 달성하세요.');
-    opts.pool=players.filter(p=>p.awards?.includes('allStar')||p.legendary);
+    const active=specialOptions(s);
+    check(active,'현재 활성화된 스페셜 머신이 없습니다.');
+    opts.pool=active.pool;
   }else if(s.draftClass?.length)opts.pool=[...players,...s.draftClass];
   return opts;
 }

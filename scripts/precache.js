@@ -24,7 +24,18 @@ const prefix = 'dynasty:' + self.registration.scope + ':';
 const cacheName = prefix + '${version}';
 const assets = ${JSON.stringify(assets)};
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(assets)));
+  event.waitUntil((async () => {
+    const cache = await caches.open(cacheName);
+    const clients = await self.clients.matchAll({type:'window',includeUncontrolled:true});
+    try {
+      let loaded=0;
+      await Promise.all(assets.map(async asset => {
+        await cache.add(new Request(new URL(asset,self.registration.scope),{cache:'reload'}));
+        loaded++;
+        for(const client of clients)client.postMessage({type:'offline-progress',loaded,total:assets.length});
+      }));
+    } catch(error) {await caches.delete(cacheName);throw error;}
+  })());
 });
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {

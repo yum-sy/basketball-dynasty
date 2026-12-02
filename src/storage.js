@@ -1,6 +1,8 @@
 // @ts-check
+import {profileName,teams} from './data.js';
 const schemaVersion = 1;
 const gameId = 'basketball-dynasty';
+const dbName = profileName === 'original' ? gameId : gameId+'-'+profileName;
 const revisions = new Map();
 /** @type {Promise<IDBDatabase> | undefined} */
 let opening;
@@ -13,6 +15,11 @@ function validate(input) {
       !Array.isArray(state.roster) || !Array.isArray(state.history) ||
       !Number.isSafeInteger(state.season) || !Number.isSafeInteger(state.games) || state.games < 0 ||
       !['regular','playoffs','offseason','tower','ended'].includes(state.phase) ||
+      state.roster.length > 12 || !teams.includes(state.team) || !Number.isSafeInteger(state.rng) ||
+      !Array.isArray(state.pending) || state.pending.length > 10 || !state.tactics || !state.table ||
+      !Array.isArray(state.calendar) || !Array.isArray(state.achievements) || !Array.isArray(state.seasons) ||
+      !Number.isSafeInteger(state.wins) || !Number.isSafeInteger(state.losses) ||
+      (state.mode === 'career' && (!Number.isFinite(state.money) || !Number.isSafeInteger(state.coins))) ||
       state.roster.some(p => !p || typeof p.id !== 'string' || typeof p.identityId !== 'string' || !Number.isFinite(p.ovr)) ||
       new Set(state.roster.map(p => p.identityId)).size !== state.roster.length) {
     throw Error('선수단 또는 시즌 기록이 손상되었습니다.');
@@ -30,13 +37,14 @@ function checksum(text) {
 /** @param {Record<string,any>} state */
 export function exportSave(state) {
   const data = JSON.stringify(validate(state));
-  return JSON.stringify({game:gameId,schemaVersion,dataVersion:state.dataVersion ?? 1,checksum:checksum(data),data});
+  return JSON.stringify({game:gameId,profile:profileName,schemaVersion,dataVersion:state.dataVersion ?? 1,checksum:checksum(data),data});
 }
 
 /** @param {string} text */
 export function importSave(text) {
   const file = JSON.parse(text);
   if (file?.game !== gameId) throw Error('Basketball Dynasty 세이브 파일을 선택해 주세요.');
+  if ((file.profile ?? 'original') !== profileName) throw Error('데이터 프로필이 다른 세이브입니다.');
   if (file.schemaVersion === 0 && file.state) return validate(file.state);
   if (file.schemaVersion !== schemaVersion) throw Error('지원하지 않는 세이브 버전입니다.');
   if (typeof file.data !== 'string' || checksum(file.data) !== file.checksum) throw Error('세이브 무결성 검사에 실패했습니다.');
@@ -45,7 +53,7 @@ export function importSave(text) {
 
 function database() {
   if (!opening) opening = new Promise((resolve,reject) => {
-    const req = indexedDB.open(gameId,1);
+    const req = indexedDB.open(dbName,1);
     req.onupgradeneeded = () => req.result.createObjectStore('slots');
     req.onsuccess = () => {
       req.result.onversionchange = () => {req.result.close(); opening = undefined;};

@@ -34,6 +34,27 @@ try {
     await page.setViewportSize({width,height:820});
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'layout overflow '+width);
   }
+  const act=(name)=>page.locator('[data-act="'+name+'"]').first();
+  await page.locator('[data-act="choose"][data-mode="career"]').click();
+  await act('start').click();
+  await page.locator('a[href="#career/gacha"]').first().click();
+  await page.locator('[data-act="draw"][data-count="10"]').click();
+  const firstResult=await act('sign').getAttribute('data-index');
+  await page.reload({waitUntil:'networkidle'});
+  assert.equal(await act('sign').getAttribute('data-index'),firstResult);
+  for(let i=0;i<10;i++){
+    const pass=page.locator('[data-act="sign"][data-choice="pass"]').first();
+    await pass.click();
+    await page.waitForFunction(n=>document.querySelectorAll('[data-act="sign"][data-choice="pass"]').length===n,9-i);
+  }
+  await act('title').click();
+  await page.locator('[data-act="choose"][data-mode="legendary"]').click();
+  await act('start').click();
+  await act('openmatch').click();
+  await act('skip').click();
+  await act('reward').waitFor();
+  await page.reload({waitUntil:'networkidle'});
+  await act('reward').waitFor();
   assert.deepEqual(errors,[]);
   console.log('Offline project-path reload and responsive layout passed. Cached resources:',bundle.length);
 } finally {await browser?.close();server.close();}
