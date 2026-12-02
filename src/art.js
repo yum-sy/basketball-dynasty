@@ -349,7 +349,7 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
   const worldX = x => switchedEnds ? 1 - x : x;
   const ballPoint = project(worldX(frame.ball.x),frame.ball.y);
   // Offset a carried ball toward the open dribbling hand in screen space.
-  if(frame.holder) ballPoint[0] += (frame.holder.side ? -1 : 1)*(switchedEnds ? -1 : 1)*9;
+  ballPoint[0] += (frame.handOffset ?? 0)*(switchedEnds ? -1 : 1)*9;
   let attackingHalf = side ? .24 : .76;
   if (previous && previous.quarter === event?.quarter && previous.side !== side) {
     // Hold the basket through the inbound, then pan with the outlet up the floor.

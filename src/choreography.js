@@ -116,8 +116,20 @@ export function courtFrame(event = {}, progress = 0, previousEvent = null) {
   const previous = previousEvent && previousEvent.quarter === event.quarter && t < .28 ? endFrame(previousEvent) : null;
   const madeBasket = previousEvent?.type === 'make' ||
     (previousEvent?.type === 'free' && previousEvent.court?.freeThrows?.at(-1));
-  const inbound = previous && madeBasket && previousEvent.side !== side;
-  const inbounder = handlerIndex === 4 ? 3 : 4;
+  const afterBasket = madeBasket && previousEvent.quarter === event.quarter && previousEvent.side !== side;
+  const inbound = previous && afterBasket;
+  const gather = [.047,.50], baseline = [-.016,.52], outlet = [.19,.67];
+  let inbounder;
+  if (inbound) {
+    let nearest = Infinity;
+    for (const actor of previous.players) {
+      const index = home.indexOf(actor.id);
+      if (actor.side !== side || index < 0 || index === handlerIndex) continue;
+      const distance = Math.hypot((side ? 1-actor.x : actor.x)-gather[0], (actor.y-gather[1])*.53);
+      if (distance < nearest) { nearest = distance; inbounder = index; }
+    }
+    inbounder ??= handlerIndex === 4 ? 3 : 4;
+  }
   if (previous) {
     const destination = courtFrame(event,.28);
     for (const actor of destination.players) {
@@ -128,9 +140,14 @@ export function courtFrame(event = {}, progress = 0, previousEvent = null) {
       const start = prior ? [side ? 1-prior.x : prior.x,prior.y] : [.48+index*.014,.03];
       const target = [side ? 1-actor.x : actor.x,actor.y];
       if(inbound && offensive && (index === inbounder || index === handlerIndex)){
-        const outlet = index === inbounder ? [.017,.51] : [.17,.67];
-        positions[index] = t <= .16 ? blend(start,outlet,interval(t,0,.11)) :
-          blend(outlet,target,interval(t,.16,.28));
+        if (index === inbounder) {
+          if(t < .065) positions[index] = blend(start,gather,interval(t,0,.065));
+          else if(t <= .19) positions[index] = blend(gather,baseline,interval(t,.065,.115));
+          else positions[index] = blend(baseline,target,interval(t,.19,.28));
+        } else {
+          positions[index] = t <= .19 ? blend(start,outlet,interval(t,0,.14)) :
+            blend(outlet,target,interval(t,.19,.28));
+        }
       }else positions[index] = blend(start,target,interval(t,0,.28));
     }
   }
@@ -139,7 +156,7 @@ export function courtFrame(event = {}, progress = 0, previousEvent = null) {
   const loose = event.type === 'block' ? near(defense[guard],-.02,.04) : near(hoop,-.055,.068);
   if(boardIndex >= 0) target[boardIndex] = blend(target[boardIndex],loose,interval(t,.80,1));
   let phase = t < .36 ? 'advance' : 'set';
-  const passStart = play === 'Pick and Roll' ? .51 : play === 'Run and Gun' ? .19 : .36;
+  const passStart = play === 'Pick and Roll' ? .51 : play === 'Run and Gun' ? afterBasket ? .245 : .19 : .36;
   const passEnd = play === 'Pick and Roll' ? .65 : play === 'Run and Gun' ? .36 : .54;
   const handler = passer >= 0 && t < passStart ? passer : shooter;
   let ball = {x:attack[handler][0],y:attack[handler][1],z:.05+.025*Math.cos(t*42)};
@@ -170,19 +187,34 @@ export function courtFrame(event = {}, progress = 0, previousEvent = null) {
   let holder = ['advance','set','whistle'].includes(phase) ? {id:home[handler],side} : null;
   if(phase === 'rebound' && boardIndex >= 0 && t === 1) holder = {id:event.rebounderId,side:event.reboundSide};
   if(event.type === 'steal' && t >= .85) holder = {id:event.defenderId,side:1-side};
+  // Hand displacement in attacking-direction units is interpolated through release and catch.
+  let hand = holder ? (holder.side === side ? 1 : -1) : 0;
+  if (phase === 'pass') hand = 1;
+  if (phase === 'shot' || phase === 'freeThrow') hand = 1-interval(t,.68,.75);
+  if (phase === 'rebound' && boardIndex >= 0) hand = (event.reboundSide === side ? 1 : -1)*interval(t,.9,1);
+  if (event.type === 'steal' && t >= .66) hand = 1-2*interval(t,.66,.85);
+  const handlingZ = ball.z;
+  if(holder?.side===side && !free) {
+    const gatherForPass = passer >= 0 ? interval(t,passStart-.025,passStart)*(1-interval(t,passEnd,passEnd+.025)) : 0;
+    const gatherForShot = shot ? interval(t,.65,.68) : 0;
+    const catchInbound = afterBasket && t >= .19 ? 1-interval(t,.19,.22) : 0;
+    ball.z += (.09-handlingZ)*Math.max(gatherForPass,gatherForShot,catchInbound);
+  }
   if(inbound && t < .19){
-    if(t < .07){
+    if(t < .065){
       phase = 'retrieve';
       const last = [side ? 1-previous.ball.x : previous.ball.x,previous.ball.y];
-      const [x,y] = blend(last,attack[inbounder],interval(t,0,.07));
-      ball = {x,y,z:previous.ball.z+(.09-previous.ball.z)*interval(t,0,.07)};
+      ball = {x:last[0],y:last[1],z:previous.ball.z};
+      hand = 0;
       holder = null;
     }else if(t < .12){
       phase = 'inbound';
-      ball = {x:attack[inbounder][0],y:attack[inbounder][1],z:.09};
+      hand = interval(t,.065,.09);
+      ball = {x:attack[inbounder][0],y:attack[inbounder][1],z:previous.ball.z+(.09-previous.ball.z)*hand};
       holder = {id:home[inbounder],side};
     }else{
       phase = 'inboundPass';
+      hand = 1;
       ball = flight(attack[inbounder],attack[handlerIndex],interval(t,.12,.19),.045,.09);
       holder = null;
     }
@@ -200,9 +232,11 @@ export function courtFrame(event = {}, progress = 0, previousEvent = null) {
   if(previous && !inbound && t < .14) {
     const transfer = interval(t,0,.14);
     holder = t === 0 ? previous.holder : null;
+    const previousHand = (previous.handOffset ?? 0)*(side ? -1 : 1);
+    hand = previousHand+(hand-previousHand)*transfer;
     ball.x = previous.ball.x+(ball.x-previous.ball.x)*transfer;
     ball.y = previous.ball.y+(ball.y-previous.ball.y)*transfer;
     ball.z = previous.ball.z+(ball.z-previous.ball.z)*transfer;
   }
-  return {players,ball,phase,holder};
+  return {players,ball,phase,holder,handOffset:(side ? -1 : 1)*hand};
 }
