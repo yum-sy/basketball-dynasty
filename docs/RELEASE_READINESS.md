@@ -6,6 +6,8 @@ GitHub Pages의 최초 공개 플레이테스트는 생성 프로필을 사용�
 
 GitHub Actions에서 의존성 설치, TypeScript 검사, ESLint, 도메인·통합 테스트, 정적 빌드, Chromium 오프라인 스모크 이후 Pages를 갱신한다. Pages 배포 실패 시 마지막 정상 배포를 유지한다. 이전 버전으로 되돌릴 때에는 해당 배포 커밋의 변경을 되돌리는 PR을 만들고 같은 검사를 통과시킨다. 앱은 매 명령마다 저장한다. 열려 있는 경기의 서비스 워커를 강제로 교체하지 않는다.
 
+macOS Chrome에서 100시즌 세이브를 가져온 뒤 오프라인에서 다시 열었다. Windows CI의 Edge에서도 오프라인 업데이트와 롤백을 검증했다. [검증 기록](TEST_REPORT.md)
+
 ## 출시 전 남은 검증
 
 - iPad Safari/Chrome, Windows, Android Chrome, Galaxy Z Fold 실제 기기에서 설치·종료·재시작, 오디오, 회전, 배터리, 업데이트 및 롤백 검증.

@@ -1,0 +1,75 @@
+{
+  "run": "https://github.com/yum-sy/basketball-dynasty/actions/runs/46918158792",
+  "head": "10d0826679d664b7b2c52539a3289edd35786d2e",
+  "profile": "original",
+  "shards": 20,
+  "seedBase": 12345,
+  "modes": {
+    "career": {
+      "runs": 1000,
+      "completedSeasonOrRunCount": 30000,
+      "matches": 911260,
+      "bankruptcies": 0,
+      "clears": 0,
+      "strategies": {
+        "0": {
+          "runs": 250,
+          "meanRegularWins": 11.14,
+          "medianEndingCoins": 2989.0,
+          "medianEndingFundsM": 3564.43
+        },
+        "1": {
+          "runs": 250,
+          "meanRegularWins": 13.9,
+          "medianEndingCoins": 1665.0,
+          "medianEndingFundsM": 4093.8
+        },
+        "2": {
+          "runs": 250,
+          "meanRegularWins": 11.05,
+          "medianEndingCoins": 1755.5,
+          "medianEndingFundsM": 3478.39
+        },
+        "3": {
+          "runs": 250,
+          "meanRegularWins": 11.41,
+          "medianEndingCoins": 2799.0,
+          "medianEndingFundsM": 3574.2
+        }
+      }
+    },
+    "legendary": {
+      "runs": 10000,
+      "completedSeasonOrRunCount": 10000,
+      "matches": 883661,
+      "bankruptcies": 0,
+      "clears": 2440,
+      "strategies": {
+        "0": {
+          "runs": 2500,
+          "meanRegularWins": 45.0,
+          "clears": 29,
+          "clearRate": 0.0116
+        },
+        "1": {
+          "runs": 2500,
+          "meanRegularWins": 56.19,
+          "clears": 261,
+          "clearRate": 0.1044
+        },
+        "2": {
+          "runs": 2500,
+          "meanRegularWins": 52.11,
+          "clears": 1074,
+          "clearRate": 0.4296
+        },
+        "3": {
+          "runs": 2500,
+          "meanRegularWins": 52.18,
+          "clears": 1076,
+          "clearRate": 0.4304
+        }
+      }
+    }
+  }
+}
