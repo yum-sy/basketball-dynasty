@@ -1,4 +1,4 @@
-// Reproduce a seeded regulation tie and verify both closing stretches via the public game controls.
+// Reproduce a seeded regulation tie and verify every quarter-ending stretch via the public game controls.
 import assert from "node:assert/strict";
 import { chromium } from "@playwright/test";
 import { createServer } from "vite";
@@ -18,13 +18,13 @@ try {
     let s=createGame("career","BOS",25);
     s.roster=assemble(s,s.team,s.season);
     s=command(s,"startMatch");
-    while(s.match.quarter<4 || s.match.clock>150) s=command(s,"step");
+    while(s.match.clock>68) s=command(s,"step");
     await save(s);
     const result=command(s,"skip").lastMatch;
     return {
       finish:result.score,
       periods:result.quarter,
-      indices:result.events.flatMap((e,i)=>e.quarter>=4 && e.clock<=120 ? [i+1] : [])
+      indices:result.events.flatMap((e,i)=>e.clock<=(e.quarter<4?30:60) ? [i+1] : [])
     };
   });
   assert.equal(expected.periods,5);
@@ -54,7 +54,7 @@ try {
   }
   assert(finished,"The final horn should return to the result screen.");
   const shown=await page.evaluate(()=>[...window.seenEvents]);
-  for(const index of expected.indices) assert(shown.includes(index),"Missing clutch play "+index);
+  assert.deepEqual(shown.filter(i=>expected.indices.includes(i)),expected.indices,"Closing plays should be displayed in order across all five periods");
   const score=await page.evaluate(async()=>(await (await import("/src/storage.js")).load("career")).lastMatch.score);
   assert.deepEqual(score,expected.finish);
   console.log("Regulation and overtime closing possessions verified:",expected.indices.length,"Final score:",score.join("–"));

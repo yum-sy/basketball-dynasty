@@ -36,7 +36,7 @@ export const uiMessages = {
   "클러치 관전": "Clutch",
   "빠르게 경기 흐름을 봅니다.": "Follow the game at a quick pace.",
   "주요 장면과 직전 플레이를 이어 봅니다.": "Watch each highlight from the play that set it up.",
-  "4쿼터와 연장전의 마지막 2분을 빠짐없이 봅니다.": "Watch every play in the final two minutes of regulation and each overtime.",
+  "1~3쿼터 마지막 30초와 4쿼터·연장전 마지막 1분의 모든 플레이를 봅니다.": "Watch every play in the last 30 seconds of quarters 1–3 and the last minute of the fourth quarter and each overtime.",
   "선수 영입부터 마지막 작전 타임까지.": "From your first signing to the final timeout.",
   "당신의 농구는 감독석에서 시작됩니다.": "Your game starts on the sideline.",
   "게임 모드": "Game modes",
