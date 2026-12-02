@@ -1,0 +1,102 @@
+// @ts-check
+const schemaVersion = 1;
+const gameId = 'basketball-dynasty';
+const revisions = new Map();
+/** @type {Promise<IDBDatabase> | undefined} */
+let opening;
+
+/** @param {unknown} input */
+function validate(input) {
+  if (!input || typeof input !== 'object') throw Error('세이브 형식을 확인해 주세요.');
+  const state = /** @type {Record<string,any>} */ (input);
+  if (!['career','legendary'].includes(state.mode) || typeof state.team !== 'string' ||
+      !Array.isArray(state.roster) || !Array.isArray(state.history) ||
+      !Number.isSafeInteger(state.season) || !Number.isSafeInteger(state.games) || state.games < 0 ||
+      !['regular','playoffs','offseason','tower','ended'].includes(state.phase) ||
+      state.roster.some(p => !p || typeof p.id !== 'string' || typeof p.identityId !== 'string' || !Number.isFinite(p.ovr)) ||
+      new Set(state.roster.map(p => p.identityId)).size !== state.roster.length) {
+    throw Error('선수단 또는 시즌 기록이 손상되었습니다.');
+  }
+  return state;
+}
+
+/** @param {string} text */
+function checksum(text) {
+  let value = 2166136261;
+  for (let i=0;i<text.length;i++) value = Math.imul(value ^ text.charCodeAt(i),16777619);
+  return (value >>> 0).toString(16);
+}
+
+/** @param {Record<string,any>} state */
+export function exportSave(state) {
+  const data = JSON.stringify(validate(state));
+  return JSON.stringify({game:gameId,schemaVersion,dataVersion:state.dataVersion ?? 1,checksum:checksum(data),data});
+}
+
+/** @param {string} text */
+export function importSave(text) {
+  const file = JSON.parse(text);
+  if (file?.game !== gameId) throw Error('Basketball Dynasty 세이브 파일을 선택해 주세요.');
+  if (file.schemaVersion === 0 && file.state) return validate(file.state);
+  if (file.schemaVersion !== schemaVersion) throw Error('지원하지 않는 세이브 버전입니다.');
+  if (typeof file.data !== 'string' || checksum(file.data) !== file.checksum) throw Error('세이브 무결성 검사에 실패했습니다.');
+  return validate(JSON.parse(file.data));
+}
+
+function database() {
+  if (!opening) opening = new Promise((resolve,reject) => {
+    const req = indexedDB.open(gameId,1);
+    req.onupgradeneeded = () => req.result.createObjectStore('slots');
+    req.onsuccess = () => {
+      req.result.onversionchange = () => {req.result.close(); opening = undefined;};
+      resolve(req.result);
+    };
+    req.onerror = () => {opening = undefined; reject(req.error);};
+  });
+  return opening;
+}
+
+export async function load(mode='career') {
+  const db = await database();
+  return new Promise((resolve,reject) => {
+    const req = db.transaction('slots').objectStore('slots').get(mode);
+    req.onerror = () => reject(req.error);
+    req.onsuccess = () => {
+      const slot = req.result;
+      revisions.set(mode,slot?.revision ?? 0);
+      if (!slot) {resolve(null); return;}
+      try {resolve(importSave(slot.current));}
+      catch (err) {
+        try {resolve(importSave(slot.backup));}
+        catch {reject(err);}
+      }
+    };
+  });
+}
+
+/** @param {Record<string,any>} state */
+export async function save(state) {
+  const current = exportSave(state);
+  const db = await database();
+  const mode = state.mode;
+  const expected = revisions.get(mode) ?? 0;
+  return new Promise((resolve,reject) => {
+    const tx = db.transaction('slots','readwrite');
+    const slots = tx.objectStore('slots');
+    const read = slots.get(mode);
+    let message = '저장하지 못했습니다. 저장 공간을 확인하고 세이브를 내보내 주세요.';
+    read.onsuccess = () => {
+      const previous = read.result;
+      if ((previous?.revision ?? 0) !== expected) {
+        message = '다른 창에서 세이브가 변경되었습니다. 새로고침해 주세요.';
+        tx.abort();
+        return;
+      }
+      let backup = previous?.current ?? current;
+      try {importSave(backup);} catch {backup = previous?.backup ?? current;}
+      slots.put({revision:expected+1,current,backup},mode);
+    };
+    tx.oncomplete = () => {revisions.set(mode,expected+1); resolve(state);};
+    tx.onabort = () => reject(Error(message));
+  });
+}

@@ -1,0 +1,44 @@
+import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { join } from 'node:path';
+
+async function walk(directory) {
+  const paths = [];
+  for (const entry of await readdir(directory,{withFileTypes:true})) {
+    const path = join(directory,entry.name);
+    if (entry.isDirectory()) paths.push(...await walk(path));
+    else if (entry.name !== 'sw.js') paths.push(path);
+  }
+  return paths.sort();
+}
+const paths = await walk('dist');
+const hash = createHash('sha256');
+for (const path of paths) hash.update(path).update(await readFile(path));
+const version = hash.digest('hex').slice(0,16);
+const assets = paths.map(path => './' + path.slice(5));
+for (const required of ['index.html','manifest.webmanifest','icon-192.png','icon-512.png','offline.js']) {
+  if (!assets.includes('./'+required)) throw Error('Missing offline asset '+required);
+}
+await writeFile('dist/sw.js', `
+const prefix = 'dynasty:' + self.registration.scope + ':';
+const cacheName = prefix + '${version}';
+const assets = ${JSON.stringify(assets)};
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(assets)));
+});
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    for (const key of await caches.keys()) if (key.startsWith(prefix) && key !== cacheName) await caches.delete(key);
+    await self.clients.claim();
+  })());
+});
+self.addEventListener('fetch', event => {
+  if (event.request.method !== 'GET' || !event.request.url.startsWith(self.registration.scope)) return;
+  event.respondWith((async () => {
+    const cache = await caches.open(cacheName);
+    const response = await cache.match(event.request.mode === 'navigate' ? './index.html' : event.request);
+    return response || fetch(event.request);
+  })());
+});
+`);
+console.log(`Offline package: ${assets.length} assets at ${version}`);
