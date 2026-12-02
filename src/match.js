@@ -26,7 +26,7 @@ function skill(p,key){
   return Math.min(100,value)+Math.log1p(Math.max(0,value-100))*2-(p.fatigue??0)*.12;
 }
 function scorer(s,list,tactic,focus) {
-  const weights=list.map(p=>Math.max(1,skill(p,'insideScoring')-30)*(p.id===focus?2:1)*(tactic==='Post Up' && ['PF','C'].includes(p.pos)?1.7:1));
+  const weights=list.map(p=>Math.max(1,skill(p,'insideScoring')-30)*(p.id===focus?2:1)*(p.role==='core'?1.4:p.role==='support'?.7:1)*(tactic==='Post Up' && ['PF','C'].includes(p.pos)?1.7:1));
   let point=random(s)*weights.reduce((a,b)=>a+b,0);
   return list.find((_,i)=>(point-=weights[i])<0)??list.at(-1);
 }
@@ -47,7 +47,7 @@ export function possession(s,m){
   const tactics=k===0?s.tactics:s.aiTactics;
   const defense=(d===0?s.tactics:s.aiTactics).defense;
   const p=scorer(s,atk,tactics.offense,tactics.focusId);
-  const guard=def.find(other=>other.id===s.tactics.matchups?.[p.id])??def[atk.indexOf(p)];
+  const guard=def.find(other=>d===0&&other.id===s.tactics.matchups?.[p.id])??def[atk.indexOf(p)];
   const b=m.box[k][p.id], g=m.box[d][guard.id];
   const elapsed=Math.min(m.clock,m.shotClock, Math.max(2,Math.round((tactics.offense==='Run and Gun'?4:7)+random(s)*12-(tactics.tempo??0)*2)));
   m.clock-=elapsed;

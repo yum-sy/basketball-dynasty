@@ -50,3 +50,14 @@ test('82 games then elimination or clear, no tower recruitment or money',()=>{
   const next=command(s,'inherit',{id:s.roster[0].id});
   assert.equal(new Set(next.roster.map(p=>p.identityId)).size,12);assert.equal(next.seasons.length,1);
 });
+test('training uses fatigue and underlying ratings; snapshots remain isolated',()=>{
+ let s=command(createGame('career','CHI',15),'emergency');
+ const original=structuredClone(s),id=s.roster[0].id;
+ const trained=command(s,'train',{id,category:'shooting',intensity:'high'});
+ assert.equal(Object.keys(trained.roster[0].attributes).length,25);
+ assert.deepEqual(s,original);
+ assert.ok(trained.roster[0].fatigue>s.roster[0].fatigue);
+ assert.throws(()=>command(trained,'train',{id}));
+ const fresh=command(trained,'skip');
+ const underReview=structuredClone(fresh);command(fresh,'skip');assert.deepEqual(fresh,underReview);
+});

@@ -16,14 +16,19 @@ export function generated(s,pos,ovr,emergency=false) {
   const surnames=['강','고','권','김','도','문','박','서','신','안','오','유','이','임','전','정','조','차','최','한'];
   const names=['도현','민수','준','지후','건우','시온','민재','서진','현우','정민','재윤','선호','유찬','동혁','하진','준혁'];
   const name=surnames[Math.floor(random(s)*surnames.length)]+names[Math.floor(random(s)*names.length)];
-  const potential=emergency?52:75+Math.floor(random(s)*20);
+  const potentialBand=random(s)*100;
+  const [low,high]=potentialBand<15?[38,49]:potentialBand<55?[50,69]:potentialBand<80?[70,79]:
+    potentialBand<95?[80,89]:potentialBand<99?[90,94]:potentialBand<99.9?[95,99]:[100,100];
+  const potential=emergency?52:low+Math.floor(random(s)*(high-low+1));
+  const height=179+positions.indexOf(pos)*5+Math.floor(random(s)*10);
+  const weight=Math.round((height-105)*(.96+random(s)*.22));
   const inside=['C','PF'].includes(pos);
   const ratings=Object.fromEntries(attributes.map(key=>{
     const roleBonus=['block','vertical','interiorDefense','offensiveRebound','strength'].includes(key)?(inside?5:-4):
       ['passing','speed','perimeterDefense','ballHandling','threePoint'].includes(key)?(inside?-4:4):0;
     return [key,key==='potential'?potential:clamp(ovr+Math.round(random(s)*10)-5+roleBonus,1,100)];
   }));
-  return {...snapshot({id,identityId:id,name,team:s.team,pos,ovr,version:'ROOKIE',year:s.season,age:emergency?24:19,potential,attributes:ratings,provenance:'GENERATED'},s),emergency};
+  return {...snapshot({id,identityId:id,name,team:s.team,pos,ovr,version:'ROOKIE',year:s.season,age:emergency?24:19,potential,attributes:ratings,height,weight,styles:[inside?'rebounder':'playmaker'],awards:[],secondaryPositions:[],legendary:false,passive:null,baseWeight:Math.exp(-(ovr-60)/19),provenance:'GENERATED'},s),emergency};
 }
 export function assemble(s,team,desiredYear=s.season,target=66){
   const pool=poolFor(team);
