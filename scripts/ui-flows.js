@@ -140,7 +140,21 @@ try {
   await click("choose", "[data-mode=legendary]");
   await click("start");
   await nav("roster");
-  assert.equal(await page.locator("tbody tr").count(), 12);
+  const rosterButtons = page.locator(".rosterPlayer");
+  assert.equal(await rosterButtons.count(), 12);
+  await page.setViewportSize({ width: 360, height: 740 });
+  const tiles = await rosterButtons.evaluateAll((buttons) =>
+    buttons.map((button) => button.getBoundingClientRect().toJSON()),
+  );
+  assert.equal(tiles[0].y, tiles[1].y);
+  assert(tiles.every((tile) => tile.height >= 44));
+  assert(tiles.at(-1).bottom - tiles[0].top < 360);
+  const lastPlayer = rosterButtons.last();
+  const playerName = await lastPlayer.locator("strong").textContent();
+  await lastPlayer.click();
+  await page.getByRole("dialog", { name: playerName, exact: true }).waitFor();
+  await dismiss();
+  await page.setViewportSize(startingViewport);
   await nav("match");
   await click("openmatch");
   assert.equal(await page.locator("#quickDefense, [data-act=timeout]").count(), 0);

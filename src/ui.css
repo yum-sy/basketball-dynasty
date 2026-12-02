@@ -144,3 +144,16 @@ body.reduced *,body.reduced *:before,body.reduced *:after{animation:none!importa
  .office{display:flex;flex-direction:column;gap:5px}.regular-fixture{grid-template-columns:minmax(0,1fr) 27%}.regular-fixture h2{padding:5px 8px}.fixture-info{padding:4px 8px 8px}.fixture-round{font-size:12px}.fixture-teams{font-size:18px;margin:5px 0 8px}.fixture-actions>*{min-height:40px;font-size:13px;padding:4px 7px}.office-stats .metric{padding:4px 7px}.office-stats .metric b{font-size:16px}.office-notes h2{padding:4px 8px}
  .game-page .panel{padding:9px}.game-page .panel h2{font-size:18px;margin-bottom:6px;padding-bottom:4px}.game-page .lineItem{padding:4px 0}.game-page .space,.game-page .panel+.panel{margin-top:7px}.game-page .field{margin:5px 0;gap:2px}.game-page .actions,.game-page .controls{gap:5px}
 }
+.office .regular-fixture .fixture-art{min-height:100%;align-self:stretch}
+.office-ledger .lineItem{flex-wrap:wrap;gap:1px 6px;align-content:center}
+.office-ledger .lineItem span{white-space:nowrap}
+.live-match .match-tactics label{color:var(--cream)}
+@media(max-width:700px){
+ .game-page .live-match{gap:4px;max-width:100%}.game-page .live-match .score{padding:3px 6px}.live-match .score>div:nth-child(2){padding:2px 8px}
+ .live-match .match-floor{gap:3px}.game-page .live-match .match-floor .court{flex:none;width:100%;height:clamp(68px,21dvh,170px);object-fit:contain;background:#18343a}
+ .game-page .live-match .match-tactics .field{margin:0;font-size:12px;line-height:1.2}.game-page .live-match .match-tactics select{height:38px;min-height:38px}
+ .game-page .live-match .call{padding:4px 8px;font-size:13px;line-height:1.4}.game-page .live-match .metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px}.game-page .live-match .metric{padding:2px 4px}.game-page .live-match .metric b{font-size:13px}.live-match .metric small{font-size:10px}
+ .game-page .live-match .match-controls,.game-page .live-match .match-sheets{grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}.game-page .live-match .match-controls button,.game-page .live-match .match-sheets button{padding:2px 3px;line-height:1.15;font-size:12px;min-height:40px}.live-match .match-controls:has(>button:nth-child(2):last-child),.live-match .match-sheets:has(>button:nth-child(2):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
+ .office-ledger .lineItem{justify-content:flex-start}.office-ledger .lineItem span{color:#536762}.office-ledger .lineItem b{margin-left:auto}
+}
+.game-page .match-tactics select{color:var(--ink)}
