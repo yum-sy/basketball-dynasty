@@ -21,7 +21,8 @@ npm run dev
 python3 -m venv .local-data/etl-env
 .local-data/etl-env/bin/pip install pypdf==6.21.4
 .local-data/etl-env/bin/python scripts/data_etl.py
-BD_PROFILE=historical npm run dev
+npm run build:historical
+npm run play:historical
 ```
 
 ## 검사 및 배포

@@ -11,15 +11,16 @@ async function walk(directory) {
   }
   return paths.sort();
 }
-const paths = await walk('dist');
+const output = process.argv.includes('--private') ? '.local-data/app' : 'dist';
+const paths = await walk(output);
 const hash = createHash('sha256');
 for (const path of paths) hash.update(path).update(await readFile(path));
 const version = hash.digest('hex').slice(0,16);
-const assets = paths.map(path => './' + path.slice(5));
+const assets = paths.map(path => './' + path.slice(output.length+1));
 for (const required of ['index.html','manifest.webmanifest','icon-192.png','icon-512.png','offline.js']) {
   if (!assets.includes('./'+required)) throw Error('Missing offline asset '+required);
 }
-await writeFile('dist/sw.js', `
+await writeFile(join(output,'sw.js'), `
 const prefix = 'dynasty:' + self.registration.scope + ':';
 const cacheName = prefix + '${version}';
 const assets = ${JSON.stringify(assets)};
