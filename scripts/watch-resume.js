@@ -1,0 +1,49 @@
+// Reload and coach a partially viewed clutch possession through the public UI.
+import assert from "node:assert/strict";
+import {chromium} from "@playwright/test";
+import {createServer} from "vite";
+
+const server=await createServer({server:{host:"127.0.0.1",port:0},logLevel:"error"});
+let browser;
+try{
+  await server.listen();
+  browser=await chromium.launch(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{});
+  const page=await browser.newPage({viewport:{width:900,height:740}});
+  const errors=[];
+  page.on("pageerror",error=>errors.push(error.message));
+  await page.goto(server.resolvedUrls.local[0]);
+  await page.locator(".hero").waitFor();
+  const prior=await page.evaluate(async()=>{
+    const {createGame,command}=await import("/src/game.js");
+    const {save}=await import("/src/storage.js");
+    let s=command(createGame("career","BOS",77),"startMatch");
+    while(s.match.quarter<4 || s.match.clock>119)s=command(s,"step");
+    await save(s);localStorage.setItem("bd-watch-mode","CLUTCH");
+    return s.match.events.length;
+  });
+  const board=page.locator(".live-match");
+  const play=page.locator('[data-act="play"]');
+  await page.goto(server.resolvedUrls.local[0]+"#career/match");
+  await page.reload();
+  await board.waitFor();
+  await play.click();
+  await page.waitForFunction(()=>Number(document.querySelector(".live-match")?.dataset.watchProgress)>.10);
+  await play.click();
+  const frozen=await board.getAttribute("data-watch-clock");
+  const cursor=await board.getAttribute("data-watch-event");
+  await page.reload();
+  await board.waitFor();
+  assert.equal(await board.getAttribute("data-watch-clock"),frozen);
+  assert.equal(await board.getAttribute("data-watch-event"),cursor);
+  assert.match(await play.innerText(),/관전/);
+  const counts=async ([offense,expected])=>{
+    const s=await (await import("/src/storage.js")).load("career");
+    return s.tactics.offense===offense && s.match.events.length===expected;
+  };
+  await page.selectOption("#quickOffense","Five Out");
+  await page.waitForFunction(counts,["Five Out",prior+1]);
+  await page.click('[data-act="step"]');
+  await page.waitForFunction(counts,["Five Out",prior+2]);
+  assert.deepEqual(errors,[]);
+  console.log("Paused clock and cursor survive reload. Coaching and stepping each commit exactly once.");
+}finally{await browser?.close();await server.close();}
