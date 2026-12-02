@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { translateContent } from "../src/content-locale.js";
 import { events } from "../data/events.js";
 import { attributes, positions } from "../data/balance.js";
 import { issueEvent, offerFor, resolveEvent } from "../src/events.js";
@@ -115,6 +116,11 @@ test("all 140 event offers can arise and both displayed choices can resolve", ()
       if (!missing.has(e.kind)) continue;
       const offer = offerFor(s, e);
       if (!offer) continue;
+      for (const field of ["title","description","acceptLabel","declineLabel","acceptEffect","declineEffect"]) {
+        if (!offer[field]) continue;
+        assert.doesNotMatch(translateContent(offer[field],"en"), /\p{Script=Hangul}/u, e.kind+" "+field);
+        assert.equal(translateContent(offer[field],"ko"),offer[field]);
+      }
       for (const choice of ["accept", "pass"]) {
         const current = structuredClone(s);
         current.event = structuredClone(offer);
@@ -126,6 +132,7 @@ test("all 140 event offers can arise and both displayed choices can resolve", ()
         );
         assert.equal(current.event, null);
         assert.match(current.news.at(-1), / · /);
+        assert.doesNotMatch(translateContent(current.news.at(-1),"en"),/\p{Script=Hangul}/u,e.kind+" "+choice);
         assert(Number.isFinite(current.money));
         if (offer.targets) {
           const ids = new Set(offer.targets.map((t) => t.id));
