@@ -94,7 +94,7 @@ export function possession(s,m){
         legend==='Showtime'?(tactics.offense==='Run and Gun'?.035:0):
         legend==='Fundamental'?.025:legend && legend!=='Worm'?.012:0)*starScale;
       const assistBonus=atk.some(x=>x.legendary&&x.passive==='Gravity'&&x!==p)?.018:0;
-      const coaching=k===0?((s.coaches?.offense??1)-1)*.0015:-((s.coaches?.defense??1)-1)*.0015;
+      const coaching=k===0?((s.coaches?.offense??1)-1)*.0015+(m.temporaryCoachBonus??0):-((s.coaches?.defense??1)-1)*.0015;
       const familiarity=(k===0?s.familiarity??0:0)*.00015;
       const chance=clamp(rules.shots[shotType]-(three?.008:rim?.052:.018)+(offSkill-65)*.003-(stop-65)*.0018+interaction+isolation+(movement?(passing-65)*.001:0)+passive+assistBonus+coaching+familiarity+(clutch&&p.traits?.includes('clutch')?.022:0),.1,.94);
       const made=(!fouled||shooting) && random(s)<chance*(shooting?.47:1);

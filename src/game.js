@@ -73,6 +73,7 @@ function startMatch(s){
   const chosen=s.aiRosters?.[team]??opponents;
   s.aiTactics=coachPlan(s,chosen);
   s.match=openMatch(s,chosen);
+  s.match.temporaryCoachBonus=s.towerCoachBonus??0;s.towerCoachBonus=0;s.scoutingReport=null;
 }
 function financialClock(s,days){
   s.day+=days;
@@ -191,11 +192,22 @@ function sign(s,o){
 }
 function chooseReward(s,o){
   const reward=s.reward;check(reward,'선택할 보상이 없습니다.');
-  if(reward.tower)check(o.choice==='recover','타워에서는 회복을 선택하세요.');
+  if(reward.tower)check(['recover','heal','tactics','scout'].includes(o.choice),'타워 보상을 선택하세요.');
   else if(!reward.won)check(o.choice==='draw','패배 보상은 상대 구단 영입권입니다.');
   if(o.choice==='draw'){
     s.pending=draw({machine:'opponent',team:reward.team,boost:reward.boost,year:reward.year},1,()=>random(s));
-  }else if(o.choice==='growth')develop(findPlayer(s,o.id??s.roster[0]?.id),3,s.mode);
+  }else if(o.choice==='growth'){
+    const target=findPlayer(s,o.id??s.roster[0]?.id), category=o.category??'general';
+    if(category==='general')develop(target,3,s.mode);
+    else{
+      const group=rules.training[category]??(category==='rebounding'?['offensiveRebound','defensiveRebound']:null);
+      check(group,'성장 유형을 확인하세요.');
+      target.specialization??={};for(const key of group)target.specialization[key]=(target.specialization[key]??0)+8;
+      refresh(target,s.mode);
+    }
+  }else if(o.choice==='tactics'&&reward.tower)s.towerCoachBonus=.026;
+  else if(o.choice==='heal'&&reward.tower){const target=findPlayer(s,o.id??s.roster[0]?.id);target.injury=0;target.fatigue=0;target.condition=100;}
+  else if(o.choice==='scout'&&reward.tower)s.towerCoachBonus=.012;
   else if(o.choice==='recover')for(const p of s.roster){p.fatigue=Math.max(0,p.fatigue-36);p.injury=Math.max(0,p.injury-3);}
   else throw new Error('보상 종류를 확인하세요.');
   s.reward=null;
@@ -203,6 +215,10 @@ function chooseReward(s,o){
     const rank=ranking(s).indexOf(s.team)+1;s.floor=rank===1?4:rank<=5?3:rank<=10?2:1;s.phase='tower';
   }
   setOpponent(s);
+  if(o.choice==='scout'){
+    const pool=poolFor(s.opponent).filter(p=>p.year===s.opponentYear).sort((a,b)=>b.ovr-a.ovr);
+    s.scoutingReport={team:s.opponent,year:s.opponentYear,leaders:pool.slice(0,3).map(p=>({id:p.id,name:p.name,pos:p.pos,ovr:p.ovr}))};
+  }
 }
 function newSeason(s){
   career(s);check(s.phase==='offseason'&&!s.pending.length,'시즌 종료 후 진행할 수 있습니다.');
@@ -262,14 +278,23 @@ function newSeason(s){
   if(s.season%4===0)for(const key of Object.keys(s.buildings))s.buildings[key]=Math.max(1,s.buildings[key]-1);
   seedLeague(s);setOpponent(s);financialClock(s,Math.max(0,365-(s.day%365)));
 }
+export function inheritancePreview(s,id){
+  check(s.mode==='legendary'&&s.phase==='ended','도전 종료 후 계승할 수 있습니다.');
+  const original=findPlayer(s,id),player=structuredClone(original),clear=s.reason==='clear';
+  player.age+=clear?7:2;
+  player.growth=(clear?player.growth*.95:0)-Math.max(0,player.age-31)*.65;
+  if(player.specialization){
+    player.specialization=Object.fromEntries(Object.entries(player.specialization).map(([k,v])=>[k,clear?v*.95:0]));
+  }
+  refresh(player,s.mode);player.fatigue=0;player.injury=0;player.condition=100;player.trainedAt=-1;
+  return {age:player.age,ovr:player.ovr,stars:player.stars,passive:player.passive??null,retirementRisk:retirementRisk(player),player};
+}
 function inherit(s,id){
   check(s.mode==='legendary'&&s.phase==='ended','도전 종료 후 계승할 수 있습니다.');
   let carry=null;
   if(id){
-    carry={...findPlayer(s,id)};carry.age+=s.reason==='clear'?7:2;
-    carry.growth=(s.reason==='clear'?carry.growth*.95:0)-Math.max(0,carry.age-31)*.65;
-    refresh(carry,s.mode);carry.fatigue=0;carry.injury=0;
-    if(random(s)<retirementRisk(carry))carry=null;
+    const preview=inheritancePreview(s,id);
+    carry=random(s)<preview.retirementRisk?null:preview.player;
   }
   const next=createGame('legendary',s.team,s.rng);
   next.serial=Math.max(s.serial,next.serial);

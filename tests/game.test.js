@@ -61,3 +61,12 @@ test('training uses fatigue and underlying ratings; snapshots remain isolated',(
  const fresh=command(trained,'skip');
  const underReview=structuredClone(fresh);command(fresh,'skip');assert.deepEqual(fresh,underReview);
 });
+test('inheritance projects reset growth on loss, carries stars, and increments accumulated age',async()=>{
+  const {inheritancePreview}=await import('../src/game.js');
+  const s=createGame('legendary','BOS',7);s.phase='ended';s.reason='towerLoss';
+  const athlete=s.roster[0];athlete.age=39;athlete.stars=3;athlete.growth=20;athlete.specialization={threePoint:14};
+  const preview=inheritancePreview(s,athlete.id);
+  assert.equal(preview.age,41);assert.equal(preview.stars,3);assert.equal(preview.player.specialization.threePoint,0);
+  assert.ok(preview.retirementRisk>0&&preview.retirementRisk<1);
+  assert.equal(athlete.age,39);assert.equal(athlete.specialization.threePoint,14);
+});
