@@ -348,6 +348,8 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
   const switchedEnds = (event?.quarter ?? match?.quarter) >= 3;
   const worldX = x => switchedEnds ? 1 - x : x;
   const ballPoint = project(worldX(frame.ball.x),frame.ball.y);
+  // Offset a carried ball toward the open dribbling hand in screen space.
+  if(frame.holder) ballPoint[0] += (frame.holder.side ? -1 : 1)*(switchedEnds ? -1 : 1)*9;
   const halfCenter = project(worldX(side ? .24 : .76), .5)[0];
   const focus = Math.max(ballPoint[0]-112, Math.min(ballPoint[0]+112, halfCenter*.65 + ballPoint[0]*.35));
   const target = Math.max(0, Math.min(arenaWidth-shotWidth, focus - shotWidth/2));
@@ -386,6 +388,12 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
       p.role==="rebounder" && frame.phase==="rebound" ? "rebound" :
       p.pose ?? (p.side!==side ? "defend" : "idle");
     ellipse(c,x+2,y,7,2,"#ac845f");
+    if (frame.holder?.id===p.id && frame.holder.side===p.side) {
+      ellipse(c,x,y+1,8,2,"#ffe3a2",true);
+    } else if(p.pose==="screen"){
+      line(c,x-8,y+1,x-5,y+3,"#d4eddf",2);
+      line(c,x+5,y+3,x+8,y+1,"#d4eddf",2);
+    }
     const lift=action && !reduced && frame.phase==="shot" ? Math.sin(progress*Math.PI)*5 : 0;
     sprite(c,x,y-lift,seed,p.side===0?"#177769":"#af4241",
       !reduced && event && motion!=="screen" ? Math.floor(progress*(motion==="sprint"?21:8))%3 : 0,size,motion,(p.side===0?1:-1)*(switchedEnds?-1:1));

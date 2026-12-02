@@ -55,7 +55,7 @@ function offensePoint(play,i,shooter,shot,free,t,handler,screener) {
       return blend(screen,i === shooter ? cut : [.905,.52],interval(t,.51,.69));
     }
     if (i === handler) {
-      const entry = [.67,.43], turn = [.765,.49];
+      const entry = [.655,.33], turn = [.765,.36];
       if (t < .35) return blend(start,entry,interval(t,0,.31));
       if (t < .51) return blend(entry,turn,interval(t,.35,.51));
       return blend(turn,i === shooter ? cut : [.808,.55],interval(t,.51,.68));
@@ -68,13 +68,13 @@ function offensePoint(play,i,shooter,shot,free,t,handler,screener) {
 }
 function defensePoint(play,i,guard,shooter,attack,t,free) {
   const mark = attack[i], ball = attack[shooter];
-  let spot = near(mark,.034,0);
+  let spot = near(mark,.043,-.028);
   if(zones[play]) spot = blend(zones[play][i],ball,.12);
-  if(play === 'Full Court Press') spot = near(mark,.009,.018);
+  if(play === 'Full Court Press') spot = near(mark,.028,-.045);
   if(play === 'Double Team' && i === (guard+1)%5) spot = near(ball,.018,-.042);
   if(play === 'Switch Defense') spot = blend(spot,near(attack[(i+1)%5],.03,0),interval(t,.28,.52));
   if(play === 'Drop Coverage' && i === 4) spot = [.90,.50];
-  if(i === guard) spot = blend(spot,near(ball,.023,.015),interval(t,.50,.73));
+  if(i === guard) spot = blend(spot,near(ball,.042,-.042),interval(t,.50,.73));
   if(free) spot = blend(spot,[[.90,.39],[.90,.61],[.84,.39],[.84,.61],[.64,.52]][i],interval(t,.30,.55));
   const start = [play === 'Full Court Press' ? .34+i*.04 : .58+i*.04,.15+i*.17];
   return blend(start,spot,interval(t,0,.40));
@@ -109,22 +109,29 @@ export function courtFrame(event = {}, progress = 0, previousEvent = null) {
   const defense = away.map((_,i)=>defensePoint(event.court?.defense,i,guard,shooter,attack,t,free));
   if (!free && play === 'Pick and Roll') {
     const screened = passer >= 0 && shooter !== handlerIndex ? (guard+1)%5 : guard;
-    const position = [.719,.443];
+    const position = [.739,.451];
     const engagement = interval(t,.20,.33)*(1-interval(t,.51,.66));
     defense[screened] = blend(defense[screened],position,engagement);
   }
   const previous = previousEvent && previousEvent.quarter === event.quarter && t < .28 ? endFrame(previousEvent) : null;
+  const madeBasket = previousEvent?.type === 'make' ||
+    (previousEvent?.type === 'free' && previousEvent.court?.freeThrows?.at(-1));
+  const inbound = previous && madeBasket && previousEvent.side !== side;
+  const inbounder = handlerIndex === 4 ? 3 : 4;
   if (previous) {
     const destination = courtFrame(event,.28);
-    for (const actor of previous.players) {
+    for (const actor of destination.players) {
       const offensive = actor.side === side;
       const index = (offensive ? home : away).indexOf(actor.id);
-      if (index < 0) continue;
       const positions = offensive ? attack : defense;
-      // A retained possession develops from the existing half-court shape.
-      const target = destination.players.find(p=>p.side===actor.side && p.id===actor.id);
-      positions[index] = blend([side ? 1-actor.x : actor.x,actor.y],
-        [side ? 1-target.x : target.x,target.y],interval(t,0,.28));
+      const prior = previous.players.find(p=>p.side===actor.side && p.id===actor.id);
+      const start = prior ? [side ? 1-prior.x : prior.x,prior.y] : [.48+index*.014,.03];
+      const target = [side ? 1-actor.x : actor.x,actor.y];
+      if(inbound && offensive && (index === inbounder || index === handlerIndex)){
+        const outlet = index === inbounder ? [.017,.51] : [.17,.67];
+        positions[index] = t <= .16 ? blend(start,outlet,interval(t,0,.11)) :
+          blend(outlet,target,interval(t,.16,.28));
+      }else positions[index] = blend(start,target,interval(t,0,.28));
     }
   }
   const target = event.reboundSide === side ? attack : defense;
@@ -160,6 +167,26 @@ export function courtFrame(event = {}, progress = 0, previousEvent = null) {
     phase = ['steal','turnover'].includes(event.type) ? 'turnover' : 'whistle';
     if(event.type === 'steal') ball = flight(attack[shooter],defense[guard],interval(t,.66,.85),.02,.09);
   }
+  let holder = ['advance','set','whistle'].includes(phase) ? {id:home[handler],side} : null;
+  if(phase === 'rebound' && boardIndex >= 0 && t === 1) holder = {id:event.rebounderId,side:event.reboundSide};
+  if(event.type === 'steal' && t >= .85) holder = {id:event.defenderId,side:1-side};
+  if(inbound && t < .19){
+    if(t < .07){
+      phase = 'retrieve';
+      const last = [side ? 1-previous.ball.x : previous.ball.x,previous.ball.y];
+      const [x,y] = blend(last,attack[inbounder],interval(t,0,.07));
+      ball = {x,y,z:previous.ball.z+(.09-previous.ball.z)*interval(t,0,.07)};
+      holder = null;
+    }else if(t < .12){
+      phase = 'inbound';
+      ball = {x:attack[inbounder][0],y:attack[inbounder][1],z:.09};
+      holder = {id:home[inbounder],side};
+    }else{
+      phase = 'inboundPass';
+      ball = flight(attack[inbounder],attack[handlerIndex],interval(t,.12,.19),.045,.09);
+      holder = null;
+    }
+  }
   const orient = ([x,y]) => side ? [1-x,y] : [x,y];
   const players = [home,away].flatMap((ids,group)=>ids.map((id,i)=>{
     const playerSide = group ? 1-side : side;
@@ -170,11 +197,12 @@ export function courtFrame(event = {}, progress = 0, previousEvent = null) {
     return {id,side:playerSide,x,y,role,pose:planted?'screen':running?'sprint':undefined};
   }));
   if(side) ball.x = 1-ball.x;
-  if(previous && t < .14) {
+  if(previous && !inbound && t < .14) {
     const transfer = interval(t,0,.14);
+    holder = t === 0 ? previous.holder : null;
     ball.x = previous.ball.x+(ball.x-previous.ball.x)*transfer;
     ball.y = previous.ball.y+(ball.y-previous.ball.y)*transfer;
     ball.z = previous.ball.z+(ball.z-previous.ball.z)*transfer;
   }
-  return {players,ball,phase};
+  return {players,ball,phase,holder};
 }

@@ -78,3 +78,26 @@ test('an and-one shows the field goal at the rim before the free throw',()=>{
   assert.equal(courtFrame(andOne,.60).ball.x,.953);
   assert.equal(courtFrame(andOne,.92).phase,'freeThrow');
 });
+test('inbounds after makes have separate retrieval, gather, flight and dribble frames',()=>{
+  const basket={...event,quarter:1};
+  const next={...event,side:1,quarter:1,playerId:'g',assistId:'i',defenderId:'a'};
+  const frame=t=>courtFrame(next,t,basket);
+  assert.equal(frame(0).phase,'retrieve');
+  assert.deepEqual(frame(0).ball,courtFrame(basket,1).ball);
+  assert.deepEqual(frame(.11).holder,{id:'j',side:1});
+  assert.equal(frame(.11).phase,'inbound');
+  const flight=frame(.15);
+  assert.equal(flight.phase,'inboundPass');
+  assert.equal(flight.holder,null);
+  assert.deepEqual(frame(.20).holder,{id:'i',side:1});
+  assert.equal(frame(.20).phase,'advance');
+});
+test('screen cue and holder cue are distinct and flight has no holder',()=>{
+  const pick={...event,court:{active,offense:'Pick and Roll'}};
+  const set=courtFrame(pick,.43),carrier=set.players.find(p=>p.id===set.holder.id);
+  const screen=set.players.find(p=>p.pose==='screen');
+  assert.notEqual(carrier.id,screen.id);
+  assert.ok(Math.abs(carrier.y-screen.y)>.085);
+  assert.equal(courtFrame(pick,.58).holder,null);
+  assert.equal(courtFrame(pick,.80).holder,null);
+});
