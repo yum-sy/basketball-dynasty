@@ -1,4 +1,5 @@
 import profile from './profile.js';
+import {generateHistory} from '../data/original-history.js';
 import { attributes, positions, teams, positionWeights, gachaBalance as balance } from '../data/balance.js';
 export { attributes, positions, teams };
 const groups = [[0,6],[6,9],[9,13],[13,15],[15,19],[19,20]];
@@ -30,16 +31,26 @@ function originalLeague() {
       const n=teamIndex*15+slot, pos=positions[slot%5], identityId='orig-'+n;
       const name=first[n%first.length]+' '+last[Math.floor(n/first.length)];
       const peak=58+(n*17%32), height=179+4*(slot%5)+n%13;
-      const awards=[...(n%17===0?['allStar']:[]),...(n%61===0?['mvp']:[])];
+      const awards=[];
+      const specialties=[
+        ['passing','ballHandling','speed','basketballIQ'],['threePoint','midrange','offBallMovement','freeThrow'],
+        ['driving','insideScoring','perimeterDefense','steal'],['postScoring','strength','offensiveRebound','vertical'],
+        ['block','interiorDefense','defensiveRebound','strength']
+      ];
+      const natural=specialties[slot%5], secondary=specialties[(teamIndex+slot*3)%5];
       for (const [v,version] of ['ROOKIE','STANDARD','PRIME','VETERAN'].entries()) {
         const year=2020+[0,3,6,11][v]-(n%4===0?6:n%4===1?3:n%4===2?11:0);
         const age=20+[0,3,6,11][v]+n%3;
-        const attrs=Object.fromEntries(attributes.map((key,i)=>[key,Math.max(30,Math.min(99,peak+[-9,-3,2,-5][v]+((n*7+i*13)%17)-8))]));
+        const attrs=Object.fromEntries(attributes.map((key,i)=>{
+          const variation=((n*7+i*13)%17)-8;
+          const fit=(natural.includes(key)?7:-2)+(secondary.includes(key)?3:0);
+          return [key,Math.max(30,Math.min(99,peak+[-9,-3,2,-5][v]+variation+fit))];
+        }));
         attrs.potential=Math.min(99,Math.max(peak+3,attrs.insideScoring));
         const ovr=overall(attrs,pos);
         result.push({id:identityId+'-'+year,identityId,name,team,pos,ovr,version,age,year,attributes:attrs,
           height,potential:attrs.potential,styles:Object.keys(styleTests).filter(k=>styleTests[k](attrs)),awards,
-          secondaryPositions:[],legendary:false,passive:null,provenance:'GENERATED',baseWeight:Math.exp(-(peak-60)/19)});
+          secondaryPositions:n%3===0?[positions[(slot%5+(slot%5===4?-1:1))]]:[],legendary:false,passive:null,provenance:'GENERATED',baseWeight:Math.exp(-(peak-60)/19)});
       }
     }
   }
@@ -47,7 +58,34 @@ function originalLeague() {
 }
 export const players=profile?.players??originalLeague();
 export const profileName=profile?'historical':'original';
-export const franchiseSeasons=profile?.franchiseSeasons??[];
+export const franchiseSeasons=profile?.franchiseSeasons??generateHistory(players);
+// Shot frequency and game-only traits are separate from performance ratings.
+function summarizeStyle(player) {
+  const a=player.attributes, stats=player.stats??{};
+  const per=(numerator,denominator,fallback)=>denominator>0&&numerator!=null?Math.min(1,numerator/denominator):fallback;
+  const n=(value)=>Math.max(0,Math.min(1,value));
+  const perimeter=['PG','SG','SF'].includes(player.pos);
+  const seasonAge=player.age??26;
+  const usage=per(stats.fga,stats.mp?stats.mp*.7:0,(a.insideScoring*.6+a.passing*.4)/100);
+  const tendencies={
+    usage,threePoint:per(stats.x3pa,stats.fga,(perimeter?.34:.14)+(a.threePoint-68)*.009),
+    driving:per(stats.fta,stats.fga,(a.driving-40)/80),post:perimeter?.13:.49,
+    passing:per(stats.ast,stats.g?stats.g*10:0,a.passing/105),
+    offBall:a.offBallMovement/110,screen:perimeter?.22:.68,
+    defensiveAggression:per(stats.pf,stats.g?stats.g*4.5:0,(a.perimeterDefense+a.interiorDefense)/190),
+    reboundingAggression:per(stats.trb,stats.g?stats.g*15:0,a.defensiveRebound/100),
+    transition:(a.speed+a.vertical)/210,clutch:player.awards.includes('finalsMVP')?.74:.5
+  };
+  player.tendencies=Object.fromEntries(Object.entries(tendencies).map(([k,v])=>[k,Math.round(n(v)*1000)/1000]));
+  player.styles=[...new Set([...player.styles,...Object.keys(styleTests).filter(k=>styleTests[k](a))])];
+  player.traits=[
+    ...(tendencies.usage>=.7?['highUsage']:[]),...(seasonAge>=32&&a.basketballIQ>=73?['mentor']:[]),
+    ...(player.awards.includes('finalsMVP')?['clutch']:[]),...(player.awards.includes('mvp')?['franchiseStar']:[])
+  ];
+  player.traitProvenance=player.provenance==='GENERATED'?'GENERATED':'GAME_DESIGN';
+  player.tendencyProvenance=player.provenance==='GENERATED'?'GENERATED':'ESTIMATED';
+}
+players.forEach(summarizeStyle);
 export const identities=profile?.identities??Object.fromEntries(players.map(p=>[p.identityId,{identityId:p.identityId,name:p.name,awards:p.awards,provenance:'GENERATED'}]));
 const f=(id,label,cost,matches)=>({id,label,cost,matches});
 export const filterCatalog=[

@@ -1,4 +1,4 @@
-"""Build the private development profile. Requires Python 3.9+, no third-party packages."""
+"""Build the private development profile. Requires Python 3.9+ and pypdf 6.21.4 on the initial guide extraction."""
 import argparse
 import bisect
 import collections
@@ -10,6 +10,7 @@ import json
 import math
 import os
 from pathlib import Path
+from data_guide import read_guide, apply_leaders, apply_finals
 import re
 import tempfile
 import unicodedata
@@ -83,7 +84,7 @@ def hall_records(root):
 def normalize_name(name):
     return ''.join(c.lower() for c in unicodedata.normalize('NFKD',name) if c.isalnum())
 
-def make_profile(source_db, archive, directory):
+def make_profile(source_db, archive, directory, guide):
     careers={x['player_id']:x for x in rows(source_db,'Player Career Info')}
     totals=[x for x in rows(source_db,'Player Totals') if eligible(x) and not re.fullmatch(r'\d+TM|TOT',x['team']) and int(x['g'])>0]
     pace={key(r):r for r in rows(source_db,'Per 100 Poss') if eligible(r)}
@@ -109,6 +110,8 @@ def make_profile(source_db, archive, directory):
             awards[x['player_id']].add(AWARDS[category])
     for x in rows(archive,'basketball_awards_players'):
         if x['lgID']=='NBA' and x['award'].strip()=='Finals MVP': awards[x['playerID']].add('finalsMVP')
+
+    apply_leaders(guide,totals,awards)
 
     # Normalize each performance component within its own season. Use possession rates for
     # all contemporaries where recorded; fall back to minutes, then per game in the earliest era.
@@ -194,6 +197,7 @@ def make_profile(source_db, archive, directory):
     franchises=[dict(year=int(r['season'])-1,team=franchise(r['abbreviation']),historicalTeam=r['abbreviation'],
                      name=r['team'],wins=number(r['w']),losses=number(r['l']),playoffs=r['playoffs']=='TRUE')
                 for r in rows(source_db,'Team Summaries') if eligible(r) and r['abbreviation'] not in MISSING]
+    apply_finals(guide,franchises)
     assert len({p['id'] for p in players})==len(players)
     return dict(identities=identities,players=players,franchiseSeasons=franchises)
 
@@ -204,7 +208,7 @@ def main():
     root=args.output.resolve()
     root.mkdir(parents=True,exist_ok=True)
     with source(root,*SOURCES[0]) as modern, source(root,*SOURCES[1]) as archive:
-        profile=make_profile(modern,archive,hall_records(root))
+        profile=make_profile(modern,archive,hall_records(root),read_guide(root))
     with tempfile.NamedTemporaryFile(mode='w',dir=root,encoding='utf8',delete=False) as out:
         out.write('export default ')
         json.dump(profile,out,ensure_ascii=False,separators=(',',':'),allow_nan=False)
