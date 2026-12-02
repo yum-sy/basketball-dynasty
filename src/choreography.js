@@ -165,7 +165,9 @@ export function courtFrame(event = {}, progress = 0, previousEvent = null) {
     const playerSide = group ? 1-side : side;
     const [x,y] = orient((group ? defense : attack)[i]);
     const role = !group && i===shooter ? 'shooter' : !group && i===passer ? 'passer' : group && i===guard ? 'defender' : playerSide===event.reboundSide && id===event.rebounderId ? 'rebounder' : 'teammate';
-    return {id,side:playerSide,x,y,role};
+    const planted = !group && !free && play === 'Pick and Roll' && i === screener && t >= .33 && t <= .51;
+    const running = !group && !free && play === 'Run and Gun' && t < .42 && (i !== handlerIndex || t >= .10);
+    return {id,side:playerSide,x,y,role,pose:planted?'screen':running?'sprint':undefined};
   }));
   if(side) ball.x = 1-ball.x;
   if(previous && t < .14) {

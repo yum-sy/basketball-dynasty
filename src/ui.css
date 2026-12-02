@@ -164,3 +164,7 @@ body.reduced *,body.reduced *:before,body.reduced *:after{animation:none!importa
  .live-match{grid-template-columns:1.2fr 1fr;gap:4px 8px}.live-match .match-floor{grid-row:1/span 5;grid-column:1;align-content:start;gap:2px}.match-floor .court{flex:1 1 100%;height:clamp(90px,37dvh,188px);object-fit:contain}.match-tactics{grid-template-columns:1fr 1fr}.match-tactics select{min-height:31px}.live-match .score,.live-match .call,.live-match .metrics,.match-controls,.match-sheets{grid-column:2}.match-controls button,.match-sheets button{min-height:32px;padding:2px 4px;font-size:12px}
 }
 .period-strip{display:flex;gap:4px;overflow:auto;margin:5px 0 9px}.period-strip .lineItem{display:grid;gap:0;flex:1;min-width:54px;text-align:center;padding:3px;background:#e6e4cb;border:0;font-size:12px}
+@media(max-width:700px) and (orientation:portrait){
+ .game-page .live-match .match-floor .court{width:100%;height:auto;aspect-ratio:24/11;object-fit:contain}
+}
+.match-sheets [data-act=watchOptions]{background:#cee1cb}

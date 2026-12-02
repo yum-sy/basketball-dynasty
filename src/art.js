@@ -154,6 +154,13 @@ export function sprite(
     line(c, -7, -21 - high, -6, -25 - high, skin, 2);
     line(c, 4 + wide, -18 - high, 7, -23 - high, skin, 2);
     line(c, 7, -23 - high, motion === "dunk" ? 10 : 7, -28 - high, skin, 2);
+  } else if (motion === "screen") {
+    line(c,-5,-18,-5,-13,skin,2);
+    line(c,5,-18,5,-13,skin,2);
+    line(c,-5,-13,5,-14,skin,2);
+  } else if (motion === "sprint") {
+    line(c,-4,-18,-8,-13+step*2,skin,2);
+    line(c,4,-17,9,-20+step*3,skin,2);
   } else if (motion === "pass" || motion === "defend" || motion === "steal") {
     line(c, -4, -18 - high, -8, -15 - high, skin, 2);
     line(c, 4 + wide, -18 - high, 10, -17 - high, skin, 2);
@@ -217,6 +224,11 @@ function courtArc(c, cx, cy, rx, ry, from, to) {
   }
 }
 
+function fanSprite(c, x, y, shirt, face) {
+  box(c,x,y+2,6,3,shirt);
+  box(c,x+2,y,3,3,face);
+  box(c,x+1,y-1,4,2,"#343337");
+}
 function stands(c, rand) {
   box(c, 0, 0, arenaWidth, 83, "#172432");
   for (let x = -30; x < arenaWidth; x += 62) {
@@ -236,10 +248,8 @@ function stands(c, rand) {
       const px = x + Math.floor(rand() * 2), py = y + (rand() > .6 ? 1 : 0);
       const shirt = standColors[Math.floor(rand() * standColors.length)];
       const face = ["#9f7963","#b98e70","#785d52","#cfaa87"][Math.floor(rand() * 4)];
-      box(c, px, py + 2, 6, 3, shirt);
-      box(c, px + 2, py, 3, 3, face);
-      box(c, px + 1, py - 1, 4, 2, "#343337");
-      if (tier >= 2 && rand() < .15) spectators.push({x:px, y:py, shirt, face});
+      if (tier >= 2 && rand() < .20) spectators.push({x:px,y:py,shirt,face});
+      else fanSprite(c,px,py,shirt,face);
     }
     if (tier === 2) {
       box(c, 0, y + 7, arenaWidth, 2, "#47867e");
@@ -331,7 +341,7 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
   const frame = event ? courtFrame(event, reduced ? 1 : progress,
     previous?.quarter === event.quarter ? previous : undefined) : demoFrame;
   const side = event?.side === 1 ? 1 : 0;
-  const switchedEnds = match?.quarter >= 3;
+  const switchedEnds = (event?.quarter ?? match?.quarter) >= 3;
   const worldX = x => switchedEnds ? 1 - x : x;
   const ballPoint = project(worldX(frame.ball.x),frame.ball.y);
   const halfCenter = project(worldX(side ? .24 : .76), .5)[0];
@@ -348,13 +358,11 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
   c.drawImage(background(),offset,0,viewWidth,viewHeight,0,0,viewWidth,viewHeight);
   c.save();
   c.translate(-offset,0);
-  if (!reduced) {
-    const beat = Math.floor(time/280);
-    for(const fan of spectators) {
-      if ((beat + Math.floor(fan.x/28) + fan.y)%5 !== 0) continue;
-      box(c,fan.x-1,fan.y+1,2,3,fan.shirt);
-      box(c,fan.x-1,fan.y,1,2,fan.face);
-    }
+  for (const fan of spectators) {
+    if (fan.x + 6 < offset || fan.x > offset + viewWidth) continue;
+    const wave = (time / 1000 + fan.x * .014 + fan.y * .07) % 2.6;
+    const lift = !reduced && wave < .55 ? 1 : 0;
+    fanSprite(c,fan.x,fan.y-lift,fan.shirt,fan.face);
   }
   const items = frame.players.map(p=>({depth:p.y,p}));
   for(const right of [false,true]) items.push({depth:.5,right});
@@ -367,11 +375,11 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
     const motion=action ? event?.shotType==="dunk" ? "dunk" : "shoot" :
       p.role==="passer" && frame.phase==="pass" ? "pass" :
       p.role==="rebounder" && frame.phase==="rebound" ? "rebound" :
-      p.side!==side ? "defend" : "idle";
+      p.pose ?? (p.side!==side ? "defend" : "idle");
     ellipse(c,x+2,y,7,2,"#ac845f");
     const lift=action && !reduced && frame.phase==="shot" ? Math.sin(progress*Math.PI)*5 : 0;
     sprite(c,x,y-lift,seed,p.side===0?"#177769":"#af4241",
-      !reduced && event ? Math.floor(progress*8)%3 : 0,size,motion,(p.side===0?1:-1)*(switchedEnds?-1:1));
+      !reduced && event && motion!=="screen" ? Math.floor(progress*(motion==="sprint"?21:8))%3 : 0,size,motion,(p.side===0?1:-1)*(switchedEnds?-1:1));
   }
   const [bx,ground]=ballPoint, by=ground-frame.ball.z*200;
   ellipse(c,bx,by,4,4,"#532e26");
