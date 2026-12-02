@@ -1,3 +1,4 @@
+import { courtFrame } from "./choreography.js";
 // Original pixel artwork. All geometry is drawn on a fixed-resolution grid.
 const skins = [
   "#e9ab79",
@@ -153,6 +154,13 @@ export function sprite(
     line(c, -7, -21 - high, -6, -25 - high, skin, 2);
     line(c, 4 + wide, -18 - high, 7, -23 - high, skin, 2);
     line(c, 7, -23 - high, motion === "dunk" ? 10 : 7, -28 - high, skin, 2);
+  } else if (motion === "screen") {
+    line(c,-5,-18,-5,-13,skin,2);
+    line(c,5,-18,5,-13,skin,2);
+    line(c,-5,-13,5,-14,skin,2);
+  } else if (motion === "sprint") {
+    line(c,-4,-18,-8,-13+step*2,skin,2);
+    line(c,4,-17,9,-20+step*3,skin,2);
   } else if (motion === "pass" || motion === "defend" || motion === "steal") {
     line(c, -4, -18 - high, -8, -15 - high, skin, 2);
     line(c, 4 + wide, -18 - high, 10, -17 - high, skin, 2);
@@ -191,317 +199,194 @@ export function sprite(
   box(c, 2, -23 - high, 1, 1, dark);
   c.restore();
 }
-function hoop(c, x, y, scale) {
-  c.save();
-  c.translate(x, y);
-  c.scale(scale, scale);
-  poly(
-    c,
-    [
-      [0, 0],
-      [4, 0],
-      [6, 60],
-      [3, 60],
-    ],
-    "#33463c",
-  );
-  box(c, -1, 0, 3, 60, "#81958a");
-  box(c, -20, -16, 40, 25, "#3f514b");
-  box(c, -18, -14, 36, 21, "#cdd6c0");
-  box(c, -16, -12, 32, 17, "#a8c1b5");
-  box(c, -6, -4, 12, 9, "#e7ead1");
-  box(c, -4, -2, 8, 5, "#9bb1a5");
-  line(c, -7, 6, -4, 15, "#eed7ad");
-  line(c, 7, 6, 4, 15, "#eed7ad");
-  line(c, -3, 7, 1, 14, "#f8e5bb");
-  line(c, 3, 7, -1, 14, "#eed7ad");
-  box(c, -8, 5, 17, 2, "#bb532e");
-  box(c, -7, 7, 15, 1, "#823f2b");
-  c.restore();
-}
+const arenaWidth = 944;
+const viewWidth = 480;
+const viewHeight = 220;
+const cameraStates = new WeakMap();
+const standColors = ["#40576b", "#995d5a", "#b38156", "#688792", "#5b716b", "#a6a2a0", "#686780", "#804f5c"];
+const floorInk = "#fff1c9";
 let backdrop;
+const spectators = [];
+
+function project(x, y) {
+  return [arenaWidth / 2 + (x - .5) * (726 + y * 124), 80 + y * 132];
+}
+function courtLine(c, ax, ay, bx, by, color = floorInk, width = 1) {
+  line(c, ...project(ax, ay), ...project(bx, by), color, width);
+}
+function courtArc(c, cx, cy, rx, ry, from, to) {
+  let previous = null;
+  for (let i = 0; i <= 78; i++) {
+    const a = from + (to - from) * i / 78;
+    const point = project(cx + rx * Math.cos(a), cy + ry * Math.sin(a));
+    if (previous) line(c, ...previous, ...point, floorInk);
+    previous = point;
+  }
+}
+
+function fanSprite(c, x, y, shirt, face) {
+  box(c,x,y+2,6,3,shirt);
+  box(c,x+2,y,3,3,face);
+  box(c,x+1,y-1,4,2,"#343337");
+}
+function stands(c, rand) {
+  box(c, 0, 0, arenaWidth, 83, "#172432");
+  for (let x = -30; x < arenaWidth; x += 62) {
+    line(c, x, 0, x + 30, 8, "#384553", 2);
+    line(c, x + 30, 8, x + 60, 0, "#384553", 2);
+    box(c, x + 17, 2, 24, 1, "#736e67");
+    box(c, x + 20, 3, 17, 2, "#eedab3");
+  }
+  for (let tier = 0; tier < 7; tier++) {
+    const y = 10 + tier * 8 + (tier >= 3 ? 3 : 0);
+    box(c, 0, y + 5, arenaWidth, 2, tier < 3 ? "#253548" : "#344858");
+    for (let x = -4 + (tier % 2) * 4; x < arenaWidth; x += 8) {
+      if ((x + tier * 2 + 950) % 116 < 10) {
+        box(c, x, y + 4, 7, 1, "#807e78");
+        continue;
+      }
+      const px = x + Math.floor(rand() * 2), py = y + (rand() > .6 ? 1 : 0);
+      const shirt = standColors[Math.floor(rand() * standColors.length)];
+      const face = ["#9f7963","#b98e70","#785d52","#cfaa87"][Math.floor(rand() * 4)];
+      if (tier >= 2 && rand() < .20) spectators.push({x:px,y:py,shirt,face});
+      else fanSprite(c,px,py,shirt,face);
+    }
+    if (tier === 2) {
+      box(c, 0, y + 7, arenaWidth, 2, "#47867e");
+      for (let x = 5; x < arenaWidth; x += 16) box(c, x, y + 7, 7, 1, "#93bbb1");
+    }
+  }
+  box(c, 0, 66, arenaWidth, 14, "#23313d");
+  for (let x = 0; x < arenaWidth; x += 58) {
+    box(c, x + 1, 68, 55, 8, x % 116 ? "#39776f" : "#855845");
+    for (let k = 0; k < 3; k++) {
+      line(c, x + 6 + k * 4, 73, x + 10 + k * 4, 70, "#dfcda4");
+    }
+    box(c, x + 25, 70, 21, 1, "#d4c7a6");
+    box(c, x + 25, 73, 14, 1, "#c7b897");
+  }
+}
 function background() {
   if (backdrop) return backdrop;
   backdrop = document.createElement("canvas");
-  backdrop.width = 480;
-  backdrop.height = 220;
-  const c = backdrop.getContext("2d");
-  const rand = rng(107);
-  const bands = [
-    "#456e75",
-    "#5c8287",
-    "#779997",
-    "#94aca1",
-    "#b6b79d",
-    "#d2bea0",
-    "#edc598",
-  ];
-  bands.forEach((col, i) => box(c, 0, i * 14, 480, 15, col));
-  ellipse(c, 392, 42, 22, 22, "#edc69a");
-  ellipse(c, 392, 42, 17, 17, "#ffdab0");
-  for (let i = 0; i < 14; i++) {
-    const x = rand() * 480,
-      y = rand() * 57;
-    box(c, x, y, 10 + rand() * 32, 2, "#b9bcab");
-    box(c, x + 3, y - 2, 4 + rand() * 17, 2, "#9eaca3");
-  }
-  for (const [base, col, max] of [
-    [99, "#859992", 54],
-    [112, "#697e77", 64],
-    [127, "#435e58", 55],
-  ]) {
-    for (let x = -8; x < 485;) {
-      const w = 8 + Math.floor(rand() * 20),
-        h = 5 + Math.floor(rand() * max);
-      box(c, x, base - h, w, h, col);
-      if (rand() > 0.58) {
-        box(c, x + 2, base - h - 3, w - 4, 4, col);
-        line(c, x + w / 2, base - h - 9, x + w / 2, base - h, col);
-      }
-      for (let wy = base - h + 5; wy < base - 1; wy += 6)
-        for (let wx = x + 3; wx < x + w - 2; wx += 5)
-          if (rand() > 0.73) box(c, wx, wy, 2, 2, "#b9ab80");
-      x += w + Math.floor(rand() * 4);
+  backdrop.width = arenaWidth;
+  backdrop.height = viewHeight;
+  const c = backdrop.getContext("2d"), rand = rng(112);
+  stands(c, rand);
+  box(c, 0, 79, arenaWidth, 147, "#355e5b");
+  const edges = [[0,0],[1,0],[1,1],[0,1]].map(([x,y])=>project(x,y));
+  c.save();
+  poly(c, edges, "#dcb280");
+  c.clip();
+  const wood = ["#d9aa79","#e0b581","#e4bb88","#dbaf7d","#e7bf8d"];
+  for (let y = 80, row = 0; y < 213; row++) {
+    const height = 3 + Math.floor((y - 80) / 42);
+    for (let x = -70 + (row % 3) * 23; x < arenaWidth; x += 72) {
+      box(c, x, y, 72, height, wood[Math.floor(rand()*wood.length)]);
+      box(c, x, y, 1, height, "#d2a675");
+      if (rand() > .5) box(c, x + rand()*34, y + 1, 12 + rand()*19, 1, "#deb281");
     }
+    y += height;
   }
-  box(c, 0, 117, 480, 14, "#3f5b50");
-  for (let x = -30; x < 510; x += 8) {
-    line(c, x, 101, x + 19, 126, "#759084");
-    line(c, x + 19, 101, x, 126, "#759084");
+  for (const side of [0,1]) {
+    const mirror = x => side ? 1-x : x;
+    const lane = [[0,.34],[.2,.34],[.2,.66],[0,.66]];
+    poly(c, lane.map(([x,y])=>project(mirror(x),y)), "#bb7659");
+    for (let i=0;i<3;i++) courtLine(c,mirror(lane[i][0]),lane[i][1],mirror(lane[i+1][0]),lane[i+1][1]);
+    const arc=(cx,rx,ry,from,to)=>courtArc(c,mirror(cx),.5,side ? -rx : rx,ry,from,to);
+    arc(.2,.063,.119,-Math.PI/2,Math.PI/2);
+    arc(.05,.042,.08,-Math.PI/2,Math.PI/2);
+    arc(.05,.251,.44,-Math.PI/2,Math.PI/2);
+    for(const y of [.06,.94]) courtLine(c,mirror(0),y,mirror(.05),y);
   }
-  for (let x = 0; x < 480; x += 54) box(c, x, 98, 2, 30, "#364e45");
-  box(c, 0, 101, 480, 2, "#3b5149");
-  box(c, 0, 126, 480, 3, "#344a41");
-  box(c, 0, 129, 480, 91, "#cc8c63");
-  for (let i = 0; i < 690; i++)
-    box(
-      c,
-      rand() * 480,
-      130 + rand() * 90,
-      1 + rand() * 3,
-      1,
-      rand() > 0.48 ? "#d89b70" : "#bf815d",
-    );
-  poly(
-    c,
-    [
-      [51, 133],
-      [428, 133],
-      [505, 211],
-      [-27, 211],
-    ],
-    "#d69b6e",
-  );
-  for (let y = 135; y < 212; y += 7) line(c, -15, y, 494, y, "#d4996e");
-  const white = "#f7daad";
-  line(c, 51, 133, 428, 133, white, 2);
-  line(c, 51, 133, -27, 211, white, 2);
-  line(c, 428, 133, 505, 211, white, 2);
-  line(c, -27, 211, 505, 211, white, 2);
-  line(c, 239, 133, 239, 211, white, 2);
-  ellipse(c, 239, 166, 29, 12, white, true);
-  poly(
-    c,
-    [
-      [24, 156],
-      [96, 156],
-      [82, 177],
-      [2, 177],
-    ],
-    "#b47254",
-  );
-  poly(
-    c,
-    [
-      [455, 156],
-      [383, 156],
-      [397, 177],
-      [479, 177],
-    ],
-    "#b47254",
-  );
-  line(c, 24, 156, 96, 156, white);
-  line(c, 96, 156, 82, 177, white);
-  line(c, 82, 177, 2, 177, white);
-  line(c, 455, 156, 383, 156, white);
-  line(c, 383, 156, 397, 177, white);
-  line(c, 397, 177, 479, 177, white);
-  ellipse(c, 90, 166, 14, 10, white, true);
-  ellipse(c, 390, 166, 14, 10, white, true);
-  for (const side of [0, 1])
-    for (let i = 0; i < 100; i++) {
-      const t = -1.27 + (i * 2.54) / 99;
-      const x = 15 + 125 * Math.cos(t),
-        y = 169 + 38 * Math.sin(t);
-      box(c, side ? 479 - x : x, y, 2, 1, white);
-    }
+  courtLine(c,.5,0,.5,1);
+  courtArc(c,.5,.5,.062,.12,0,Math.PI*2);
+  for(let i=0;i<4;i++) line(c,...edges[i],...edges[(i+1)%4],floorInk,2);
+  c.restore();
+  box(c, 0, 215, arenaWidth, 2, "#254247");
   return backdrop;
 }
-export function arena(canvas, match = null, progress = 1) {
-  if (canvas.width !== 480) canvas.width = 480;
-  if (canvas.height !== 220) canvas.height = 220;
+function basket(c, right) {
+  const d = right ? 1 : -1;
+  const [x,y]=project(right ? .953 : .047,.5);
+  const rim=y-32;
+  line(c,x+d*38,y+4,x+d*36,rim-13,"#293f47",4);
+  line(c,x+d*36,rim-13,x+d*9,rim-7,"#657782",3);
+  box(c,x+d*36-4,y-15,9,20,"#284e52");
+  const bx=x+d*7;
+  const panel=[[bx-4,rim-17],[bx+4,rim-23],[bx+4,rim-6],[bx-4,rim]];
+  poly(c,panel,"#bed4d2");
+  for(let i=0;i<4;i++) line(c,...panel[i],...panel[(i+1)%4],"#eff2db");
+  line(c,x-4,rim+1,x-2,rim+6,"#fff4d4");
+  line(c,x+4,rim+1,x+2,rim+6,"#fff4d4");
+  box(c,x-2,rim+6,5,1,"#eee2bc");
+  ellipse(c,x,rim,5,2,"#9d482e",true);
+  box(c,x-4,rim-1,9,1,"#ff9752");
+}
+
+const demoPlayers = [
+  [.59,.48],[.70,.17],[.66,.81],[.80,.31],[.84,.72],
+  [.64,.47],[.75,.23],[.72,.75],[.84,.40],[.89,.66],
+].map(([x,y], i) => ({x,y,id:i,side:i<5?0:1,role:i===0?"shooter":"teammate"}));
+const demoFrame = {players:demoPlayers,ball:{x:.605,y:.49,z:.068},phase:"set"};
+
+export function arena(canvas, match = null, progress = 1, options = {}) {
+  if (canvas.width !== viewWidth) canvas.width = viewWidth;
+  if (canvas.height !== viewHeight) canvas.height = viewHeight;
   const c = canvas.getContext("2d");
   c.imageSmoothingEnabled = false;
-  c.drawImage(background(), 0, 0);
-  const event = match?.last || {},
-    index = match
-      ? hash([match.quarter, match.clock, match.score, event.text].join("|"))
-      : 83;
-  const pos = [
-    [110, 152],
-    [172, 165],
-    [99, 189],
-    [206, 142],
-    [240, 188],
-    [310, 152],
-    [365, 178],
-    [266, 164],
-    [326, 194],
-    [385, 146],
-  ];
-  const moving = rng(index),
-    side = event.side ?? match?.ball;
-  const locate = (id, which) => {
-    const slot = id ? match?.active?.[which]?.indexOf(id) : -1;
-    return slot >= 0 ? which * 5 + slot : -1;
-  };
-  const action = locate(event.playerId, side),
-    passer = locate(event.assistId, side),
-    defender = locate(event.defenderId, 1 - side),
-    board = locate(event.rebounderId, event.reboundSide);
-  const right = side === 0,
-    rimX = right ? 461 : 17,
-    dir = right ? 1 : -1;
-  const shot = ["make", "miss", "free", "block", "offReb"].includes(event.type);
-  const passEnd = passer >= 0 ? 0.24 : 0,
-    releaseEnd = board >= 0 ? 0.68 : 0.85;
-  const shootTime = Math.max(
-    0,
-    Math.min(1, (progress - passEnd) / (releaseEnd - passEnd)),
-  );
-  const returnTime = Math.max(0, (progress - releaseEnd) / (1 - releaseEnd));
-  const spacing = [
-    [285, 172],
-    [335, 146],
-    [354, 194],
-    [393, 153],
-    [412, 180],
-  ];
-  const athletes = pos.map(([startX, startY], i) => {
-    const attack = side === Math.floor(i / 5);
-    let x = startX,
-      y = startY;
-    if (match) {
-      [x, y] = spacing[i % 5];
-      if (!attack) {
-        x += 11;
-        y += 5;
-      }
-      if (side === 1) x = 480 - x;
-      if (i === action) {
-        const releaseSpot = {
-          threePoint: 318,
-          midrange: 375,
-          post: 420,
-          inside: 428,
-          layup: 433,
-          dunk: 444,
-        }[event.shotType];
-        const distance = event.type === "free" ? 389 : releaseSpot;
-        if (distance) x = right ? distance : 480 - distance;
-        if (["dunk", "layup"].includes(event.shotType))
-          x += dir * Math.sin(shootTime * Math.PI) * 7;
-      }
-      if (i === board && returnTime > 0) x += (rimX - x) * 0.24 * returnTime;
-    }
-    return {
-      x: x + Math.floor(moving() * 15 - 7),
-      y: y + Math.floor(moving() * 5 - 2),
-      i,
-    };
-  });
-  athletes
-    .sort((a, b) => a.y - b.y)
-    .forEach(({ x, y, i }) => {
-      ellipse(c, x + 3, y, 9, 2, "#ac795c");
-      const teamIndex = Math.floor(i / 5),
-        id = match?.active?.[teamIndex]?.[i % 5];
-      const identity = match?.sides?.[teamIndex]?.find(
-        (p) => p.id === id,
-      )?.identityId;
-      let motion = teamIndex === side ? "idle" : "defend",
-        lift = 0;
-      if (i === action && shot && progress >= passEnd) {
-        motion = event.shotType === "dunk" ? "dunk" : "shoot";
-        if (event.type !== "free")
-          lift = Math.sin(Math.PI * shootTime) * (motion === "dunk" ? 12 : 5);
-        if (event.points > 0 && progress > 0.9) motion = "celebrate";
-      } else if (i === passer && progress < passEnd) motion = "pass";
-      if (i === board && returnTime > 0) {
-        motion = "rebound";
-        lift = Math.sin(Math.PI * returnTime) * 6;
-      }
-      if (i === defender && event.type === "block") {
-        motion = "block";
-        lift = Math.sin(Math.PI * shootTime) * 7;
-      }
-      if (i === defender && event.type === "steal") motion = "steal";
-      sprite(
-        c,
-        x,
-        y - lift,
-        identity ?? 22 + i,
-        i < 5 ? "#297967" : "#be5544",
-        (i + Math.floor(progress * 4)) % 3,
-        1,
-        match ? motion : "idle",
-        match ? (teamIndex === side ? dir : -dir) : 1,
-      );
-    });
-  const at = (index) => athletes.find((a) => a.i === index);
-  const carrier =
-    at(action) ??
-    at(match ? (match.ball === 0 ? 0 : 5) : index % 10) ??
-    athletes[0];
-  const hand = (athlete) => ({ x: athlete.x + dir * 6, y: athlete.y - 17 });
-  const holder = hand(carrier),
-    assistant = at(passer),
-    rebounder = at(board),
-    guard = at(defender);
-  const rim = { x: rimX, y: 119 };
-  const arc = (from, to, t, height) => ({
-    x: from.x + (to.x - from.x) * t,
-    y: from.y + (to.y - from.y) * t - Math.sin(Math.PI * t) * height,
-  });
-  let ball = holder;
-  if (assistant && progress < passEnd)
-    ball = arc(hand(assistant), holder, progress / passEnd, 5);
-  else if (match && shot) {
-    const destination =
-      event.type === "block" && guard ? { x: guard.x, y: guard.y - 26 } : rim;
-    if (progress <= releaseEnd)
-      ball = arc(
-        holder,
-        destination,
-        shootTime,
-        event.shotType === "dunk" ? 8 : 34,
-      );
-    else if (rebounder) ball = arc(destination, hand(rebounder), returnTime, 9);
-    else
-      ball = {
-        x: destination.x,
-        y: destination.y + (event.points > 0 ? 7 : 1) * returnTime,
-      };
-  } else if (match && event.type === "steal" && guard)
-    ball = arc(holder, hand(guard), progress, 3);
-  else if (match)
-    ball = { x: holder.x, y: holder.y + Math.sin(Math.PI * progress) * 13 };
-  const bx = ball.x,
-    by = ball.y;
-  hoop(c, 17, 115, 0.85);
-  hoop(c, 461, 115, 0.85);
-  ellipse(c, bx, by, 3, 3, "#793c2e");
-  box(c, bx - 1, by - 2, 3, 3, "#f3944f");
+  const event = match?.last;
+  const reduced = options.reducedMotion ?? globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const previous = match?.events?.at(-2);
+  const frame = event ? courtFrame(event, reduced ? 1 : progress,
+    previous?.quarter === event.quarter ? previous : undefined) : demoFrame;
+  const side = event?.side === 1 ? 1 : 0;
+  const switchedEnds = (event?.quarter ?? match?.quarter) >= 3;
+  const worldX = x => switchedEnds ? 1 - x : x;
+  const ballPoint = project(worldX(frame.ball.x),frame.ball.y);
+  const halfCenter = project(worldX(side ? .24 : .76), .5)[0];
+  const focus = Math.max(ballPoint[0]-150, Math.min(ballPoint[0]+150, halfCenter*.78 + ballPoint[0]*.22));
+  const target = Math.max(0, Math.min(arenaWidth-viewWidth, focus - viewWidth/2));
+  const time = options.time ?? performance.now();
+  let camera = options.camera ?? cameraStates.get(canvas);
+  if (!camera) { camera={}; cameraStates.set(canvas,camera); }
+  const elapsed = Math.max(0, time - (camera.time ?? time));
+  camera.x = reduced || !Number.isFinite(camera.x) ? target :
+    camera.x + (target-camera.x)*(1-Math.exp(-elapsed/165));
+  camera.time = time;
+  const offset = Math.round(camera.x);
+  c.drawImage(background(),offset,0,viewWidth,viewHeight,0,0,viewWidth,viewHeight);
+  c.save();
+  c.translate(-offset,0);
+  for (const fan of spectators) {
+    if (fan.x + 6 < offset || fan.x > offset + viewWidth) continue;
+    const wave = (time / 1000 + fan.x * .014 + fan.y * .07) % 2.6;
+    const lift = !reduced && wave < .55 ? 1 : 0;
+    fanSprite(c,fan.x,fan.y-lift,fan.shirt,fan.face);
+  }
+  const items = frame.players.map(p=>({depth:p.y,p}));
+  for(const right of [false,true]) items.push({depth:.5,right});
+  items.sort((a,b)=>a.depth-b.depth);
+  for (const item of items) {
+    if (!item.p) { basket(c,item.right); continue; }
+    const p=item.p,[x,y]=project(worldX(p.x),p.y),size=.84 + p.y*.27;
+    const seed=match?.sides?.[p.side]?.find(v=>v.id===p.id)?.identityId ?? p.id;
+    const action=p.role==="shooter" && ["shot","freeThrow"].includes(frame.phase);
+    const motion=action ? event?.shotType==="dunk" ? "dunk" : "shoot" :
+      p.role==="passer" && frame.phase==="pass" ? "pass" :
+      p.role==="rebounder" && frame.phase==="rebound" ? "rebound" :
+      p.pose ?? (p.side!==side ? "defend" : "idle");
+    ellipse(c,x+2,y,7,2,"#ac845f");
+    const lift=action && !reduced && frame.phase==="shot" ? Math.sin(progress*Math.PI)*5 : 0;
+    sprite(c,x,y-lift,seed,p.side===0?"#177769":"#af4241",
+      !reduced && event && motion!=="screen" ? Math.floor(progress*(motion==="sprint"?21:8))%3 : 0,size,motion,(p.side===0?1:-1)*(switchedEnds?-1:1));
+  }
+  const [bx,ground]=ballPoint, by=ground-frame.ball.z*200;
+  ellipse(c,bx,by,4,4,"#532e26");
+  ellipse(c,bx,by-1,3,2,"#ff9a46");
+  line(c,bx-2,by-2,bx+2,by+1,"#a54e2d");
+  box(c,bx-2,by-2,2,1,"#ffce75");
+  c.restore();
 }
 export function portrait(canvas, seed, jersey) {
   canvas.width = 42;

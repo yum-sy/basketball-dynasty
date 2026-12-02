@@ -45,7 +45,7 @@ self.addEventListener('activate', event => {
     await self.clients.claim();
     for (const tab of await self.clients.matchAll({type:'window'})) {
       const params = new URL(tab.url).searchParams;
-      if ((params.has('settings') || params.get('play') === 'clubhouse') && tab.url.startsWith(self.registration.scope)) void tab.navigate(tab.url).catch(() => {});
+      if ((params.has('settings') || ['clubhouse','broadcast'].includes(params.get('play'))) && tab.url.startsWith(self.registration.scope)) void tab.navigate(tab.url).catch(() => {});
     }
   })());
 });
