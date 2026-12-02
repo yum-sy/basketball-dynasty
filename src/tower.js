@@ -14,10 +14,12 @@ export function towerPaths(records) {
     titles.push(row.year);
     byFranchise.set(row.team, titles);
   }
+  // Three championships within nine seasons also admits dynasties with a short rebuilding interval.
+  const dynastyWindow = 9;
   const dynasties = champions.filter(row => {
     const titles = byFranchise.get(row.team);
-    return titles.some(start => start <= row.year && row.year < start + 8 &&
-      titles.filter(year => year >= start && year < start + 8).length >= 3);
+    return titles.some(start => start <= row.year && row.year < start + dynastyWindow &&
+      titles.filter(year => year >= start && year < start + dynastyWindow).length >= 3);
   });
   const elite = champions.slice(0, Math.max(1, Math.ceil(champions.length / 10)));
   // The last gate draws from the best regular-season records among title-winning teams.
