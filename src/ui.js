@@ -1331,11 +1331,38 @@ function openCapsule(index, all = false) {
     .querySelector('.recruitTray [aria-pressed="true"]')
     ?.focus({ preventScroll: true });
 }
+const capsuleGrades = {
+  common:["일반급","Common"], bench:["벤치급","Bench"], rotation:["로테이션급","Rotation"],
+  starter:["주전급","Starter"], allStar:["올스타급","All-Star"], superstar:["슈퍼스타급","Superstar"],
+  mvp:["MVP","MVP"], hall:["명예의 전당","Hall of Fame"]
+};
+function capsuleGrade(p){
+  const awards=p.awards??[];
+  if(p.legendary || awards.includes("hof"))return "hall";
+  if(awards.includes("mvp"))return "mvp";
+  if(p.ovr>=90 || awards.includes("finalsMVP"))return "superstar";
+  if(p.ovr>=85 || awards.includes("allStar"))return "allStar";
+  if(p.ovr>=75)return "starter";
+  if(p.ovr>=68)return "rotation";
+  return p.ovr>=60?"bench":"common";
+}
+function capsuleStage(p){
+  return p.version==="STANDARD"?scoutingText("일반 시즌","Standard season"):localize(versionName[p.version]??p.version);
+}
+const scoutingGroups=[
+  ["득점","Scoring",data.attributes.slice(0,6)],
+  ["플레이메이킹","Playmaking",data.attributes.slice(6,9)],
+  ["수비","Defense",data.attributes.slice(9,13)],
+  ["리바운드","Rebounding",data.attributes.slice(13,15)],
+  ["신체·경기 이해","Physical & IQ",data.attributes.slice(15,20)],
+  ["성장·컨디션","Development & fitness",data.attributes.slice(20)]
+];
 function pendingMachine(tray) {
   const pills = tray.slots
     .map((slot, i) => {
       const current = slot === tray.selected,
         open = tray.opened.includes(slot);
+      const player=state.pending[i], grade=capsuleGrade(player);
       const guarantee =
         tray.size === 10 && slot >= 9
           ? localize(slot === 9 ? "루키 보장" : "전성기 보장")
@@ -1343,14 +1370,14 @@ function pendingMachine(tray) {
       const label =
         (getLanguage() === "en" ? "Capsule " + slot : slot + "번 캡슐") +
         (open ? " · " + localize(state.pending[i].name) : "") +
-        (guarantee ? " · " + guarantee : "");
+        " · "+scoutingText(...capsuleGrades[grade])+" · "+capsuleStage(player)+(guarantee ? " · " + guarantee : "");
       return btn(
         "reveal",
         '<i class="miniEgg" aria-hidden="true"></i><span>' +
           String(slot).padStart(2, "0") +
           "</span>",
         "traySlot" + (open ? " isOpen" : "") + (current ? " selected" : ""),
-        'data-index="' +
+        'data-grade="'+grade+'" data-version="'+h(player.version)+'" data-index="' +
           i +
           '" aria-label="' +
           h(label) +
@@ -1421,46 +1448,24 @@ function results(tray) {
       );
     })
     .join("");
-  const stats = [
-    ["insideScoring", "마무리", "Finishing"],
-    ["threePoint", "외곽슛", "Three-point shot"],
-    ["passing", "패스", "Passing"],
-    ["perimeterDefense", "외곽 수비", "Perimeter defense"],
-    ["defensiveRebound", "수비 리바운드", "Def. rebounding"],
-    ["speed", "속도", "Speed"],
-  ]
-    .map(([key, ko, en]) => {
-      const value = p.attributes?.[key];
-      return (
-        '<div class="scoutStat"><span>' +
-        scoutingText(ko, en) +
-        "</span><b>" +
-        num(value) +
-        '</b><i aria-hidden="true"><em style="width:' +
-        Math.max(0, Math.min(100, Number(value) || 0)) +
-        '%"></em></i></div>'
-      );
-    })
-    .join("");
-  const details =
-    '<details class="scoutDetails"><summary>' +
-    scoutingText("상세 스카우팅 기록", "Full scouting report") +
-    "</summary>" +
-    list("나이 / 신장", num(p.age) + " / " + num(p.height) + " cm") +
-    (p.styles?.length
-      ? list("플레이 스타일", p.styles.map((k) => localize(k)).join(", "))
-      : "") +
-    (p.awards?.length
-      ? list("수상", p.awards.map((k) => localize(k)).join(", "))
-      : "") +
-    (p.legendary
-      ? list("명예의 전당", p.passive?.name ?? p.passive ?? "헌액")
-      : "") +
-    Object.entries(p.attributes ?? {})
-      .map(([key, v]) => list(attrNames[key] ?? key, num(v)))
-      .join("") +
-    evidenceDetails(p) +
-    "</details>";
+  const grade=capsuleGrade(p), gradeLabel=scoutingText(...capsuleGrades[grade]);
+  const ratings=p.attributes??{};
+  const best=keys=>keys.filter(k=>Number.isFinite(ratings[k])).sort((a,b)=>ratings[b]-ratings[a]);
+  const strengths=best(data.attributes.slice(0,20)).slice(0,2);
+  // Use the player's strongest skill in each area so a center's blocks and a
+  // guard's perimeter defense are both legible on the same compact report.
+  const headline=[
+    ["insideScoring","driving","postScoring"],["threePoint","midrange","freeThrow"],
+    scoutingGroups[1][2],scoutingGroups[2][2],scoutingGroups[3][2],scoutingGroups[4][2]
+  ].map(keys=>best(keys)[0]).filter(Boolean);
+  const stats=headline.map(key=>`<div class="scoutStat"><span>${h(localize(attrNames[key]))}</span><b>${num(ratings[key])}</b><i aria-hidden="true"><em style="width:${Math.min(100,Math.max(0,ratings[key]))}%"></em></i></div>`).join("");
+  const details='<details class="scoutDetails"><summary>'+
+    scoutingText("상세 능력치","Detailed ratings")+" · "+Object.keys(ratings).length+"</summary>"+
+    scoutingGroups.map(([ko,en,keys])=>`<section class="scoutGroup"><h4>${scoutingText(ko,en)}</h4>${keys.filter(k=>Number.isFinite(ratings[k])).map(k=>list(attrNames[k],num(ratings[k]))).join("")}</section>`).join("")+
+    list("나이 / 신장", num(p.age)+" / "+num(p.height)+" cm")+
+    (p.styles?.length?list("플레이 스타일",p.styles.map(k=>localize(k)).join(", ")):"")+
+    (p.awards?.length?list("수상",p.awards.map(k=>localize(k)).join(", ")):"")+
+    (p.legendary?list("명예의 전당",p.passive?.name??p.passive??"헌액"):"")+evidenceDetails(p)+"</details>";
   const actions = (
     owned
       ? [
@@ -1506,19 +1511,19 @@ function results(tray) {
   tray.animate = false;
   const shell =
     '<div class="shellStage" aria-hidden="true"><div class="capsuleHalf capTop"></div><div class="capsuleHalf capBottom"></div></div>';
-  const version = localize(versionName[p.version] ?? p.version);
+  const version = capsuleStage(p);
   const seasonTags = [localize(teamLabel(p.team)), p.year, localize(p.pos)]
     .map((t) => "<span>" + h(t) + "</span>")
     .join("");
   return (
     '<article class="scoutSheet ' +
     (animate ? "unseal" : "") +
-    '" data-version="' +
+    '" data-grade="'+grade+'" data-version="' +
     h(p.version) +
     '">' +
     shell +
     '<div class="scoutPaper"><div class="scoutHeading"><span>' +
-    scoutingText("스카우팅 보고서", "Scouting report") +
+    '<i class="gradeSwatch" aria-hidden="true"></i>' + h(gradeLabel) +
     "</span><b>" +
     h(version) +
     "</b></div>" +
@@ -1533,6 +1538,7 @@ function results(tray) {
     "</small><strong>" +
     num(p.ovr) +
     "</strong></div></div>" +
+    (strengths.length?'<div class="scoutStrength"><b>'+scoutingText('강점','Strengths')+'</b> '+strengths.map(k=>h(localize(attrNames[k]))+' '+num(ratings[k])).join(' · ')+'</div>':'')+
     '<div class="scoutStats">' +
     stats +
     "</div>" +
