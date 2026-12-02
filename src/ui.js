@@ -1,4 +1,4 @@
-import {currentTax,fanMetrics} from './finance.js';
+import { currentTax, fanMetrics } from "./finance.js";
 import {
   modeName,
   phaseName,
@@ -18,6 +18,7 @@ import {
   inheritancePreview,
 } from "./game.js";
 import * as data from "./data.js";
+import { franchiseMilestones } from "./milestones.js";
 import { specialOptions } from "./special.js";
 import { load, save, exportSave, importSave } from "./storage.js";
 import { playSound, getVolume, setVolume } from "./audio.js";
@@ -33,7 +34,7 @@ const h = (value) =>
       ],
   );
 const num = (value) =>
-  Number.isFinite(Number(value))
+  value != null && value !== "" && Number.isFinite(Number(value))
     ? Number(value).toLocaleString("ko-KR", { maximumFractionDigits: 2 })
     : "—";
 const teamLabel = (t) => cities[t] ?? String(t ?? "—");
@@ -461,6 +462,62 @@ function playerArchive() {
       )}</tbody></table></div><div class="controls space">${btn("archivePrev", "이전", "compact", offset ? "" : "disabled")}<small>${matches.length ? offset + 1 : 0}–${Math.min(matches.length, offset + 30)}</small>${btn("archiveNext", "다음", "compact", offset + 30 < matches.length ? "" : "disabled")}</div>`,
   );
 }
+function evidenceDetails(player) {
+  const details = data.seasonDetailsFor(player.sourceSeasonId ?? player.id);
+  const tendencies = player.tendencies ?? {};
+  const tendencyLabels = {
+    usage: "공격 관여",
+    threePoint: "3점 비중",
+    driving: "돌파",
+    post: "포스트업",
+    passing: "패스",
+    offBall: "오프볼",
+    screen: "스크린",
+    defensiveAggression: "수비 적극성",
+    reboundingAggression: "리바운드 적극성",
+    transition: "속공",
+    clutch: "클러치",
+  };
+  let content = Object.keys(tendencies).length
+    ? `<details><summary>게임 행동 성향</summary><p class="small">${player.tendencyProvenance === "ESTIMATED" ? "시즌 기록과 역할을 바탕으로 추정한 게임 수치입니다." : "생성 선수의 게임 수치입니다."}</p>${Object.entries(
+        tendencies,
+      )
+        .map(([k, v]) => list(tendencyLabels[k] ?? k, num(v * 100) + " / 100"))
+        .join("")}</details>`
+    : "";
+  if (!details) return content;
+  const asPercent = (n, m = 1) => (Number.isFinite(n) ? num(n * m) + "%" : "—");
+  const advanced = details.advanced,
+    shoot = details.shooting,
+    pbp = details.playByPlay;
+  const rows = [
+    ["선수 효율 지수 (PER)", num(advanced?.per)],
+    ["트루 슈팅 (TS%)", asPercent(advanced?.ts_percent, 100)],
+    ["사용률 (USG%)", asPercent(advanced?.usg_percent)],
+    [
+      "평균 슛 거리",
+      Number.isFinite(shoot?.avg_dist_fga)
+        ? num(shoot.avg_dist_fga) + " ft"
+        : "—",
+    ],
+    [
+      "골밑 0–3 ft 시도 비중",
+      asPercent(shoot?.percent_fga_from_x0_3_range, 100),
+    ],
+    ["코트 위 100포제션당 득실차", num(pbp?.on_court_plus_minus_per_100_poss)],
+  ];
+  if (pbp)
+    for (const pos of data.positions)
+      rows.push([
+        pos + " 출전 비중",
+        asPercent(pbp[pos.toLowerCase() + "_percent"]),
+      ]);
+  return (
+    content +
+    `<details><summary>역사적 시즌 기록</summary><p class="small">수집된 원본 통계 · 자료가 없는 항목은 —로 표시합니다.</p>${rows.map(([key, val]) => list(key, val)).join("")}</details>`
+  );
+}
+
 function archiveDetail(id) {
   const p = data.players.find((p) => p.id === id);
   if (!p) return;
@@ -470,7 +527,9 @@ function archiveDetail(id) {
       p.attributes ?? {},
     )
       .map(([k, v]) => list(attrNames[k] ?? k, num(v)))
-      .join("")}</details>${btn("archive", "도감으로 돌아가기")}`,
+      .join(
+        "",
+      )}</details>${evidenceDetails(p)}${btn("archive", "도감으로 돌아가기")}`,
   );
 }
 function emergencyEditor() {
@@ -557,7 +616,7 @@ function playerDetail(id) {
       )
         .map(([k, v]) => list(attrNames[k] ?? k, num(v)))
         .join("") || "<p>개별 능력치 기록이 없습니다.</p>"
-    }</details>${isCareer() && !state.match ? btn("releaseEdit", "선수 방출", "danger", `data-id="${h(p.id)}"`) : ""}${isCareer() && state.phase === "offseason" && p.years === 1 ? field("재계약 기간", "renewYears", select(["1", "2", "3", "4"], "2")) + btn("renew", "재계약", "primary", `data-id="${h(p.id)}"`) : ""}`,
+    }</details>${evidenceDetails(p)}${isCareer() && !state.match ? btn("releaseEdit", "선수 방출", "danger", `data-id="${h(p.id)}"`) : ""}${isCareer() && state.phase === "offseason" && p.years === 1 ? field("재계약 기간", "renewYears", select(["1", "2", "3", "4"], "2")) + btn("renew", "재계약", "primary", `data-id="${h(p.id)}"`) : ""}`,
   );
 }
 function rotationEditor(id = state.roster[0]?.id) {
@@ -688,12 +747,27 @@ function trainingScreen() {
         .join(""),
   );
 }
-function financePanel(){
-  const f=fanMetrics(state),rows=state.finance??{};
-  const categories={tickets:'입장권',merchandise:'굿즈',broadcast:'중계권',sponsor:'후원',performance:'성적 보상',salary:'연봉',tax:'사치세'};
-  return panel('시즌 수입·지출',list('팬 규모 지수',num(f.market))+
-    list('구단 명성',num(f.prestige))+list('스타 선수',num(f.stars)+'명')+
-    Object.entries(categories).map(([k,label])=>list(label,num(rows[k]??0)+' M')).join(''));
+function financePanel() {
+  const f = fanMetrics(state),
+    rows = state.finance ?? {};
+  const categories = {
+    tickets: "입장권",
+    merchandise: "굿즈",
+    broadcast: "중계권",
+    sponsor: "후원",
+    performance: "성적 보상",
+    salary: "연봉",
+    tax: "사치세",
+  };
+  return panel(
+    "시즌 수입·지출",
+    list("팬 규모 지수", num(f.market)) +
+      list("구단 명성", num(f.prestige)) +
+      list("스타 선수", num(f.stars) + "명") +
+      Object.entries(categories)
+        .map(([k, label]) => list(label, num(rows[k] ?? 0) + " M"))
+        .join(""),
+  );
 }
 function clubScreen() {
   const payroll = state.roster.reduce((n, p) => n + p.salary, 0);
@@ -705,7 +779,7 @@ function clubScreen() {
     offense: "공격 코치",
     defense: "수비 코치",
   };
-  return `<div class="metrics">${metric("운영 자금", num(state.money) + " M")}${metric("총 연봉", num(payroll) + " M")}${metric("샐러리캡", num(rules.cap) + " M")}${metric("연간 사치세", num(currentTax(state,payroll)) + " M")}${metric("팬 지지", num(state.fans))}</div><div class="two space">${[
+  return `<div class="metrics">${metric("운영 자금", num(state.money) + " M")}${metric("총 연봉", num(payroll) + " M")}${metric("샐러리캡", num(rules.cap) + " M")}${metric("연간 사치세", num(currentTax(state, payroll)) + " M")}${metric("팬 지지", num(state.fans))}</div><div class="two space">${[
     state.buildings,
     state.coaches,
   ]
@@ -749,6 +823,74 @@ function eventPanel() {
       "</div>",
   );
 }
+let awardYear = null,
+  milestoneTeam = "";
+function awardsPanel() {
+  const all = state.seasons.map((s) => s.awards).filter(Boolean);
+  if (
+    state.seasonAwards &&
+    !all.some((a) => a.season === state.seasonAwards.season)
+  )
+    all.push(state.seasonAwards);
+  if (!all.length) return "";
+  const years = all.map((a) => String(a.season)).reverse();
+  if (!years.includes(awardYear)) awardYear = years[0];
+  const a = all.find((x) => String(x.season) === awardYear);
+  const sources = {
+    BOX_SCORE: "경기 박스 스코어",
+    BOX_SCORE_AND_PROJECTION: "박스 스코어 + AI 시즌 추정",
+    SERIES_PROJECTION: "AI 시리즈 추정",
+  };
+  function recipient(label, p) {
+    if (!p) return "";
+    const stats = p.perGame;
+    const line = stats
+      ? " · 팀 경기당 " +
+        num(stats.pts) +
+        "득점 / " +
+        num(stats.reb) +
+        "리바운드 / " +
+        num(stats.ast) +
+        "도움"
+      : "";
+    return `<div class="lineItem"><span>${h(label)}</span><span><b>${h(p.name)} · ${h(teamLabel(p.team))}</b><br><small>${h(sources[p.source] ?? p.source)}${h(line)}</small></span></div>`;
+  }
+  const awards = {
+    mvp: "MVP",
+    dpoy: "올해의 수비수",
+    rookie: "신인상",
+    sixth: "식스맨",
+    improved: "기량발전상",
+    finalsMvp: "파이널 MVP",
+  };
+  const teams = [
+    ["올 리그 팀", a.allLeague],
+    ["올스타", a.allStars],
+  ]
+    .map(([label, rows]) =>
+      rows?.length
+        ? `<details><summary>${label} · ${rows.length}명</summary>${rows.map((p) => recipient(p.pos, p)).join("")}</details>`
+        : "",
+    )
+    .join("");
+  return panel(
+    "시즌 시상식",
+    field(
+      "시즌",
+      "awardYear",
+      select(
+        years,
+        awardYear,
+        Object.fromEntries(years.map((y) => [y, seasonLabel(Number(y))])),
+      ),
+    ) +
+      Object.entries(awards)
+        .map(([k, l]) => recipient(l, a[k]))
+        .join("") +
+      teams,
+  );
+}
+
 function recordsScreen() {
   const news = state.news?.length
     ? panel(
@@ -761,6 +903,7 @@ function recordsScreen() {
       )
     : "";
   return (
+    awardsPanel() +
     news +
     `<div class="two">${panel(
       "경기 기록",
@@ -804,12 +947,34 @@ function recordsScreen() {
   );
 }
 function achievementsScreen() {
+  const team = milestoneTeam || state.team;
+  const offers = franchiseMilestones.filter((m) => m.team === team);
+  const catalog =
+    field("프랜차이즈", "milestoneTeam", select(data.teams, team, cities)) +
+    offers
+      .map(
+        (m) =>
+          '<div class="lineItem"><div><b>' +
+          h(m.name) +
+          '</b><p class="small">' +
+          h(m.description) +
+          "</p></div><small>" +
+          h(
+            state.achievements.includes(m.name)
+              ? "달성"
+              : "보상 " + m.coins + "코인",
+          ) +
+          "</small></div>",
+      )
+      .join("");
   return (
+    panel("프랜차이즈 도전", catalog) +
     panel(
       "달성한 업적",
       state.achievements.map((x) => list("★", x)).join("") ||
         "<p>첫 승리와 리그 우승에 도전하세요.</p>",
-    ) + eventPanel()
+    ) +
+    eventPanel()
   );
 }
 function poolOptions() {
@@ -1521,6 +1686,14 @@ $("settings").onclick = settings;
 document.addEventListener("change", async (e) => {
   const el = e.target;
   try {
+    if (el.id === "awardYear") {
+      awardYear = el.value;
+      render();
+    }
+    if (el.id === "milestoneTeam") {
+      milestoneTeam = el.value;
+      render();
+    }
     if (el.id === "machine") {
       machine = el.value;
       filters = [];
