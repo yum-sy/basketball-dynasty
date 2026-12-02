@@ -23,7 +23,7 @@ const metric=(label,value)=>`<div class="metric"><small>${h(label)}</small><b>${
 const list=(label,value)=>`<div class="lineItem"><span>${h(label)}</span><b>${h(value)}</b></div>`;
 const link=(page,label)=>`<a class="button" href="#${state.mode}/${page}">${h(label)}</a>`;
 const pending=()=>state?.pending?.length||0;
-let state=null,saves={},page='home',busy=false,timer=null,toastTimer,watch='FAST',clutch=false,filters=[],machine='general',machineTeam='',probSearch='',slot='normal';
+let state=null,saves={},page='home',busy=false,timer=null,toastTimer,watch='FAST',clutch=false,filters=[],machine='general',machineTeam='',probSearch='',slot='normal',probPage=0,probView='identity',oddsCache=null;
 let reduced=false;try{reduced=localStorage.getItem('bd-reduced')==='1'||matchMedia('(prefers-reduced-motion: reduce)').matches;}catch{}
 document.body.classList.toggle('reduced',reduced);
 const isCareer=()=>state?.mode==='career';
@@ -87,7 +87,7 @@ function playerOptions(){return state.roster.map(p=>`<option value="${h(p.id)}">
 function rewardPanel(){
   const r=state.reward;
   const boostLabels={season:'상대 시즌 집중 ×5',starter:'주전급 집중 ×5',prime:'전성기 집중 ×10',allStar:'올스타 집중 ×15',legend:'명예의 전당 집중 ×20',mvp:'MVP 집중 ×30'};
-  return `<div class="panel pending"><h3>${r.won?'승리 보상':'경기 보상'}</h3><p>${h(teamLabel(r.team))} ${h(boostLabels[r.boost]??'')}</p>${r.won&&!r.tower?field('성장 대상','rewardId',playerOptions()):''}<div class="actions space">${!r.tower?btn('reward','상대 구단 영입','primary','data-choice="draw"'):''}${r.won?(r.tower?'':btn('reward','선수 강화','','data-choice="growth"'))+btn('reward','회복 및 치료','','data-choice="recover"'):''}</div></div>`;
+  return `<div class="panel pending"><h3>${r.won?'승리 보상':'경기 보상'}</h3><p>${h(teamLabel(r.team))} ${h(boostLabels[r.boost]??'')}</p>${r.won&&!r.tower?field('성장 대상','rewardId',playerOptions()):''}<div class="actions space">${!r.tower?btn('reward','상대 구단 영입','primary','data-choice="draw"')+btn('prob','실제 확률 보기'):''}${r.won?(r.tower?'':btn('reward','선수 강화','','data-choice="growth"'))+btn('reward','회복 및 치료','','data-choice="recover"'):''}</div></div>`;
 }
 function clockLabel(sec){sec=Math.max(0,Math.round(Number(sec)||0));return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');}
 function possessionPanel(m){
@@ -157,13 +157,41 @@ function gachaScreen(){
   let invalid='';try{for(const version of ['ROOKIE','PRIME'])data.preview({...opts,version});}catch(e){invalid=e.message;}
   return panel('캡슐 영입 센터',`<div class="machineWrap"><div class="machine"><canvas data-machine aria-label="레트로 캡슐 머신"></canvas></div><div>${field('머신 선택','machine',select(Object.keys(machineLabels).filter(k=>k!=='special'||state.achievements.includes('리그 우승')),machine,machineLabels))}${machine==='franchise'?field('프랜차이즈','machineTeam',select(data.teams,machineTeam,cities)):''}${machine!=='general'?`<details ${filters.length?'open':''}><summary>확률 강화 필터 · ${filters.length}개 선택</summary><p class="small">일치하는 조건마다 가중치 ×2.5</p><div class="chips">${data.filterCatalog.map(f=>`<label><input type="checkbox" data-filter="${h(f.id)}" ${filters.includes(f.id)?'checked':''}> ${h(f.label)} +${f.cost}</label>`).join('')}</div></details>`:''}<div class="actions space">${btn('draw',`1회 · ${cost}코인`,'primary',`data-count="1" ${state.coins<cost?'disabled':''}`)}${btn('draw',`10회 · ${cost*10}코인`,'',`data-count="10" ${state.coins<cost*10||invalid?'disabled':''}`)}${btn('prob','실제 확률 보기')}</div><p class="small space">${invalid?h('10회 불가 · '+invalid):'10회 영입 시 9번째 루키, 10번째 전성기 버전 보장'}</p></div></div>`);
 }
+function oddsReport(opts) {
+  const key=JSON.stringify([opts.machine,opts.team,opts.filters,opts.version,opts.boost,opts.year,state.team,state.special?.theme]);
+  if(oddsCache?.key===key)return oddsCache;
+  const rows=data.preview(opts);
+  const base=opts.filters?.length?data.preview({...opts,filters:[]}):rows;
+  const before=new Map(base.map(r=>[r.player.id,r.probability]));
+  const identities=new Map(),shares={},all=new Set();
+  const filterSet=data.filterCatalog.filter(f=>opts.filters?.includes(f.id));
+  const matched=[0,0,0],seasons=[];
+  for(const {player,probability} of rows){
+    const n=filterSet.filter(f=>f.matches(player)).length;
+    matched[n===filterSet.length?2:n?1:0]+=probability;
+    if(n===filterSet.length)all.add(player.identityId);
+    shares[player.version]=(shares[player.version]??0)+probability;
+    const prior=before.get(player.id)??0;
+    const identity=identities.get(player.identityId)??{name:player.name,label:player.name,p:0,b:0};
+    identity.p+=probability;identity.b+=prior;identities.set(player.identityId,identity);
+    seasons.push({name:player.name,label:player.name+' · '+player.year+' '+versionName[player.version],p:probability,b:prior});
+  }
+  const order=(a,b)=>b.p-a.p||a.label.localeCompare(b.label);
+  oddsCache={key,matched,shares,all:all.size,identity:[...identities.values()].sort(order),season:seasons.sort(order)};
+  return oddsCache;
+}
+const pct=x=>(x*100).toFixed(4)+'%';
 function probability(){
-  const opts=poolOptions();if(slot!=='normal')opts.version=slot;
-  let rows=[];try{rows=data.preview(opts);}catch(e){return modal('추첨 확률',`<p>${h(e.message)}</p>`);}
-  rows.sort((a,b)=>b.probability-a.probability);
-  const filtered=rows.filter(r=>r.player.name.toLowerCase().includes(probSearch.toLowerCase()));
-  const shares={};for(const {player,probability} of rows)shares[player.version]=(shares[player.version]||0)+probability;
-  modal('실제 추첨 확률',`${field('슬롯','probSlot',select(['normal','ROOKIE','PRIME'],slot,{normal:'일반 슬롯',ROOKIE:'루키 보장 슬롯',PRIME:'전성기 보장 슬롯'}))}<div class="small">${Object.entries(shares).map(([k,v])=>h(versionName[k])+' '+(v*100).toFixed(2)+'%').join(' · ')}</div><label class="field">선수 검색<input id="probSearch" type="search" value="${h(probSearch)}"></label><p class="small">${filtered.length}개 시즌 중 상위 ${Math.min(filtered.length,100)}개 표시</p>${filtered.slice(0,100).map(({player,probability:p})=>list(player.name+' · '+player.year+' '+versionName[player.version],(p*100).toFixed(4)+'%')).join('')}`);
+  const r=!isCareer()?state.reward:null;
+  const opts=r?{machine:'opponent',team:r.team,boost:r.boost,year:r.year}:poolOptions();
+  if(slot!=='normal'&&!r)opts.version=slot;
+  let report;
+  try{report=oddsReport(opts);}catch(e){return modal('추첨 확률',`<p>${h(e.message)}</p>`);}
+  const {identity,season,matched,shares}=report;
+  const filtered=report[probView].filter(v=>v.name.toLowerCase().includes(probSearch.toLowerCase()));
+  const pageSize=35,start=probPage*pageSize;
+  const heading=(probView==='identity'?'선수':'시즌')+'별 확률';
+  modal('실제 추첨 확률',`${r?'':field('슬롯','probSlot',select(['normal','ROOKIE','PRIME'],slot,{normal:'일반 슬롯',ROOKIE:'루키 보장 슬롯',PRIME:'전성기 보장 슬롯'}))}<p>선수 ${num(identity.length)}명 · 시즌 ${num(season.length)}개</p><p class="small">개별 선수 최대 50% · 현재 50% 도달 ${identity.filter(v=>v.p>=.5-1e-12).length}명</p><details><summary>버전 및 필터 분포</summary>${Object.entries(shares).map(([k,v])=>list(versionName[k],pct(v))).join('')}${opts.filters?.length?list('모두 충족 · '+report.all+'명',pct(matched[2]))+list('일부 충족',pct(matched[1]))+list('불충족',pct(matched[0])):''}</details><div class="inputGrid">${field('표시 단위','probView',select(['identity','season'],probView,{identity:'선수별',season:'시즌별'}))}<label class="field">선수 검색<input id="probSearch" type="search" value="${h(probSearch)}"></label></div><div class="tableWrap"><table><thead><tr><th>${heading}</th><th>기본</th><th>현재</th></tr></thead><tbody>${filtered.slice(start,start+pageSize).map(v=>`<tr><td>${h(v.label)}</td><td>${pct(v.b)}</td><td>${pct(v.p)}</td></tr>`).join('')}</tbody></table></div><div class="controls space">${btn('probprev','이전','compact',probPage===0?'disabled':'')}<small>${filtered.length?start+1:0}–${Math.min(start+pageSize,filtered.length)} / ${num(filtered.length)}</small>${btn('probnext','다음','compact',start+pageSize>=filtered.length?'disabled':'')}</div>`);
 }
 let importing=null;
 function settings(){
@@ -237,7 +265,8 @@ async function click(a){
   }
   if(act==='tactics'){if(await apply('tactics',{offense:read('offense'),defense:read('defense'),focusId:read('focus'),tempo:Number(read('tempo')),outside:Number(read('outside'))}))toast('전술을 적용했습니다.');return;}
   if(act==='player'){playerDetail(id);return;}
-  if(act==='prob'){probSearch='';slot='normal';probability();return;}
+  if(act==='prob'){probSearch='';slot='normal';probPage=0;probability();return;}
+  if(act==='probprev'||act==='probnext'){probPage+=act==='probnext'?1:-1;probability();return;}
   if(act==='draw'){
     if(await apply('draw',{...poolOptions(),count:Number(a.dataset.count)})){
       playSound('coin');if(!reduced){setTimeout(()=>playSound('lever'),160);setTimeout(()=>playSound('capsule'),360);setTimeout(()=>playSound('reveal'),550);}
@@ -265,7 +294,8 @@ document.addEventListener('change',async e=>{
     if(el.id==='machine'){machine=el.value;filters=[];render();}
     if(el.id==='machineTeam'){machineTeam=el.value;render();}
     if(el.hasAttribute('data-filter')){filters=el.checked?[...filters,el.dataset.filter]:filters.filter(k=>k!==el.dataset.filter);render();}
-    if(el.id==='probSlot'){slot=el.value;probability();}
+    if(el.id==='probSlot'){slot=el.value;probPage=0;probability();}
+    if(el.id==='probView'){probView=el.value;probPage=0;probability();}
     if(el.id==='watch')watch=el.value;
     if(el.id==='clutch')clutch=el.checked;
     if(el.id==='reduced'){reduced=el.checked;document.body.classList.toggle('reduced',reduced);try{localStorage.setItem('bd-reduced',reduced?'1':'0');}catch{}}
@@ -277,7 +307,7 @@ document.addEventListener('change',async e=>{
 });
 document.addEventListener('input',e=>{
   if(['music','effects'].includes(e.target.id)){setVolume(e.target.id,e.target.value);if(e.target.id==='effects')playSound('dribble');}
-  if(e.target.id==='probSearch'){probSearch=e.target.value;probability();$('probSearch').focus();$('probSearch').setSelectionRange(probSearch.length,probSearch.length);}
+  if(e.target.id==='probSearch'){probSearch=e.target.value;probPage=0;probability();$('probSearch').focus();$('probSearch').setSelectionRange(probSearch.length,probSearch.length);}
 });
 window.addEventListener('hashchange',route);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){watching=false;stop();}});
