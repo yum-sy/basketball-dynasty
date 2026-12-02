@@ -733,57 +733,75 @@ function eventPanel() {
     event.title ?? "구단 이벤트",
     "<p>" +
       h(event.description ?? fallback) +
-      '</p><div class="actions space">' +
+      "</p>" +
+      (event.acceptEffect ? list(event.acceptLabel, event.acceptEffect) : "") +
+      (event.declineEffect
+        ? list(event.declineLabel, event.declineEffect)
+        : "") +
+      '<div class="actions space">' +
       btn(
         "event",
         h(event.acceptLabel ?? "제안 수락"),
         "primary",
         'data-choice="accept"',
       ) +
-      btn("event", "거절", "", 'data-choice="pass"') +
+      btn("event", h(event.declineLabel ?? "거절"), "", 'data-choice="pass"') +
       "</div>",
   );
 }
 function recordsScreen() {
-  return `<div class="two">${panel(
-    "경기 기록",
-    state.history
-      .slice()
-      .reverse()
-      .map((r) =>
-        list(
-          (r.won ? "승" : "패") + " · " + teamLabel(r.opponent),
-          r.score.join(" – "),
-        ),
+  const news = state.news?.length
+    ? panel(
+        "최근 구단 소식",
+        state.news
+          .slice(-12)
+          .reverse()
+          .map((n) => "<p class='lineItem'>" + h(n) + "</p>")
+          .join(""),
       )
-      .join("") || "<p>첫 경기를 마치면 기록됩니다.</p>",
-  )}${panel(
-    "리그 순위",
-    ranking(state)
-      .map((t, i) =>
-        list(
-          i + 1 + "위 · " + teamLabel(t),
-          num(state.table[t]?.wins ?? state.table[t]?.w) + "승",
-        ),
-      )
-      .join(""),
-  )}</div>${panel(
-    "선수 통산 기록",
-    Object.values(state.records)
-      .sort((a, b) => b.pts - a.pts)
-      .map((r) =>
-        list(
-          r.name,
-          num(r.pts) +
-            "득점 · " +
-            num(r.reb) +
-            "리바운드 · " +
-            num(r.ast) +
-            "도움",
-        ),
-      )
-      .join("") || "<p>등록된 기록이 없습니다.</p>",
-  )}${panel("지난 시즌", state.seasons.map((r) => list(r.season ? seasonLabel(r.season) : "레전더리 시즌", r.wins + "승 " + r.losses + "패")).join("") || "<p>완료한 시즌이 없습니다.</p>")}${panel("구단 명예의 전당", (state.hallOfFame ?? []).map((r) => list(r.name, num(r.year) + "년")).join("") || "<p>헌액된 선수가 없습니다.</p>")}`;
+    : "";
+  return (
+    news +
+    `<div class="two">${panel(
+      "경기 기록",
+      state.history
+        .slice()
+        .reverse()
+        .map((r) =>
+          list(
+            (r.won ? "승" : "패") + " · " + teamLabel(r.opponent),
+            r.score.join(" – "),
+          ),
+        )
+        .join("") || "<p>첫 경기를 마치면 기록됩니다.</p>",
+    )}${panel(
+      "리그 순위",
+      ranking(state)
+        .map((t, i) =>
+          list(
+            i + 1 + "위 · " + teamLabel(t),
+            num(state.table[t]?.wins ?? state.table[t]?.w) + "승",
+          ),
+        )
+        .join(""),
+    )}</div>${panel(
+      "선수 통산 기록",
+      Object.values(state.records)
+        .sort((a, b) => b.pts - a.pts)
+        .map((r) =>
+          list(
+            r.name,
+            num(r.pts) +
+              "득점 · " +
+              num(r.reb) +
+              "리바운드 · " +
+              num(r.ast) +
+              "도움",
+          ),
+        )
+        .join("") || "<p>등록된 기록이 없습니다.</p>",
+    )}${panel("지난 시즌", state.seasons.map((r) => list(r.season ? seasonLabel(r.season) : "레전더리 시즌", r.wins + "승 " + r.losses + "패")).join("") || "<p>완료한 시즌이 없습니다.</p>")}${panel("구단 명예의 전당", (state.hallOfFame ?? []).map((r) => list(r.name, num(r.year) + "년")).join("") || "<p>헌액된 선수가 없습니다.</p>")}`
+  );
 }
 function achievementsScreen() {
   return (
