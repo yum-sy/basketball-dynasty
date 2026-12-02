@@ -1,6 +1,6 @@
 // Run from the project root after npm ci. CHROME_BIN can select a local Chromium.
 import assert from "node:assert/strict";
-import { chromium } from "@playwright/test";
+import { chromium, webkit, devices } from "@playwright/test";
 import { createServer } from "vite";
 
 const server = await createServer({
@@ -10,13 +10,24 @@ const server = await createServer({
 let browser;
 try {
   await server.listen();
-  browser = await chromium.launch(
-    process.env.CHROME_BIN ? { executablePath: process.env.CHROME_BIN } : {},
+  const deviceName = process.env.BD_TEST_DEVICE;
+  const device = deviceName ? devices[deviceName] : null;
+  if (deviceName && !device)
+    throw new Error("Unknown Playwright device " + deviceName);
+  const engine =
+    (process.env.BD_TEST_BROWSER ?? device?.defaultBrowserType) === "webkit"
+      ? webkit
+      : chromium;
+  browser = await engine.launch(
+    engine === chromium && process.env.CHROME_BIN
+      ? { executablePath: process.env.CHROME_BIN }
+      : {},
   );
-  const page = await browser.newPage({
-    viewport: { width: 1180, height: 820 },
-    locale: "ko-KR",
-  });
+  const page = await browser.newPage(
+    device
+      ? { ...device, locale: "ko-KR" }
+      : { viewport: { width: 1180, height: 820 }, locale: "ko-KR" },
+  );
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   const action = (name, attributes = "") =>
@@ -28,6 +39,16 @@ try {
   };
   const dismiss = () => page.locator(".dialoghead button").click();
   await page.goto(server.resolvedUrls.local[0]);
+  await page.locator(".hero").waitFor();
+  const startingViewport = page.viewportSize();
+  await page.setViewportSize({ width: 360, height: 720 });
+  assert(
+    await page
+      .locator(".heroCopy")
+      .evaluate((el) => el.clientWidth <= el.parentElement.clientWidth),
+    "Clipped narrow-screen title",
+  );
+  await page.setViewportSize(startingViewport);
 
   await click("choose", "[data-mode=career]");
   await click("start");
@@ -127,31 +148,30 @@ try {
   const saved = JSON.parse(JSON.parse(buffer.toString("utf8")).data);
   assert.equal(saved.games, 1);
   assert.equal(saved.coachProfiles.head, "morale");
-  await page
-    .locator("#importFile")
-    .setInputFiles({
-      name: "bad.json",
-      mimeType: "application/json",
-      buffer: Buffer.from("{}"),
-    });
+  await page.locator("#importFile").setInputFiles({
+    name: "bad.json",
+    mimeType: "application/json",
+    buffer: Buffer.from("{}"),
+  });
   await page
     .locator("#dialogStatus")
     .getByText("Basketball Dynasty 세이브 파일을 선택해 주세요.")
     .waitFor();
-  await page
-    .locator("#importFile")
-    .setInputFiles({
-      name: "career.json",
-      mimeType: "application/json",
-      buffer,
-    });
+  await page.locator("#importFile").setInputFiles({
+    name: "career.json",
+    mimeType: "application/json",
+    buffer,
+  });
   await click("import");
   await page.waitForURL("**/#career/home");
   await nav("roster");
   assert.equal(await page.locator("tbody tr").count(), saved.roster.length);
   assert.deepEqual(errors, []);
   console.log(
-    "Passed career and Legendary UI flows, coaching, capsules, playback, roster management, responsive layouts and file round trip.",
+    "Passed",
+    engine.name(),
+    deviceName ?? "desktop",
+    "career and Legendary UI flows, coaching, capsules, playback, roster management, responsive layouts and file round trip.",
   );
 } finally {
   await browser?.close();
