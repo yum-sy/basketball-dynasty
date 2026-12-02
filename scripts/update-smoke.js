@@ -32,22 +32,29 @@ try{
   await page.locator('[data-act="openmatch"]').click();
   await page.locator('[data-act="skip"]').waitFor();
   for(const [previous,next] of [['first','second'],['second','first']]){
+    const staleTab=await ctx.newPage();
+    await staleTab.goto(origin+"?settings");
+    await staleTab.locator(".hero").waitFor();
+    await staleTab.locator(".language-switch").waitFor();
     release=next;
-    await page.evaluate(async()=>{const reg=await navigator.serviceWorker.ready;await reg.update();});
-    await page.waitForFunction(async()=>!!(await navigator.serviceWorker.ready).waiting);
+    await page.evaluate(async()=>{
+      const reg=await navigator.serviceWorker.ready;
+      const changed=new Promise(resolve=>navigator.serviceWorker.addEventListener("controllerchange",resolve,{once:true}));
+      await reg.update();
+      await changed;
+    });
     assert.equal(await page.locator('meta[name=test-release]').getAttribute('content'),previous);
     await page.locator('[data-act="skip"]').waitFor();
-    // A blank page can observe the registrations without holding the worker in use.
-    const sentinel=await ctx.newPage();
-    await sentinel.goto(origin.replace(mount,'/'));
-    await page.close();
-    await sentinel.waitForFunction(async()=>{const regs=await navigator.serviceWorker.getRegistrations();return regs.length===1&&!regs[0].waiting&&regs[0].active?.state==='activated';});
+    await staleTab.locator('.language-switch').waitFor();
+    await staleTab.waitForFunction(next=>document.querySelector('meta[name=test-release]')?.content===next,next);
+    await staleTab.locator('.language-switch').waitFor();
+    await staleTab.close();
     await ctx.setOffline(true);
-    page=await ctx.newPage();await page.goto(origin+'#legendary/match');
+    await page.reload();
     assert.equal(await page.locator('meta[name=test-release]').getAttribute('content'),next);
     await page.locator('[data-act="skip"]').waitFor();
-    await ctx.setOffline(false);await sentinel.close();
+    await ctx.setOffline(false);
   }
   await page.locator('[data-act="skip"]').click();await page.locator('[data-act="reward"]').first().waitFor();
-  console.log('Waiting update, active match continuity, offline activation and rollback passed.');
+  console.log('In-place update, active match continuity, offline activation and rollback passed.');
 }finally{await browser?.close();server.close();}

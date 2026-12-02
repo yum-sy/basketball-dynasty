@@ -1330,7 +1330,7 @@ function settings() {
   const available = Object.values(saves).filter(Boolean);
   modal(
     "설정 및 저장",
-    `${field("언어","language",select(["ko","en"],getLanguage(),getLanguage()==="en"?{ko:"Korean",en:"English"}:{ko:"한국어",en:"영어"}))}<label class="field">효과음 <input id="effects" type="range" min="0" max="1" step=".05" value="${getVolume("effects")}"></label><label class="field">음악 <input id="music" type="range" min="0" max="1" step=".05" value="${getVolume("music")}"></label><label><input id="reduced" type="checkbox" ${reduced ? "checked" : ""}> 화면 효과 감소</label><h3 class="space">세이브 파일</h3>${available.map((s) => `<div class="lineItem"><span>${modeName[s.mode]} · ${h(teamLabel(s.team))}</span>${btn("export", "내보내기", "compact", `data-mode="${s.mode}"`)}</div>`).join("")}<div class="actions space">${btn("importPicker","세이브 가져오기")}</div><input type="file" accept=".json,application/json" id="importFile" hidden><p class="small">데이터 프로필 · ${data.profileName === "original" ? "오리지널 가상 선수" : "역사적 선수"}</p>`,
+    `<fieldset class="language-switch"><legend>언어</legend>${["ko","en"].map(code=>`<label><input name="language" type="radio" value="${code}" ${code===getLanguage()?"checked":""}><span>${code==="ko"?"한국어":"영어"}</span></label>`).join("")}</fieldset><label class="field">효과음 <input id="effects" type="range" min="0" max="1" step=".05" value="${getVolume("effects")}"></label><label class="field">음악 <input id="music" type="range" min="0" max="1" step=".05" value="${getVolume("music")}"></label><label><input id="reduced" type="checkbox" ${reduced ? "checked" : ""}> 화면 효과 감소</label><h3 class="space">세이브 파일</h3>${available.map((s) => `<div class="lineItem"><span>${modeName[s.mode]} · ${h(teamLabel(s.team))}</span>${btn("export", "내보내기", "compact", `data-mode="${s.mode}"`)}</div>`).join("")}<div class="actions space">${btn("importPicker","세이브 가져오기")}</div><input type="file" accept=".json,application/json" id="importFile" hidden><p class="small">데이터 프로필 · ${data.profileName === "original" ? "오리지널 가상 선수" : "역사적 선수"}</p>`,
   );
 }
 async function commit(next) {
@@ -1786,14 +1786,14 @@ $("settings").onclick = settings;
 document.addEventListener("change", async (e) => {
   const el = e.target;
   try {
-    if(el.id==="language"){
+    if(el.name==="language"){
       const controls=[...$("main").querySelectorAll("input[id],select[id]")].map(node=>({id:node.id,value:node.value,checked:node.checked}));
       const expanded=[...$("main").querySelectorAll("details")].map(node=>node.open);
       setLanguage(el.value);oddsCache=null;
       render();
       for(const draft of controls){const node=$(draft.id);if(node){node.value=draft.value;if(node.type==="checkbox")node.checked=draft.checked;}}
       $("main").querySelectorAll("details").forEach((node,i)=>node.open=!!expanded[i]);
-      settings();translateTree(document.documentElement);$("language").focus();return;
+      settings();translateTree(document.documentElement);document.querySelector('[name="language"]:checked').focus();return;
     }
     if (el.id === "awardYear") {
       awardYear = el.value;
@@ -1911,5 +1911,11 @@ async function init() {
     }
   }
   route();
+  const launchURL = new URL(location.href);
+  if (launchURL.searchParams.has("settings")) {
+    launchURL.searchParams.delete("settings");
+    history.replaceState(history.state, "", launchURL);
+    settings();
+  }
 }
 init();

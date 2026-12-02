@@ -46,7 +46,7 @@ try {
     await audit(screen);
   }
   async function language(value) {
-    await page.selectOption("#language",value);
+    await page.locator(`[name="language"][value="${value}"]`).check();
     await page.waitForFunction(v => document.documentElement.lang === v,value);
   }
   const saved=mode=>page.evaluate(async key=>JSON.stringify(await (await import("/src/storage.js")).load(key)),mode);
@@ -56,7 +56,7 @@ try {
   assert.equal(await page.locator("html").getAttribute("lang"),"ko");
   await settings();
   await language("en");
-  assert.deepEqual(await page.locator("#language option").allTextContents(),["Korean","English"]);
+  assert.deepEqual(await page.locator(".language-switch label span").allTextContents(),["Korean","English"]);
   await audit("settings");
   await close();
   await audit("title");
