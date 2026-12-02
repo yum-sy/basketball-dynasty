@@ -118,7 +118,8 @@ export function setOpponent(s){
       }else{
         const tier=towerCandidates(franchiseSeasons,s.floor).filter(row=>teamSet.has(row.team));
         const different=tier.filter(row=>row.team!==s.opponent);
-        eligible=different.length?different:tier;
+        const otherSeason=tier.filter(row=>row.team!==s.opponent||row.year!==s.opponentYear);
+        eligible=different.length?different:otherSeason.length?otherSeason:tier;
         if(!eligible.length)throw Error('이 단계에 필요한 역사적 플레이오프 결과가 없습니다.');
 
       }
