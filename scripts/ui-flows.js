@@ -155,7 +155,7 @@ try {
   });
   await page
     .locator("#dialogStatus")
-    .getByText("Basketball Dynasty 세이브 파일을 선택해 주세요.")
+    .getByText("바스켓볼 다이너스티 세이브 파일을 선택해 주세요.")
     .waitFor();
   await page.locator("#importFile").setInputFiles({
     name: "career.json",
