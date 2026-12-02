@@ -1,3 +1,4 @@
+import {intervalAdjustment} from './ai.js';
 import {clamp,positions,random,rules} from './rules.js';
 const blankStats = () => ({seconds:0,pts:0,reb:0,oreb:0,ast:0,stl:0,blk:0,tov:0,pf:0,fgm:0,fga:0,threeMade:0,threeAtt:0,ftm:0,fta:0,plusMinus:0});
 const messages={make:'야투 성공',miss:'수비 리바운드',offReb:'공격 리바운드',steal:'스틸',turnover:'공격권 상실',offFoul:'공격자 파울',foul:'수비 파울',free:'자유투',block:'블록',clock:'공격 제한 시간 위반'};
@@ -38,6 +39,7 @@ function finishPeriod(s,m){
   m.ball=m.quarter>4?(random(s)<.5?0:1):([2,3].includes(m.quarter)?1-m.jump:m.jump);
   m.fouls=[0,0];m.lateFouls=[0,0];m.shotClock=24;m.dead=true;m.periods.push([0,0]);
   if(m.quarter>4)m.timeouts=[2,2];
+  intervalAdjustment(s,m);
 }
 export function possession(s,m){
   if(m.done)return;

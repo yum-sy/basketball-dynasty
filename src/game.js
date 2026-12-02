@@ -2,6 +2,7 @@ import {issueEvent,resolveEvent} from './events.js';
 import {specialOptions,updateSpecial} from './special.js';
 import {profileName,players,teams,draw,drawCost,opponentBoost,overall} from './data.js';
 import {advanceBracket,assemble,beginPlayoffs,finishRound,generated,grant,poolFor,ranking,seedLeague,setOpponent,snapshot} from './league.js';
+import {coachPlan} from './ai.js';
 import {openMatch,possession} from './match.js';
 import {clamp,luxuryTax,positions,random,rules,salaryFor,shuffle} from './rules.js';
 export {luxuryTax,salaryFor,rules,ranking};
@@ -67,10 +68,8 @@ function startMatch(s){
     s.aiRosters??={};
     if(!s.aiRosters[team])s.aiRosters[team]=opponents;
   }
-  const scouting=s.mode==='career'&&['Hard','Legendary','Dynamic'].includes(s.difficulty);
   const chosen=s.aiRosters?.[team]??opponents;
-  s.aiTactics={offense:scouting&&chosen.filter(p=>p.pos==='C')[0]?.ovr>75?'Post Up':rules.offense[Math.floor(random(s)*rules.offense.length)],
-    defense:scouting && s.tactics.offense==='Five Out'?'3-2 Zone':rules.defense[Math.floor(random(s)*rules.defense.length)]};
+  s.aiTactics=coachPlan(s,chosen);
   s.match=openMatch(s,chosen);
 }
 function financialClock(s,days){
