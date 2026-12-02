@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#132b26" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="stylesheet" href="./src/ui.css" />
+    <title>Basketball Dynasty · 감독실</title>
+  </head>
+  <body>
+    <a class="skip" href="#main">본문 바로가기</a>
+    <header>
+      <a href="#home" class="brand"
+        ><span class="brand-ball">◉</span
+        ><span>BASKETBALL <b>DYNASTY</b></span></a
+      ><button id="settings" class="quiet" aria-label="설정">⚙ 설정</button>
+    </header>
+    <main id="main" tabindex="-1">
+      <noscript>게임을 실행하려면 자바스크립트를 켜 주세요.</noscript>
+    </main>
+    <footer>
+      <span>BASKETBALL DYNASTY</span><span id="offline">로컬 싱글플레이</span>
+    </footer>
+    <dialog id="modal">
+      <form method="dialog" class="dialoghead">
+        <h2 id="dialogtitle"></h2>
+        <button aria-label="닫기">✕</button>
+      </form>
+      <div id="dialogbody"></div>
+      <p id="dialogStatus" role="status"></p>
+    </dialog>
+    <div id="toast" role="status"></div>
+    <script type="module" src="./src/ui.js"></script>
+  </body>
+</html>

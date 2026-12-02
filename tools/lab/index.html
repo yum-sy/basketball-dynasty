@@ -1,0 +1,5 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dynasty · 선수 개발 도구</title>
+<style>body{background:#112923;color:#f4f0d8;font:16px system-ui;max-width:900px;margin:auto;padding:2rem}select,input,button{font:inherit;padding:.4rem}fieldset{border:1px solid #698277;margin:1rem 0}label{display:inline-grid;margin:.3rem}canvas{image-rendering:pixelated;width:192px;background:#304c42}output{display:block}pre{white-space:pre-wrap}</style>
+<h1>선수 개발 도구</h1><label>선수 이름 또는 ID<input id="query" type="search"></label><label>시즌<select id="season"></select></label><output id="record"></output>
+<fieldset><legend>외형 및 동작 미리보기</legend><canvas width="96" height="96"></canvas><label>외형 시드<input id="seed"></label><label>유니폼 색<input type="color" id="jersey" value="#d57a44"></label><label>동작<input id="pose" type="range" min="0" max="5" value="0"></label></fieldset>
+<fieldset id="ratings"><legend>능력치 편집</legend></fieldset><output id="ovr"></output><button id="download">수정본 JSON 내보내기</button><script type="module" src="./lab.js"></script></html>

@@ -1,0 +1,24 @@
+{
+  "name": "basketball-dynasty",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "lint": "eslint src scripts tests",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test",
+    "build": "vite build && node scripts/precache.js",
+    "check": "npm run typecheck && npm run lint && npm test && npm run build",
+    "build:historical": "vite build --mode historical-local && node scripts/precache.js --private",
+    "play:historical": "vite preview --mode historical-local --host 127.0.0.1 --port 5187 --strictPort"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^26.6.11",
+    "eslint": "^10.16.0",
+    "fake-indexeddb": "^6.2.8",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1"
+  }
+}
