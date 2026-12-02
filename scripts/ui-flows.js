@@ -133,7 +133,9 @@ try {
   await click("play");
   await page.getByRole("button", { name: "Ⅱ 일시정지" }).click();
   await click("skip");
-  await page.locator("h2", { hasText: "경기 하이라이트" }).waitFor();
+  await click("finalHighlights");
+  await page.locator("#dialogbody h2", { hasText: "경기 하이라이트" }).waitFor();
+  await dismiss();
   await nav("records");
   await nav("achievements");
   await page.reload();

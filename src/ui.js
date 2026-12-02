@@ -491,10 +491,9 @@ function lastMatch(m) {
         " " +
         h(teamLabel(m.opponent)) +
         "</strong>" +
-        quarters,
-    ) +
-    highLights(m) +
-    boxScore(m)
+        '<div class="period-strip">' + quarters + '</div><div class="actions">' +
+        btn("finalHighlights","경기 하이라이트") + btn("finalStats","박스 스코어") + '</div>',
+    )
   );
 }
 const archive = { query: "", team: "", page: 0 };
@@ -1758,6 +1757,11 @@ async function click(a) {
     return;
   }
   if (!state) return;
+  if (state.lastMatch && (act === "finalHighlights" || act === "finalStats")) {
+    if (act === "finalHighlights") modal("경기 하이라이트", highLights(state.lastMatch));
+    else modal("박스 스코어", boxScore(state.lastMatch));
+    return;
+  }
   if (act === "openmatch") {
     if (!state.match && !(await apply("startMatch", {}, false))) return;
     playOnArrival = a.dataset.autoplay === "true";
