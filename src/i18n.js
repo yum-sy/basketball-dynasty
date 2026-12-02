@@ -1,3 +1,4 @@
+import {koreanDisplay} from './korean-display.js';
 import {uiMessages, uiPatterns, koMessages} from './ui-locale.js';
 import {translateContent} from './content-locale.js';
 import {translateGame,translateNamesInText} from './game-locale.js';
@@ -19,10 +20,6 @@ function translate(s,lang) {
   for(const sep of [' · ',' / ', ' | ']) {
     if(result.includes(sep)) result=result.split(sep).map(part=>Object.hasOwn(dict,part)?dict[part]:translateGame(part,lang)).join(sep);
   }
-  if (lang === 'ko') {
-    result = result.replace(/\b(PG|SG|SF|PF|C|OVR|MVP|FTA|FTM)\b/g, term => koMessages[term]);
-    result = result.replace(/Lv\.(\d+)/g, '$1단계').replace(/농구 IQ/g, '농구 이해도');
-  }
   return translateNamesInText(result,lang);
 }
 export function localize(value,lang=language) {
@@ -30,7 +27,8 @@ export function localize(value,lang=language) {
   const key=value.trim(), cache=memory[lang];
   if(!cache.has(key)) {
     if(cache.size>=12000)cache.clear();
-    cache.set(key,translate(key,lang));
+    const translated=translate(key,lang);
+    cache.set(key,lang==='ko'?koreanDisplay(translated):translated);
   }
   return value.replace(key,()=>cache.get(key));
 }
