@@ -12,3 +12,11 @@ test('career offers actionable events and preserves the old checkpoint on failed
   assert.equal(after.event,null);
   assert(after.news.at(-1).includes(prior.title));
 });
+test('emergency signing chooses position and staff changes replace previous assignments',()=>{
+  let s=command(createGame('career','ATL',5),'emergency',{pos:'C'});
+  assert.equal(s.roster[0].pos,'C');assert.equal(s.money,149.75);
+  s=command(s,'coach',{role:'head',profile:'prospect'});
+  s=command(s,'coach',{role:'head',profile:'morale'});
+  assert.deepEqual(s.coachProfiles,{head:'morale'});assert.equal(s.money,145.75);
+  s=command(s,'release',{id:s.roster[0].id});assert.equal(s.roster.length,0);
+});

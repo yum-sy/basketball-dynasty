@@ -50,10 +50,12 @@ export function createGame(mode='career',team=teams[0],seed=Math.floor(Math.rand
   }
   seedLeague(s);setOpponent(s);return s;
 }
-function emergency(s){
+function emergency(s,pos){
   career(s);check(s.roster.length<12,'선수단이 가득 찼습니다.');
   const missing=positions.find(pos=>!s.roster.some(p=>p.pos===pos));
-  const p=generated(s,missing??positions[s.roster.length%5],44+Math.floor(random(s)*7),true);
+  check(pos==null || positions.includes(pos),'포지션을 확인하세요.');
+  s.money-=rules.emergencyFee;
+  const p=generated(s,pos??missing??positions[s.roster.length%5],44+Math.floor(random(s)*7),true);
   p.salary=.5;s.roster.push(p);
 }
 function startMatch(s){
@@ -102,7 +104,7 @@ function settle(s){
     const rest=s.mode==='career'?12:9;
     p.fatigue=clamp(Math.round(p.fatigue+mins*.52-rest-medical*.4),0,100);
     p.condition=clamp(Math.round(100-p.fatigue*.62-(p.injury?15:0)),20,100);
-    p.morale=clamp((p.morale??65)+(won?2:-1)+(mins>15?1:-1),0,100);
+    p.morale=clamp((p.morale??65)+(won?2:-1)+(mins>15?1:-1)+(Object.values(s.coachProfiles??{}).includes('morale')?1:0),0,100);
     p.chemistry=clamp((p.chemistry??20)+(mins>0?1:0),0,100);
     if(p.injury>0)p.injury=Math.max(0,p.injury-1);
     else if(mins>0 && random(s)<(.004+p.fatigue*.00018)*(1.6-(p.attributes?.durability??65)*.008)/(1+medical*.1)){
@@ -118,7 +120,8 @@ function settle(s){
       const prestige=Math.min(5,s.seasons.filter(season=>season.champion===s.team).length);
       const stars=s.roster.filter(p=>p.ovr>=85||p.legendary).length;
       const income=(s.home?4.0+s.buildings.stadium*.45:2.2)+s.fans*.032+(won?.95:0)+stars*.16+prestige*.48,annual=payroll(s);
-      s.money+=income-(annual+luxuryTax(annual))/29;
+      const crisisBonus=s.money<0 && Object.values(s.coachProfiles??{}).includes('crisis') ? .6 : 0;
+      s.money+=income+crisisBonus-(annual+luxuryTax(annual))/29;
       s.fans=clamp(s.fans+(won?2:-1),0,100);
       if(s.games===15||s.games===29)grant(s);
       issueEvent(s);
@@ -296,7 +299,21 @@ export function command(state,type,o={}){
       break;
     }
     case 'timeout':{check(s.match&&s.match.timeouts[0]>0,'남은 타임아웃이 없습니다.');s.match.timeouts[0]--;s.match.dead=true;break;}
-    case 'emergency':emergency(s);break;
+    case 'emergency':emergency(s,o.pos);break;
+    case 'release':{
+      career(s);const p=findPlayer(s,o.id);
+      s.money-=p.salary*p.years*.5;s.roster=s.roster.filter(x=>x.id!==p.id);
+      if(s.tactics.focusId===p.id)delete s.tactics.focusId;
+      break;
+    }
+    case 'coach':{
+      career(s);check(Object.hasOwn(s.coaches,o.role)&&rules.coachProfiles.includes(o.profile),'코치 또는 전문 분야를 확인하세요.');
+      s.coachProfiles??={};
+      check(s.coachProfiles[o.role]!==o.profile,'이미 배정된 전문 분야입니다.');
+      check(s.money>=rules.coachFee,'운영 자금이 부족합니다.');
+      s.money-=rules.coachFee;s.coachProfiles[o.role]=o.profile;
+      break;
+    }
     case 'draw':drawPlayers(s,o);break;
     case 'sign':sign(s,o);break;
     case 'reward':chooseReward(s,o);break;
@@ -338,7 +355,8 @@ export function command(state,type,o={}){
         p.trainedAt=s.trainingDay;
         if(category==='recovery'){p.fatigue=Math.max(0,p.fatigue-12);p.condition=Math.min(100,(p.condition??85)+4);continue;}
         const ageRate=p.age<=21?1.5:p.age<=24?1.25:p.age<=27?1:p.age<=30?.7:p.age<=33?.4:p.age<=36?.15:.05;
-        const value=(.6+s.buildings.training*.20+s.staff*.08)*intensity*ageRate*(.65+(p.attributes?.workEthic??65)*.005);
+        const specialist=Object.values(s.coachProfiles??{}).includes(p.age<=24?'prospect':p.age>=30?'veteran':'');
+        const value=(specialist?1.15:1)*(.6+s.buildings.training*.20+s.staff*.08)*intensity*ageRate*(.65+(p.attributes?.workEthic??65)*.005);
         const amount=Math.min(Math.max(0,(p.potential??80)-p.ovr),value);
         if(category==='general')develop(p,amount,s.mode);
         else if(category==='tactics')s.familiarity=Math.min(100,(s.familiarity??0)+value*2);
