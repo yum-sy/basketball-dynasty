@@ -1,5 +1,7 @@
 // User-interface strings. Dynamic basketball terms are translated by the game catalog.
 export const uiMessages = {
+  "데이터 프로필":"Data profile",
+  "파울":"Fouls",
   "도전 시작 →":"Start run →",
   "바스켓볼 다이너스티 · 감독실":"Basketball Dynasty · Coach’s Office",
   "▶ 관전": "▶ Watch",
@@ -461,6 +463,10 @@ export const uiMessages = {
 // Whole-node templates run before shorter fragments. Captures retain raw names
 // and team codes for the domain translator after number and word order change.
 export const uiPatterns = [
+  [/(\d{4}) (루키|일반|전성기|베테랑)(?=$|[ ·])/gu, (_,year,version)=>year+" "+({"루키":"Rookie","일반":"Standard","전성기":"Prime","베테랑":"Veteran"}[version])],
+  [/([\d,]+)개 시즌/gu,(_,n)=>n+" player "+(n==="1"?"season":"seasons")],
+  [/파울 (\d+)/gu,(_,n)=>n+" "+(n==="1"?"foul":"fouls")],
+  [/커리어 모드/gu,"Career Mode"],[/레전더리 시즌/gu,"Legendary Season"],
   [/^(.+) 구단의 진행 기록이 있습니다\.$/u, "$1 has a saved game."],
   [/^대기 중인 선수 (\d+)명의 영입 여부를 결정하세요\.$/u, (_,n)=>"Review "+n+" pending "+(n==="1"?"recruit.":"recruits.")],
   [/^개별 선수 최대 50% · 현재 50% 도달 ([\d,]+)명$/u, "50% cap per player · $1 at the cap"],

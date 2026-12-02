@@ -19,6 +19,10 @@ function translate(s,lang) {
   for(const sep of [' · ',' / ', ' | ']) {
     if(result.includes(sep)) result=result.split(sep).map(part=>Object.hasOwn(dict,part)?dict[part]:translateGame(part,lang)).join(sep);
   }
+  if (lang === 'ko') {
+    result = result.replace(/\b(PG|SG|SF|PF|C|OVR|MVP|FTA|FTM)\b/g, term => koMessages[term]);
+    result = result.replace(/Lv\.(\d+)/g, '$1단계').replace(/농구 IQ/g, '농구 이해도');
+  }
   return translateNamesInText(result,lang);
 }
 export function localize(value,lang=language) {

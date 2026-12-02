@@ -119,10 +119,11 @@ try {
     }
     await nav("match");
     await act("openmatch");
-    await act("step");
+    if(mode==="career") await act("step");
+    else await page.locator(".score").waitFor();
     await audit("live "+mode);
     await act("skip");
-    await page.locator('[data-act="openmatch"],.score,h2').first().waitFor();
+    await page.locator("h2",{hasText:"highlights"}).first().waitFor();
     await audit("final "+mode);
     await nav("records");
     await act("title");
