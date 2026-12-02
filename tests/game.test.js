@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {createGame,command,luxuryTax,ranking} from '../src/game.js';
+import {players} from '../src/data.js';
+test('deterministic quarter-by-quarter simulation survives JSON restore',()=>{
+  const state=createGame('legendary','BOS',11);
+  const skipped=command(state,'skip');
+  let stepped=command(state,'startMatch');
+  while(stepped.match)stepped=command(JSON.parse(JSON.stringify(stepped)),'step',{count:20});
+  assert.deepEqual(stepped,skipped);
+  assert.equal(skipped.roster.length,12);
+  for(const [side,stats] of skipped.lastMatch.box.entries()){
+    const rows=Object.values(stats);
+    assert.equal(rows.reduce((n,x)=>n+x.pts,0),skipped.lastMatch.score[side]);
+    assert.equal(rows.reduce((n,x)=>n+x.seconds,0),(2880+(skipped.lastMatch.quarter-4)*300)*5);
+  }
+});
+test('career calendar faces every opponent once, settles finances, and continues',()=>{
+  let s=createGame('career','BOS',14);
+  assert.equal(s.coins,100);assert.equal(luxuryTax(180),60);
+  for(let i=0;i<29;i++)s=command(s,'skip');
+  assert.equal(new Set(s.history.map(m=>m.opponent)).size,29);
+  assert.ok(Object.values(s.table).every(row=>row.w+row.l===29));
+  assert.equal(ranking(s).length,30);
+  while(s.phase==='playoffs')s=command(s,'skip');
+  s=command(s,'nextSeason');
+  assert.equal(s.season,2021);assert.equal(s.games,0);assert.ok(s.seasons[0].champion);
+});
+test('draw transaction, signing, duplicate improvement and preserved age',()=>{
+  const empty=createGame('career','LAL',777);
+  const drawn=command(empty,'draw',{count:10});assert.equal(empty.coins,100);assert.equal(drawn.coins,90);
+  assert.equal(drawn.pending[8].version,'ROOKIE');assert.equal(drawn.pending[9].version,'PRIME');
+  let s=command(drawn,'sign',{index:0,years:3});const p=s.roster[0];
+  s.pending=[players.find(x=>x.identityId===p.identityId)];
+  s=command(s,'sign',{action:'star'});assert.equal(s.roster[0].stars,2);
+  s.pending=[players.find(x=>x.identityId===p.identityId&&x.id!==p.id)];
+  s.roster[0].age=39;s.roster[0].injury=3;s=command(s,'sign',{action:'replace'});
+  assert.equal(s.roster[0].age,39);assert.equal(s.roster[0].injury,3);assert.equal(s.roster[0].years,3);
+});
+test('82 games then elimination or clear, no tower recruitment or money',()=>{
+  let s=createGame('legendary','ATL',125);
+  assert.ok(!('coins' in s));assert.throws(()=>command(s,'draw'));
+  for(let i=0;i<82;i++){
+    s=command(s,'skip');
+    if(s.reward.won)s=command(s,'reward',{choice:'growth'});
+    else{const rival=s.reward.team;s=command(s,'reward',{choice:'draw'});assert.equal(s.pending[0].team,rival);s=command(s,'sign',{action:'pass'});}
+  }
+  assert.equal(s.phase,'tower');assert.ok(s.floor>=1&&s.floor<=4);
+  while(s.phase==='tower'){s=command(s,'skip');if(s.reward){assert.throws(()=>command(s,'reward',{choice:'draw'}));s=command(s,'reward',{choice:'recover'});}}
+  const next=command(s,'inherit',{id:s.roster[0].id});
+  assert.equal(new Set(next.roster.map(p=>p.identityId)).size,12);assert.equal(next.seasons.length,1);
+});

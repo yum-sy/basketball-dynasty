@@ -1,0 +1,132 @@
+import {attributes,players,teams} from './data.js';
+import {clamp,positions,random,rules,salaryFor,shuffle} from './rules.js';
+export const east=['ATL','BOS','BKN','CHA','CHI','CLE','DET','IND','MIA','MIL','NYK','ORL','PHI','TOR','WAS'];
+const clubPools=new Map();
+export function poolFor(team){
+  if(!clubPools.has(team))clubPools.set(team,players.filter(p=>p.team===team));
+  return clubPools.get(team);
+}
+export function snapshot(p,s,years=1){
+  return {...p,age:p.age??23,sourceSeasonId:p.id,baseOvr:p.ovr,growth:0,stars:1,copies:0,fatigue:0,injury:0,trainedAt:-1,
+    ...(s.mode==='career'?{salary:salaryFor(p.ovr),years}:{} )};
+}
+export function generated(s,pos,ovr,emergency=false) {
+  const number=++s.serial,id='gen-'+s.season+'-'+number;
+  const surnames=['강','고','권','김','도','문','박','서','신','안','오','유','이','임','전','정','조','차','최','한'];
+  const names=['도현','민수','준','지후','건우','시온','민재','서진','현우','정민','재윤','선호','유찬','동혁','하진','준혁'];
+  const name=surnames[Math.floor(random(s)*surnames.length)]+names[Math.floor(random(s)*names.length)];
+  const potential=emergency?52:75+Math.floor(random(s)*20);
+  const inside=['C','PF'].includes(pos);
+  const ratings=Object.fromEntries(attributes.map(key=>{
+    const roleBonus=['block','vertical','interiorDefense','offensiveRebound','strength'].includes(key)?(inside?5:-4):
+      ['passing','speed','perimeterDefense','ballHandling','threePoint'].includes(key)?(inside?-4:4):0;
+    return [key,key==='potential'?potential:clamp(ovr+Math.round(random(s)*10)-5+roleBonus,1,100)];
+  }));
+  return {...snapshot({id,identityId:id,name,team:s.team,pos,ovr,version:'ROOKIE',year:s.season,age:emergency?24:19,potential,attributes:ratings,provenance:'GENERATED'},s),emergency};
+}
+export function assemble(s,team,desiredYear=s.season,target=66){
+  const pool=poolFor(team);
+  const byYear=new Map();
+  for(const p of pool){const list=byYear.get(p.year)??[];list.push(p);byYear.set(p.year,list);}
+  const key=[...byYear.keys()].sort((a,b)=>Math.abs(a-desiredYear)-Math.abs(b-desiredYear))[0];
+  const candidates=shuffle(s,byYear.get(key)??[]).sort((a,b)=>b.ovr-a.ovr);
+  const roster=[],used=new Set();
+  for(let i=0;i<12;i++){
+    const pos=positions[i%5];
+    const p=candidates.find(p=>p.pos===pos&&!used.has(p.identityId))??(i>=5?candidates.find(p=>!used.has(p.identityId)):null);
+    if(p){roster.push(snapshot(p,s));used.add(p.identityId);}
+    else roster.push(generated(s,pos,clamp(Math.round(target+(random(s)-.5)*14-(i>=5?6:0)),40,95)));
+  }
+  return roster;
+}
+export function calendar(s){
+  const rest=shuffle(s,teams.filter(t=>t!==s.team));
+  const ring=[s.team,...rest],rounds=[];
+  for(let r=0;r<ring.length-1;r++){
+    const pairs=[];
+    for(let j=0;j<ring.length/2;j++){const pair=[ring[j],ring[ring.length-1-j]];pairs.push((r+j+s.season)%2?pair:pair.reverse());}
+    rounds.push(pairs);ring.splice(1,0,ring.pop());
+  }
+  return rounds;
+}
+export const ranking=s=>Object.entries(s.table).sort((a,b)=>b[1].w-a[1].w || (b[1].diff-a[1].diff) || a[0].localeCompare(b[0])).map(([team])=>team);
+export function seedLeague(s){
+  s.table=Object.fromEntries(teams.map(team=>[team,{w:0,l:0,diff:0}]));
+  s.aiStrength??={};
+  for(const team of teams){
+    if(s.aiStrength[team]===undefined){
+      const pool=poolFor(team);
+      const season=pool.filter(p=>p.year===2020||p.year===2021);
+      const best=(season.length?season:pool).map(p=>p.ovr).sort((a,b)=>b-a).slice(0,8);
+      s.aiStrength[team]=best.length?best.reduce((a,b)=>a+b,0)/best.length:60+random(s)*15;
+    }
+  }
+  s.calendar=calendar(s);s.round=0;s.games=0;s.wins=0;s.losses=0;s.playoffs=null;
+}
+function record(s,home,away,margin){
+  for(const [t,delta] of [[home,margin],[away,-margin]]){const row=s.table[t];row[delta>0?'w':'l']++;row.diff+=delta;}
+}
+function aiMargin(s,a,b){
+  const difference=(s.aiStrength[a]-s.aiStrength[b])*.72+1.6;
+  return Math.round(difference+(random(s)+random(s)+random(s)-1.5)*22)||1;
+}
+export function finishRound(s,score){
+  for(const [a,b] of s.calendar[s.round%s.calendar.length]){
+    let margin;
+    if(a===s.team||b===s.team){
+      const rival=a===s.team?b:a;
+      // Legendary opponents vary by historical season. Comparison clubs play the parallel schedule.
+      margin=s.mode==='legendary' && rival!==s.opponent?aiMargin(s,a,b):(a===s.team?1:-1)*(score[0]-score[1]);
+    }else margin=aiMargin(s,a,b);
+    record(s,a,b,margin);
+  }
+  s.round++;
+  if(s.mode==='legendary')Object.assign(s.table[s.team],{w:s.wins,l:s.losses});
+}
+export function setOpponent(s){
+  if(['ended','offseason'].includes(s.phase)){s.opponent=null;return;}
+  if(s.phase==='playoffs'){
+    const series=s.playoffs.series.find(x=>x.a===s.team||x.b===s.team);
+    s.opponent=series?.a===s.team?series.b:series?.a;return;
+  }
+  if(s.mode==='career'){
+    const pair=s.calendar[s.round]?.find(p=>p.includes(s.team));
+    s.opponent=pair?.find(t=>t!==s.team);s.home=pair?.[0]===s.team;
+  }else{
+    const available=teams.filter(t=>t!==s.opponent&&t!==s.team&&poolFor(t).length>=2);
+    const sorted=shuffle(s,available.length?available:teams.filter(t=>t!==s.team)).sort((a,b)=>s.aiStrength[a]-s.aiStrength[b]);
+    const progress=s.phase==='tower'?.55+.42*(s.floor-1)/14:.12+.53*s.games/82;
+    const index=clamp(Math.floor((progress+(random(s)-.5)*.45)*sorted.length),0,sorted.length-1);
+    s.opponent=sorted[index];
+    const years=[...new Set(poolFor(s.opponent).map(p=>p.year))];
+    s.opponentYear=years[Math.floor(random(s)*years.length)]??2020;
+  }
+}
+function pairTeams(seeds){return [[0,7],[3,4],[1,6],[2,5]].map(([a,b])=>({a:seeds[a],b:seeds[b],aw:0,bw:0}));}
+export function beginPlayoffs(s){
+  const ranked=ranking(s);
+  s.playoffs={round:1,series:[...pairTeams(ranked.filter(t=>east.includes(t))),...pairTeams(ranked.filter(t=>!east.includes(t)))]};
+  s.phase='playoffs';
+  advanceBracket(s);
+}
+export function advanceBracket(s,won){
+  const bracket=s.playoffs;
+  for(;;){
+    const target=bracket.round===4?3:2;
+    for(const x of bracket.series){
+      const user=x.a===s.team||x.b===s.team;
+      if(user && typeof won==='boolean'){const aWins=x.a===s.team?won:!won;x[aWins?'aw':'bw']++;}
+      if(!user)while(x.aw<target&&x.bw<target){x[aiMargin(s,x.a,x.b)>0?'aw':'bw']++;}
+    }
+    won=undefined;
+    if(bracket.series.some(x=>Math.max(x.aw,x.bw)<target)){setOpponent(s);return;}
+    const winners=bracket.series.map(x=>x.aw===target?x.a:x.b);
+    if(winners.length===1){s.champion=winners[0];s.phase='offseason';setOpponent(s);return;}
+    bracket.round++;bracket.series=[];
+    for(let i=0;i<winners.length;i+=2)bracket.series.push({a:winners[i],b:winners[i+1],aw:0,bw:0});
+  }
+}
+export function grant(s){
+  const rank=ranking(s).indexOf(s.team);
+  s.coins+=rules.grants[Math.min(5,Math.floor(rank/5))]+Math.round(clamp((75-s.roster.reduce((a,p)=>a+p.ovr,0)/Math.max(1,s.roster.length))/3,0,10));
+}
