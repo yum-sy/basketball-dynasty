@@ -1,3 +1,4 @@
+import {issueEvent,resolveEvent} from './events.js';
 import {specialOptions,updateSpecial} from './special.js';
 import {profileName,players,teams,draw,drawCost,opponentBoost,overall} from './data.js';
 import {advanceBracket,assemble,beginPlayoffs,finishRound,generated,grant,poolFor,ranking,seedLeague,setOpponent,snapshot} from './league.js';
@@ -121,7 +122,7 @@ function settle(s){
       s.money+=income-(annual+luxuryTax(annual))/29;
       s.fans=clamp(s.fans+(won?2:-1),0,100);
       if(s.games===15||s.games===29)grant(s);
-      if(!s.event && s.games%4===0)s.event={kind:s.games%8?'sponsor':'camp'};
+      issueEvent(s);
       if(s.games===29)beginPlayoffs(s);
       financialClock(s,10);
     }else s.reward={won,team:opponent,boost:won?opponentBoost({team:opponent,year:s.opponentYear},()=>random(s)):null,year:s.opponentYear};
@@ -363,10 +364,7 @@ export function command(state,type,o={}){
       check(s.phase==='offseason','재계약은 오프시즌에 가능합니다.');p.salary=salaryFor(p.ovr);p.years=years+1;break;
     }
     case 'event':{
-      career(s);check(s.event,'진행 중인 이벤트가 없습니다.');
-      if(o.choice==='accept'){if(s.event.kind==='sponsor'){s.money+=4;s.fans=Math.max(0,s.fans-1);}else {check(s.money>=2,'운영 자금이 부족합니다.');s.money-=2;for(const p of s.roster)develop(p,.35,s.mode);}}
-      else check(o.choice==='pass','이벤트 선택을 확인하세요.');
-      s.event=null;break;
+      career(s);resolveEvent(s,o.choice,develop);break;
     }
     case 'nextSeason':newSeason(s);break;
     default:throw new Error('지원하지 않는 감독 명령입니다.');
