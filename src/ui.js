@@ -1,6 +1,7 @@
 import "./match-ui.css";
 import "./roster-ui.css";
 import "./gacha.css";
+import {watchLabels,watchDescriptions,planClip,moment,matchKey} from "./watch-playback.js";
 import {getLanguage,setLanguage,localize,translateTree} from "./i18n.js";
 import { translateGame } from "./game-locale.js";
 import { currentTax, fanMetrics } from "./finance.js";
@@ -84,10 +85,8 @@ let state = null,
   saves = {},
   page = "home",
   busy = false,
-  timer = null,
   toastTimer,
   watch = "FAST",
-  clutch = false,
   filters = [],
   machine = "general",
   machineTeam = "",
@@ -96,6 +95,14 @@ let state = null,
   probPage = 0,
   probView = "identity",
   oddsCache = null;
+let watching=false, clip=null, clipTime=0, clipThrough=0, frameId=null, lastFrame=null;
+let resumeKey="", checkpointSecond=-1;
+const courts=new Map();
+const camera={};
+try {
+  const preferred=localStorage.getItem("bd-watch-mode");
+  if(Object.hasOwn(watchLabels,preferred))watch=preferred;
+} catch {}
 let reduced = false;
 try {
   reduced =
@@ -126,10 +133,36 @@ function modal(title, html) {
 function close() {
   if ($("modal").open) $("modal").close();
 }
-function stop() {
-  watching = false;
-  if (timer !== null) clearTimeout(timer);
-  timer = null;
+function rememberPlayback() {
+  if(!clip || clip.before!==state)return;
+  try{
+    sessionStorage.setItem("bd-watch-"+state.mode,JSON.stringify({
+      key:matchKey(state),mode:clip.mode,previousThrough:clip.previousThrough,
+      elapsed:clipTime,index:clip.index
+    }));
+  }catch{}
+}
+function stop(){
+  watching=false;
+  lastFrame=null;
+  rememberPlayback();
+}
+function clearPlayback(){
+  clip=null;clipTime=0;clipThrough=0;resumeKey="";lastFrame=null;checkpointSecond=-1;
+}
+function restorePlayback(){
+  if(!state?.match || page!=="match")return;
+  const key=matchKey(state);
+  if(clip?.before===state || resumeKey===key)return;
+  clearPlayback();resumeKey=key;
+  try{
+    const stored=JSON.parse(sessionStorage.getItem("bd-watch-"+state.mode));
+    if(stored?.key!==key || !Object.hasOwn(watchLabels,stored.mode))return;
+    const saved=planClip(state,stored.mode,stored.previousThrough);
+    if(saved.index!==stored.index)return;
+    clip=saved;clip.previousThrough=stored.previousThrough;clipThrough=clip.through;prepareCourt();
+    clipTime=Math.min(clip.duration,Math.max(0,Number(stored.elapsed)||0));
+  }catch{}
 }
 function go(to) {
   close();
@@ -140,21 +173,68 @@ function go(to) {
 function read(id, fallback = "") {
   return $(id)?.value ?? fallback;
 }
-function art(root) {
-  root.querySelectorAll("canvas[data-arena]").forEach((c) => {
-    const match = c.dataset.arena === "match" ? state?.match : null;
-    if (!match?.last || reduced || !watching) {
-      arena(c, match);
-      return;
+function frameCourts(time){
+  frameId=null;
+  if(document.hidden){lastFrame=null;return;}
+  for(const canvas of courts.keys())if(!canvas.isConnected)courts.delete(canvas);
+  if(!courts.size)return;
+  if(clip?.before!==state)clip=null;
+  if(watching && clip && page==="match"){
+    if(lastFrame!==null)clipTime+=Math.max(0,time-lastFrame);
+    lastFrame=time;
+    const second=Math.floor(clipTime/1000);
+    if(second!==checkpointSecond){checkpointSecond=second;rememberPlayback();}
+  }
+  const progress=clip?Math.min(1,clipTime/clip.duration):1;
+  for(const [canvas,view] of courts){
+    if(!view.visible)continue;
+    const live=canvas.dataset.arena==="match";
+    const active=live && clip && clip.before===state;
+    if(time-view.painted<(active && watching && !reduced?30:160))continue;
+    view.painted=time;
+    if(active)paintScore(canvas.closest(".live-match"),progress);
+    if(!reduced || view.dirty || active && watching){
+      arena(canvas,active?clip.court:live?state?.match:null,active?progress:1,
+        {time,reducedMotion:reduced,camera:live?camera:view.camera});
+      view.dirty=false;
     }
-    const now = performance.now();
-    const frame = (time) => {
-      if (!c.isConnected) return;
-      const t = Math.min(1, (time - now) / 230);
-      arena(c, match, t);
-      if (t < 1) requestAnimationFrame(frame);
-    };
-    requestAnimationFrame(frame);
+  }
+  if(watching && clip && clipTime>=clip.duration+240 && !writingGame)void finishClip(true);
+  if([...courts.values()].some(v=>v.visible) && (!reduced || watching))scheduleCourts();
+}
+function scheduleCourts(){if(frameId===null&&!document.hidden)frameId=requestAnimationFrame(frameCourts);}
+const courtObserver=new IntersectionObserver(entries=>{
+  for(const {target,isIntersecting} of entries){
+    const view=courts.get(target);if(view){view.visible=isIntersecting;view.dirty=true;}
+    if(!target.isConnected)courtObserver.unobserve(target);
+  }
+  scheduleCourts();
+});
+function paintScore(root,progress){
+  if(!root||!clip)return;
+  const v=moment(clip,progress), score=root.querySelector(".score");
+  root.dataset.watchEvent=String(clip.index);
+  root.dataset.watchProgress=progress.toFixed(3);
+  root.dataset.watchQuarter=String(v.quarter);
+  root.dataset.watchClock=String(v.clock);
+  const write=(node,value)=>{if(node && node.textContent!==value)node.textContent=value;};
+  const points=score.querySelectorAll("b");
+  write(points[0],num(v.score[0]));write(points[1],num(v.score[1]));
+  write(score.querySelector("small"),periodLabel(v.quarter));
+  write(score.querySelector("strong"),clockLabel(v.clock));
+  if(progress===1)write(root.querySelector(".call"),localize(clip.event.text));
+}
+function art(root){
+  for(const canvas of courts.keys())if(!canvas.isConnected){courtObserver.unobserve(canvas);courts.delete(canvas);}
+  root.querySelectorAll("canvas[data-arena]").forEach(canvas=>{
+    const view={visible:true,dirty:true,painted:-Infinity,camera:{}};
+    courts.set(canvas,view);courtObserver.observe(canvas);
+    const live=canvas.dataset.arena==="match",active=live && clip?.before===state && !!clip;
+    const progress=active?Math.min(1,clipTime/clip.duration):1;
+    arena(canvas,active?clip.court:live?state?.match:null,progress,
+      {time:performance.now(),reducedMotion:reduced,camera:live?camera:view.camera});
+    if(active)paintScore(canvas.closest(".live-match"),progress);
+    scheduleCourts();
   });
   root
     .querySelectorAll("canvas[data-person]")
@@ -201,11 +281,12 @@ function route() {
   if (state && machineTeam === "") machineTeam = state.team;
   if (state && machine === "special" && !specialOptions(state))
     machine = "general";
+  restorePlayback();
   render();
   if (playOnArrival && state?.match && page === "match") {
     playOnArrival = false;
     watching = true;
-    void tick();
+    startClip();
   } else playOnArrival = false;
 }
 function render() {
@@ -371,12 +452,12 @@ function matchScreen() {
     ${field("공격 전술", "quickOffense", select(rules.offense, state.tactics.offense, tacticLabels))}
     ${field("수비 전술", "quickDefense", select(rules.defense, state.tactics.defense, tacticLabels))}
   </div>`;
-  return `<section class="live-match"><div class="score"><div>${h(teamLabel(state.team))}<b>${num(m.score[0])}</b></div><div><small>${periodLabel(m.quarter)}</small><strong>${clockLabel(m.clock)}</strong></div><div>${h(teamLabel(m.opponent ?? state.opponent))}<b>${num(m.score[1])}</b></div></div>
+  return `<section class="live-match" data-watch-mode="${watch}" data-watch-event="${m.events.length}" data-watch-quarter="${m.quarter}" data-watch-clock="${m.clock}" data-watch-progress="1"><div class="score"><div>${h(teamLabel(state.team))}<b>${num(m.score[0])}</b></div><div><small>${periodLabel(m.quarter)}</small><strong>${clockLabel(m.clock)}</strong></div><div>${h(teamLabel(m.opponent ?? state.opponent))}<b>${num(m.score[1])}</b></div></div>
     <div class="match-floor"><canvas data-arena="match" class="court" aria-label="포제션별 경기 상황"></canvas>${quickTactics}</div>
     <div class="call" aria-live="off">${h(m.last?.text ?? "경기 시작을 기다립니다.")}</div>
     <div class="match-controls">${btn("play", !watching ? "▶ 관전" : "Ⅱ 일시정지", "primary")}${simple ? "" : btn("step", "다음 포제션")}${btn("skip", "결과 보기")}${simple ? "" : btn("timeout", "타임아웃", "", m.timeouts[0] > 0 ? "" : "disabled")}</div>
     ${possessionPanel(m)}
-    <div class="match-sheets">${btn("matchStats", "박스 스코어")}${btn("matchPlayers", "라인업")}${simple ? "" : btn("matchCoaching", "감독 전술") + btn("watchOptions", "관전 속도")}</div></section>`;
+    <div class="match-sheets">${btn("matchStats", "박스 스코어")}${btn("matchPlayers", "라인업")}${simple ? "" : btn("matchCoaching", "감독 전술")}${btn("watchOptions",watchLabels[watch],"watch-mode")}</div></section>`;
 
 }
 function boxScore(m) {
@@ -1554,25 +1635,26 @@ function settings() {
     `<fieldset class="language-switch"><legend>언어</legend>${["ko","en"].map(code=>`<label><input name="language" type="radio" value="${code}" ${code===getLanguage()?"checked":""}><span>${code==="ko"?"한국어":"영어"}</span></label>`).join("")}</fieldset><label class="field">효과음 <input id="effects" type="range" min="0" max="1" step=".05" value="${getVolume("effects")}"></label><label class="field">음악 <input id="music" type="range" min="0" max="1" step=".05" value="${getVolume("music")}"></label><label><input id="reduced" type="checkbox" ${reduced ? "checked" : ""}> 화면 효과 감소</label><h3 class="space">세이브 파일</h3>${available.map((s) => `<div class="lineItem"><span>${modeName[s.mode]} · ${h(teamLabel(s.team))}</span>${btn("export", "내보내기", "compact", `data-mode="${s.mode}"`)}</div>`).join("")}<div class="actions space">${btn("importPicker","세이브 가져오기")}</div><input type="file" accept=".json,application/json" id="importFile" hidden><p class="small">데이터 프로필 · ${data.profileName === "original" ? "오리지널 가상 선수" : "역사적 선수"}</p>`,
   );
 }
-async function commit(next) {
+async function commit(next,origin) {
   await save(next);
   saves[next.mode] = next;
-  state = next;
+  if (origin===undefined || state===origin) state = next;
 }
 let writeReady = Promise.resolve();
 let writingGame = false;
 async function waitForGameWrite() {
   while (writingGame) await writeReady;
 }
-async function apply(type, payload = {}, refresh = true) {
+async function apply(type, payload = {}, refresh = true, projected = null) {
   if (busy) return false;
   busy = true;
   writingGame = true;
   let finish;
   writeReady = new Promise(resolve => { finish = resolve; });
   try {
-    const next = command(state, type, payload);
-    await commit(next);
+    const origin=state;
+    const next = projected ?? command(origin, type, payload);
+    await commit(next,origin);
     if (refresh) render();
     return true;
   } catch (e) {
@@ -1585,63 +1667,42 @@ async function apply(type, payload = {}, refresh = true) {
     finish();
   }
 }
-let watching = false;
-async function tick() {
-  if (
-    !watching ||
-    !state?.match ||
-    page !== "match" ||
-    $("modal").open ||
-    document.hidden
-  ) {
-    watching = false;
-    stop();
-    return;
+function prepareCourt(){
+  const end=clip.next.match??clip.next.lastMatch;
+  clip.court={...end,quarter:clip.event.quarter,clock:clip.startClock,score:clip.score,last:clip.event};
+}
+function startClip(){
+  if(!watching || !state?.match || page!=="match" || $("modal").open || document.hidden){stop();return;}
+  if(!clip || clip.before!==state){
+    const previous=clipThrough;
+    try{
+      clip=planClip(state,watch,previous);
+      clip.previousThrough=previous;clipThrough=clip.through;clipTime=0;checkpointSecond=-1;
+      prepareCourt();rememberPlayback();
+    }catch(e){stop();clip=null;toast(e.message);render();return;}
   }
-  const m = state.match,
-    q = m.quarter,
-    score = m.score.join(),
-    simple = !isCareer() && state.phase === "regular";
-  const closeOnly = clutch && m.clock <= (q >= 4 ? 120 : 60);
-  const count = simple ? 4 : closeOnly ? 1 : watch === "FAST" ? 3 : 1;
-  if (!(await apply("step", { count }, false))) {
-    watching = false;
-    render();
-    return;
+  lastFrame=null;
+  render();
+  scheduleCourts();
+}
+async function finishClip(continuePlay=false){
+  if(!clip || clip.before!==state)return true;
+  const completed=clip;
+  clip=null;
+  lastFrame=null;
+  const ok=await apply("step",{count:completed.count},false,completed.next);
+  if(!ok){
+    if(state===completed.before){clip=completed;clipTime=completed.duration;stop();}
+    return false;
   }
-  if (!state.match) {
-    playSound("buzzer");
-    watching = false;
-    stop();
-  } else {
-    if (score !== state.match.score.join()) playSound("score");
-    else if (watch === "LIVE") playSound("dribble");
-    if (
-      !simple &&
-      ((watch === "FAST" && q !== state.match.quarter) ||
-        (watch === "SMART" &&
-          q >= 4 &&
-          m.clock > 120 &&
-          state.match.clock <= 120))
-    ) {
-      watching = false;
-      stop();
-      toast("감독 작전 시간");
-    } else if (watching)
-      timer = setTimeout(
-        tick,
-        simple
-          ? 240
-          : closeOnly
-            ? 1100
-            : watch === "FAST"
-              ? 260
-              : watch === "SMART"
-                ? 470
-                : 1100,
-      );
-  }
-  if (page === "match") render();
+  if(state!==completed.next || page!=="match")return true;
+  try{sessionStorage.removeItem("bd-watch-"+state.mode);}catch{}
+  if(!state.match){stop();clearPlayback();playSound("buzzer");}
+  else if(completed.event.points)playSound("score");
+  else if(completed.detailed)playSound("dribble");
+  if(continuePlay && watching && state.match)startClip();
+  else render();
+  return true;
 }
 function download(mode) {
   const text = exportSave(saves[mode]),
@@ -1772,10 +1833,13 @@ async function click(a) {
   if (["matchStats", "matchPlayers", "matchCoaching", "watchOptions"].includes(act) && state.match) {
     stop();
     render();
+    if (act !== "watchOptions" && !(await finishClip()))return;
+    if (!state.match)return;
     if (act === "matchStats") modal("경기 박스 스코어", boxScore(state.match));
     if (act === "matchPlayers") modal("코트 위 라인업", liveLineup(state.match));
     if (act === "matchCoaching") modal("감독 전술", tacticsScreen());
-    if (act === "watchOptions") modal("관전 속도", field("관전 속도", "watch", select(["FAST", "SMART", "LIVE"], watch)) + '<label><input type="checkbox" id="clutch" ' + (clutch ? "checked" : "") + "> 클러치 집중</label>");
+    if (act === "watchOptions") modal("관전 방식",field("관전 방식","watch",select(Object.keys(watchLabels),watch,watchLabels))+
+      '<p id="watchDescription">'+h(watchDescriptions[watch])+'</p>');
     return;
   }
   if (act === "play") {
@@ -1785,13 +1849,16 @@ async function click(a) {
       render();
     } else {
       watching = true;
-      await tick();
+      startClip();
     }
     return;
   }
   if (act === "step" || act === "skip" || act === "timeout") {
     watching = false;
     stop();
+    const finishingCurrent=!!clip && clip.before===state;
+    if(!(await finishClip()) || !state.match)return;
+    if(act==="step" && finishingCurrent)return;
     if (await apply(act))
       playSound(
         act === "timeout" ? "whistle" : state.match ? "dribble" : "buzzer",
@@ -2067,6 +2134,7 @@ document.addEventListener("change", async (e) => {
       const mode = state.mode, match = state.match?.opponent, value = el.value;
       await waitForGameWrite();
       if (state?.mode !== mode || !state.match || state.match.opponent !== match) return;
+      if(!(await finishClip()) || !state.match)return;
       if (await apply("tactics", { [key]: value })) toast("전술을 적용했습니다.");
       return;
     }
@@ -2115,8 +2183,14 @@ document.addEventListener("change", async (e) => {
         : "";
     }
     if (el.id === "rotId") rotationEditor(el.value);
-    if (el.id === "watch") watch = el.value;
-    if (el.id === "clutch") clutch = el.checked;
+    if (el.id === "watch" && Object.hasOwn(watchLabels,el.value)){
+      const selected=el.value;
+      if(!(await finishClip()))return;
+      clipThrough=0;watch=selected;
+      try{localStorage.setItem("bd-watch-mode",watch);}catch{}
+      $("watchDescription").textContent=localize(watchDescriptions[watch]);
+      render();
+    }
     if (el.id === "reduced") {
       reduced = el.checked;
       document.body.classList.toggle("reduced", reduced);
@@ -2162,11 +2236,10 @@ document.addEventListener("input", (e) => {
   }
 });
 window.addEventListener("hashchange", route);
+window.addEventListener("pagehide",stop);
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) {
-    watching = false;
-    stop();
-  }
+  if(document.hidden){stop();}
+  else {if(page==="match")render();scheduleCourts();}
 });
 window.addEventListener(
   "offline-ready",
