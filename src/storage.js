@@ -59,7 +59,7 @@ function checksum(text) {
 /** @param {Record<string,any>} state */
 export function exportSave(state) {
   const data = JSON.stringify(validate(state));
-  return JSON.stringify({game:gameId,profile:profileName,schemaVersion,dataVersion:state.dataVersion ?? 1,checksum:checksum(data),data});
+  return JSON.stringify({game:gameId,profile:profileName,schemaVersion,gameVersion:'0.2.0',dataVersion:state.dataVersion ?? (profileName==='historical'?'nba-2026-12-03':'original-2'),checksum:checksum(data),data});
 }
 
 /** @param {string} text */
