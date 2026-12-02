@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createGame,command} from "../src/game.js";
-import {planClip,moment,highlightIndex,isClutch,matchKey} from "../src/watch-playback.js";
+import {planClip,moment,playTimeline,progressAt,timeAt,highlightIndex,isClutch,matchKey} from "../src/watch-playback.js";
 
 const started=()=>command(createGame("legendary","BOS",917),"startMatch");
 const eventsOf=s=>(s.match??s.lastMatch).events;
@@ -42,26 +42,27 @@ test("Highlights retain the setup, decisive play and follow-through in sequence"
   }
   assert(context>0);
 });
-for(const q of [4,5]){
-  test("Clutch includes the threshold-crossing possession and every play through the Q"+q+" horn",()=>{
-    let s=fromClock(q,149,[101,73]),previousIndex=null,totalTime=0,shown=0;
+for(const q of [1,2,3,4,5,6]){
+  test("Clutch includes the threshold-crossing possession and every closing play in period "+q,()=>{
+    const cutoff=q<=3?30:60;
+    assert(!isClutch({quarter:q,clock:cutoff+1}));
+    assert(isClutch({quarter:q,clock:cutoff}));
+    let s=fromClock(q,cutoff+37,[101,73]),previousIndex=null,gameTime=0;
     while(s.match && s.match.quarter===q){
       const c=planClip(s,"CLUTCH");
       if(isClutch(c.event)){
-        if(previousIndex===null)assert(c.startClock>120);
+        if(previousIndex===null)assert(c.startClock>cutoff);
         else assert.equal(c.index,previousIndex+1);
-        previousIndex=c.index;shown++;
-        assert.equal(c.duration,Math.max(350,(c.startClock-c.event.clock)*1000/c.clockStop));
-        const mid=moment(c,.5);
-        assert.equal(mid.clock,Math.ceil(c.startClock+(c.event.clock-c.startClock)*Math.min(1,.5/c.clockStop)));
-        assert.deepEqual(mid.score,c.score);
+        previousIndex=c.index;
+        assert(c.detailed);
+        assert.equal(moment(c,progressAt(c,0)).clock,c.startClock);
+        assert.equal(moment(c,progressAt(c,c.duration)).clock,c.event.clock);
         assert.deepEqual(moment(c,1).score,c.event.score);
-        totalTime+=c.startClock-c.event.clock;
+        gameTime+=c.startClock-c.event.clock;
       }
       s=c.next;
     }
-    assert(shown>1);
-    assert(totalTime>120);
+    assert(gameTime>cutoff);
     assert.equal(eventsOf(s).at(-1).clock,0);
     assert.equal(previousIndex,eventsOf(s).length);
   });
@@ -99,10 +100,10 @@ test("A stop and transition or an offensive rebound and second chance lead a hig
   assert.equal(highlightIndex([make,{...steal,type:"offReb"}, {...finish,side:1}]),1);
   assert.equal(highlightIndex([make,steal,{...finish,quarter:3}]),0);
 });
-test("Quick tactics show the first matching possession in detail and keep clutch seconds intact",()=>{
+test("Quick tactics show the first matching possession in detail and retain complete clutch plays",()=>{
   for(const mode of ["FAST","SMART","CLUTCH"]){
     for(const side of [0,1]){
-      let s=fromClock(4,117,[75,80]);
+      let s=fromClock(4,57,[75,80]);
       let clip;
       do {
         clip=planClip(s,mode,0,false,[side]);
@@ -110,7 +111,33 @@ test("Quick tactics show the first matching possession in detail and keep clutch
         s=clip.next;
       } while(clip.event.side!==side);
       assert(clip.detailed);
-      if(mode==="CLUTCH")assert.equal(clip.duration,(clip.startClock-clip.event.clock)*1000/clip.clockStop);
+      if(mode==="CLUTCH")assert(isClutch(clip.event));
     }
   }
+});
+
+test("Full-court inbound, cross-court advance and shots have independently timed stages",()=>{
+  const previous={quarter:3,type:"make",side:1};
+  const event={quarter:3,type:"make",side:0,shotType:"threePoint",points:3};
+  const clip={timeline:playTimeline(event,previous,22,true)};
+  const at=p=>timeAt(clip,p);
+  assert(at(.19)>=800 && at(.19)<=1200);
+  assert(at(.36)-at(.19)>=1000);
+  assert(at(.9)-at(.68)>=650 && at(.9)-at(.68)<=850);
+  assert(at(1)-at(.9)<250);
+  assert(at(1)>=4000 && at(1)<=6000);
+  for(let i=0;i<=40;i++)assert(Math.abs(progressAt(clip,at(i/40))-i/40)<1e-8);
+  const short={timeline:playTimeline({...event,shotType:"dunk"},null,5,true)};
+  assert(timeAt(short,.90)-timeAt(short,.68)<400);
+});
+test("Free-throw scoring, stopped clock and made-basket inbound survive retiming",()=>{
+  const event={quarter:2,type:"free",side:0,score:[53,55],clock:18,points:3,court:{andOne:true,freeThrows:[true]}};
+  const clip={event,startClock:30,score:[50,55],clockStart:.19*.60,clockStop:.54,
+    timeline:playTimeline(event,{quarter:2,type:"free",side:1,court:{freeThrows:[true]}},12,true)};
+  const read=ms=>moment(clip,progressAt(clip,ms));
+  assert.equal(read(500).clock,30);
+  assert.deepEqual(read(timeAt(clip,.54)+1).score,[52,55]);
+  assert.equal(read(timeAt(clip,.93)).clock,18);
+  assert.deepEqual(read(timeAt(clip,.96)+1).score,[53,55]);
+  assert(timeAt(clip,.96)-timeAt(clip,.60)<1500);
 });
