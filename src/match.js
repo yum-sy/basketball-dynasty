@@ -1,3 +1,5 @@
+import { available, fitness } from './health.js';
+import { healthBalance } from '../data/health-balance.js';
 import { matchBalance } from '../data/match-balance.js';
 import { intervalAdjustment } from './ai.js';
 import { clamp, positions, random, rules } from './rules.js';
@@ -47,7 +49,13 @@ const messages = {
   clock: '공격 제한 시간 위반',
 };
 export function openMatch(s, opponents) {
-  const sides = [s.roster.map((p) => ({ ...p })), opponents.map((p) => ({ ...p }))];
+  const sides = [s.roster, opponents].map((roster) =>
+    roster.map((p) => ({
+      ...p,
+      ...(p.health ? { health: { ...p.health, history: [...p.health.history] } } : {}),
+      matchFitness: fitness(p),
+    })),
+  );
   const box = sides.map((side) =>
     Object.fromEntries(side.map((p) => [p.id, { id: p.id, name: p.name, ...blankStats() }])),
   );
@@ -71,6 +79,7 @@ export function openMatch(s, opponents) {
     events: [],
     timeouts: [7, 7],
     done: false,
+    team: s.team,
     opponent: s.opponent,
     phase: s.phase,
   };
@@ -78,13 +87,29 @@ export function openMatch(s, opponents) {
 function rotation(m, k) {
   const rows = m.box[k],
     side = m.sides[k];
-  const eligible = side.filter((p) => !p.injury && rows[p.id].pf < 6);
-  const pool = [
-    ...eligible,
-    ...side
-      .filter((p) => !eligible.includes(p))
-      .sort((a, b) => Number(!!a.injury) - Number(!!b.injury)),
-  ].slice(0, Math.max(5, eligible.length));
+  const pool = side.filter((p) => available(p) && rows[p.id].pf < 6);
+  // Match-only hardship players have no contract, recruitment or development value.
+  while (pool.length < 5) {
+    const pos = positions.find((pos) => !pool.some((p) => p.pos === pos)) ?? positions[pool.length];
+    const id = 'reserve-' + k + '-' + side.length;
+    const reserve = {
+      id,
+      identityId: id,
+      pos,
+      name: '임시 ' + pos,
+      team: k === 0 ? m.team : m.opponent,
+      temporary: true,
+      emergency: true,
+      ovr: healthBalance.reserveRating,
+      age: 24,
+      matchFitness: 1,
+      fatigue: 0,
+      injury: 0,
+    };
+    side.push(reserve);
+    pool.push(reserve);
+    rows[id] = { id, name: reserve.name, ...blankStats() };
+  }
   const elapsed = rows[side[0].id]
     ? Object.values(rows).reduce((n, row) => n + row.seconds, 0) / 5
     : 0;
@@ -110,8 +135,8 @@ const choose = (s, list) => list[Math.floor(random(s) * list.length)];
 function skill(p, key) {
   const value = Number(p.attributes?.[key] ?? p.ovr);
   return (
-    Math.min(100, value) +
-    Math.log1p(Math.max(0, value - 100)) * stamina.overCap -
+    (Math.min(100, value) + Math.log1p(Math.max(0, value - 100)) * stamina.overCap) *
+      (p.matchFitness ?? 1) -
     (p.fatigue ?? 0) * stamina.penalty
   );
 }
@@ -441,7 +466,8 @@ export function possession(s, m) {
           change = false;
           remainingClock = 14;
         }
-        if (!fouled) event = blocked ? 'block' : teamBoard ? 'teamBoard' : offensive ? 'offReb' : 'miss';
+        if (!fouled)
+          event = blocked ? 'block' : teamBoard ? 'teamBoard' : offensive ? 'offReb' : 'miss';
       } else {
         dead = dead || m.clock <= 120;
       }

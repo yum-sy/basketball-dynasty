@@ -47,7 +47,7 @@ export function collectAwardGame(s, m) {
         const row = m.box[k][p.id],
           key = playerKey(club, p),
           prior = s.finalsBallot[key];
-        if (!row.seconds) continue;
+        if (p.temporary || !row.seconds) continue;
         s.finalsBallot[key] = {
           ...descriptor(p, index >= 5),
           team: club,
@@ -60,7 +60,7 @@ export function collectAwardGame(s, m) {
   s.awardSamples ??= {};
   s.userAwardRoles ??= {};
   for (const [index, p] of m.sides[0].entries()) {
-    if (!m.box[0][p.id].seconds) continue;
+    if (p.temporary || !m.box[0][p.id].seconds) continue;
     const prior = s.userAwardRoles[p.identityId];
     s.userAwardRoles[p.identityId] = {
       ...descriptor(p, index >= 5),
@@ -71,11 +71,13 @@ export function collectAwardGame(s, m) {
   }
   s.awardSamples[m.opponent] = {
     margin: m.score[1] - m.score[0],
-    players: m.sides[1].map((p, i) => ({
-      ...descriptor(p, i >= 5),
-      weights: projectionWeights(p, i),
-      line: statLine(m.box[1][p.id]),
-    })),
+    players: m.sides[1]
+      .filter((p) => !p.temporary)
+      .map((p, i) => ({
+        ...descriptor(p, i >= 5),
+        weights: projectionWeights(p, i),
+        line: statLine(m.box[1][p.id]),
+      })),
   };
 }
 function recipient(p) {

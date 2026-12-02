@@ -1,3 +1,4 @@
+import {freshHealth} from './health.js';
 import {attributes,franchiseSeasons,players,teams} from './data.js';
 import {towerCandidates} from './tower.js';
 import {clamp,positions,random,rules,salaryFor,shuffle} from './rules.js';
@@ -9,7 +10,7 @@ export function poolFor(team){
   return clubPools.get(team);
 }
 export function snapshot(p,s,years=1){
-  return {...p,age:p.age??23,sourceSeasonId:p.id,baseOvr:p.ovr,growth:0,stars:1,copies:0,fatigue:0,injury:0,trainedAt:-1,
+  return {...p,age:p.age??23,sourceSeasonId:p.id,baseOvr:p.ovr,growth:0,stars:1,copies:0,fatigue:0,injury:0,condition:100,stress:20,morale:65,sharpness:75,health:freshHealth(p),trainedAt:-1,
     ...(s.mode==='career'?{salary:salaryFor(p.ovr),years}:{} )};
 }
 export function generated(s,pos,ovr,emergency=false) {

@@ -1,4 +1,5 @@
 import {bookGame,closeAccounts,planClub} from './finance.js';
+import {afterGame,intervalDays,treatment,recoverySession,trainingLoad,ageHealth,setAvailability} from './health.js';
 import {recordMilestones,finishFranchiseSeason,onSigning,reviewClubMilestones} from './milestones.js';
 import {collectAwardGame,issueSeasonAwards,finalsAward} from './season-awards.js';
 import {issueEvent,resolveEvent} from './events.js';
@@ -85,7 +86,9 @@ function financialClock(s,days){
   if(s.crisisDay!==null && s.day-s.crisisDay>=730){s.phase='ended';s.reason='bankruptcy';s.opponent=null;}
 }
 function stats(s,m){
+  const reserves=new Set(m.sides[0].filter(p=>p.temporary).map(p=>p.id));
   for(const row of Object.values(m.box[0])){
+    if(reserves.has(row.id))continue;
     const player=findPlayer(s,row.id), key=player.identityId;
     if(!row.seconds)continue;
     s.seasonRecords??={};
@@ -105,18 +108,11 @@ function settle(s){
   collectAwardGame(s,m);recordMilestones(s,m);
   s.history.push({season:s.season,phase:s.phase,opponent,score:[...m.score],won,quarter:m.quarter});
   for(const p of s.roster){
-    const medical=s.buildings?.medical??1,mins=m.box[0][p.id].seconds/60;
-    const rest=s.mode==='career'?12:9;
-    p.fatigue=clamp(Math.round(p.fatigue+mins*.52-rest-medical*.4),0,100);
-    p.condition=clamp(Math.round(100-p.fatigue*.62-(p.injury?15:0)),20,100);
-    p.morale=clamp((p.morale??65)+(won?2:-1)+(mins>15?1:-1)+(Object.values(s.coachProfiles??{}).includes('morale')?1:0),0,100);
-    p.chemistry=clamp((p.chemistry??20)+(mins>0?1:0),0,100);
-    if(p.injury>0)p.injury=Math.max(0,p.injury-1);
-    else if(mins>0 && random(s)<(.004+p.fatigue*.00018)*(1.6-(p.attributes?.durability??65)*.008)/(1+medical*.1)){
-      const severity=random(s);p.injury=severity<.75?1+Math.floor(random(s)*2):severity<.97?3+Math.floor(random(s)*4):7+Math.floor(random(s)*14);
-    }
+    const mins=m.box[0][p.id].seconds/60;
+    afterGame(p,s,mins,won);
     if(!p.injury&&p.age<29&&p.ovr<(p.potential??100)&&random(s)<mins/180)develop(p,.3,s.mode);
   }
+  s.medicalDay=(s.medicalDay??s.day??0)+intervalDays(s);
   if(s.phase==='regular'){
     s.games++;if(won)s.wins++;else s.losses++;
     finishRound(s,m.score);
@@ -181,7 +177,7 @@ function sign(s,o){
     owned.copies++;if(owned.copies>=owned.stars){owned.copies=0;owned.stars++;refresh(owned,s.mode);}
   }else if(action==='replace'){
     check(owned,'교체할 기존 선수가 없습니다.');
-    const preserved={age:owned.age,fatigue:owned.fatigue,injury:owned.injury,growth:owned.growth,stars:owned.stars,copies:owned.copies,trainedAt:owned.trainedAt,specialization:owned.specialization??{},morale:owned.morale??65,condition:owned.condition??100};
+    const preserved={age:owned.age,fatigue:owned.fatigue,injury:owned.injury,health:owned.health,stress:owned.stress??20,sharpness:owned.sharpness??75,chemistry:owned.chemistry??20,growth:owned.growth,stars:owned.stars,copies:owned.copies,trainedAt:owned.trainedAt,specialization:owned.specialization??{},morale:owned.morale??65,condition:owned.condition??100};
     if(s.mode==='career')Object.assign(preserved,{salary:owned.salary,years:owned.years});
     Object.assign(owned,snapshot(p,s),preserved,{baseAttributes:p.attributes});refresh(owned,s.mode);onSigning(s,owned);
   }else if(action==='exchange'){
@@ -206,9 +202,9 @@ function chooseReward(s,o){
       refresh(target,s.mode);
     }
   }else if(o.choice==='tactics'&&reward.tower)s.towerCoachBonus=.026;
-  else if(o.choice==='heal'&&reward.tower){const target=findPlayer(s,o.id??s.roster[0]?.id);target.injury=0;target.fatigue=0;target.condition=100;}
+  else if(o.choice==='heal'&&reward.tower){const target=findPlayer(s,o.id??s.roster[0]?.id);treatment(target,s,Infinity);target.fatigue=0;target.condition=100;}
   else if(o.choice==='scout'&&reward.tower)s.towerCoachBonus=.012;
-  else if(o.choice==='recover')for(const p of s.roster){p.fatigue=Math.max(0,p.fatigue-36);p.injury=Math.max(0,p.injury-3);}
+  else if(o.choice==='recover')for(const p of s.roster){p.fatigue=Math.max(0,p.fatigue-36);treatment(p,s,3*intervalDays(s));p.condition=Math.min(100,(p.condition??75)+15);}
   else throw new Error('보상 종류를 확인하세요.');
   s.reward=null;
   if(s.games===82&&s.phase==='regular'){
@@ -250,7 +246,7 @@ function newSeason(s){
       continue;
     }
     if(--p.years<=0)continue;
-    agePlayer(p,s.mode);p.fatigue=0;p.injury=0;survivors.push(p);
+    agePlayer(p,s.mode);ageHealth(p,s,Math.max(0,365-(s.day%365)));survivors.push(p);
   }
   s.roster=survivors;
   s.draftClass=[];
@@ -292,6 +288,7 @@ function newSeason(s){
     s.aiStrength[team]=s.aiRosters[team].slice(0,8).reduce((n,p)=>n+p.ovr,0)/8;
   }
   if(s.season%4===0)for(const key of Object.keys(s.buildings))s.buildings[key]=Math.max(1,s.buildings[key]-1);
+  s.medicalDay=(s.medicalDay??s.day)+Math.max(0,365-(s.day%365));
   seedLeague(s);setOpponent(s);financialClock(s,Math.max(0,365-(s.day%365)));
 }
 export function inheritancePreview(s,id){
@@ -302,7 +299,7 @@ export function inheritancePreview(s,id){
   if(player.specialization){
     player.specialization=Object.fromEntries(Object.entries(player.specialization).map(([k,v])=>[k,clear?v*.95:0]));
   }
-  refresh(player,s.mode);player.fatigue=0;player.injury=0;player.condition=100;player.trainedAt=-1;
+  refresh(player,s.mode);ageHealth(player,s,365*(clear?7:2));player.condition=100;player.trainedAt=-1;
   return {age:player.age,ovr:player.ovr,stars:player.stars,passive:player.passive??null,retirementRisk:retirementRisk(player),player};
 }
 function inherit(s,id){
@@ -313,6 +310,7 @@ function inherit(s,id){
     carry=random(s)<preview.retirementRisk?null:preview.player;
   }
   const next=createGame('legendary',s.team,s.rng);
+  if(carry)next.medicalDay=(s.medicalDay??0)+365*(s.reason==='clear'?7:2);
   next.serial=Math.max(s.serial,next.serial);
   if(carry){
     next.roster=next.roster.filter(p=>p.identityId!==carry.identityId);
@@ -384,10 +382,11 @@ export function command(state,type,o={}){
       check(Array.isArray(o.ids)&&o.ids.length>=1&&new Set(o.ids).size===o.ids.length,'라인업을 확인하세요.');
       const selected=o.ids.map(id=>findPlayer(s,id));s.roster=[...selected,...s.roster.filter(p=>!o.ids.includes(p.id))];
       if(s.match){
-        const live=s.match.sides[0];s.match.sides[0]=s.roster.map(p=>live.find(x=>x.id===p.id));
+        const live=s.match.sides[0];s.match.sides[0]=[...s.roster.map(p=>live.find(x=>x.id===p.id)),...live.filter(p=>p.temporary)];
       }
       break;
     }
+    case 'availability':{setAvailability(findPlayer(s,o.id),s,o.playThrough);break;}
     case 'train':{
       career(s);
       const players=o.team?s.roster:[findPlayer(s,o.id)],category=o.category??'general',intensity=({low:.65,normal:1,high:1.45})[o.intensity??'normal'];
@@ -396,7 +395,7 @@ export function command(state,type,o={}){
       check(eligible.length,'다음 경기 후 훈련할 수 있습니다.');
       for(const p of eligible){
         p.trainedAt=s.trainingDay;
-        if(category==='recovery'){p.fatigue=Math.max(0,p.fatigue-12);p.condition=Math.min(100,(p.condition??85)+4);continue;}
+        if(category==='recovery'){recoverySession(p,s);continue;}
         const ageRate=p.age<=21?1.5:p.age<=24?1.25:p.age<=27?1:p.age<=30?.7:p.age<=33?.4:p.age<=36?.15:.05;
         const specialist=Object.values(s.coachProfiles??{}).includes(p.age<=24?'prospect':p.age>=30?'veteran':'');
         const value=(specialist?1.15:1)*(.6+s.buildings.training*.20+s.staff*.08)*intensity*ageRate*(.65+(p.attributes?.workEthic??65)*.005);
@@ -407,7 +406,7 @@ export function command(state,type,o={}){
           p.specialization??={};for(const key of rules.training[category])p.specialization[key]=(p.specialization[key]??0)+amount*2;
           refresh(p,s.mode);
         }
-        p.fatigue=clamp(p.fatigue+Math.round(9*intensity),0,100);
+        trainingLoad(p,s,intensity);
       }
       break;
     }
