@@ -227,10 +227,10 @@ function render() {
   const primary = ["home","match","roster","gacha"];
   const navigation = links.map(([key,label]) => {
     const secondary = !primary.includes(key);
-    const short = key === "home" && getLanguage() === "en" ? "Office" : label;
+    const short = getLanguage() === "en" ? ({home:"Office",gacha:"Recruit"}[key] ?? label) : label;
     return `<a class="${secondary ? "secondary-tab" : "primary-tab"}" href="#${state.mode}/${key}" ${page===key?'aria-current="page"':""}><span class="full-nav">${h(label)}</span><span class="short-nav">${h(short)}</span></a>`;
   }).join("");
-  const heading = `<div class="club-strip"><div><h1>${h(teamLabel(state.team))}</h1><span>${h(modeName[state.mode])}</span></div><div>${isCareer() ? metric("가챠 코인",num(state.coins)) : metric("도전 경기",state.games)}${btn("title","모드 선택","compact")}</div></div><nav class="tabs" aria-label="구단 메뉴">${navigation}<button class="more-tab" type="button" data-act="moreNav" aria-expanded="false"><b aria-hidden="true">•••</b><span>더보기</span></button></nav>`;
+  const heading = `<div class="club-strip"><div><h1>${h(teamLabel(state.team))}</h1><span>${h(modeName[state.mode])}</span></div><div>${isCareer() ? metric("가챠 코인",num(state.coins)) : metric("도전 경기",state.games)}${btn("title","모드 선택","compact")}</div></div><nav class="tabs" aria-label="구단 메뉴">${navigation}<button class="more-tab ${primary.includes(page)?"":"current-more"}" type="button" data-act="moreNav" aria-expanded="false"><b aria-hidden="true">•••</b><span>더보기</span></button></nav>`;
   const pages = {
     home: dashboard,
     match: matchScreen,
@@ -2168,6 +2168,12 @@ if ("serviceWorker" in navigator)
     () => ($("offline").textContent = "오프라인 플레이 준비 완료"),
   );
 async function init() {
+  const openGame = new URL(location.href);
+  if (openGame.searchParams.get("play") === "clubhouse") {
+    openGame.searchParams.delete("play");
+    location.replace(openGame.href);
+    return;
+  }
   translateTree(document.documentElement);
   for (const m of Object.keys(modeName)) {
     try {

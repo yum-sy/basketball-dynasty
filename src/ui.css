@@ -157,3 +157,9 @@ body.reduced *,body.reduced *:before,body.reduced *:after{animation:none!importa
  .office-ledger .lineItem{justify-content:flex-start}.office-ledger .lineItem span{color:#536762}.office-ledger .lineItem b{margin-left:auto}
 }
 .game-page .match-tactics select{color:var(--ink)}
+.in-game .tabs .current-more{color:var(--orange)}
+@media (orientation:landscape) and (max-height:510px) and (min-width:701px){
+ body.in-game>header{min-height:33px;height:33px}.in-game main{margin:3px auto;width:98vw}.club-strip{margin-bottom:2px}.club-strip h1{font-size:17px}
+ .in-game .tabs{margin-bottom:3px;padding:1px}.in-game .tabs a{padding:2px 4px;min-height:30px;font-size:12px;gap:3px}
+ .live-match{grid-template-columns:1.2fr 1fr;gap:4px 8px}.live-match .match-floor{grid-row:1/span 5;grid-column:1;align-content:start;gap:2px}.match-floor .court{flex:1 1 100%;height:clamp(90px,37dvh,188px);object-fit:contain}.match-tactics{grid-template-columns:1fr 1fr}.match-tactics select{min-height:31px}.live-match .score,.live-match .call,.live-match .metrics,.match-controls,.match-sheets{grid-column:2}.match-controls button,.match-sheets button{min-height:32px;padding:2px 4px;font-size:12px}
+}
