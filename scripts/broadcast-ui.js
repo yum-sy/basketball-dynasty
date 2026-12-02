@@ -18,13 +18,21 @@ try {
     let s=createGame("career","BOS",25);
     s.roster=assemble(s,s.team,s.season);
     s=command(s,"startMatch");
-    while(s.match.clock>68) s=command(s,"step");
+    while(s.match.clock>95) s=command(s,"step");
     await save(s);
     const result=command(s,"skip").lastMatch;
+    const limits=new Map();
+    for(const e of result.events){
+      const start=e.quarter<=3?60:120;
+      if(e.clock>start || limits.has(e.quarter))continue;
+      const score=[...e.score];
+      if(e.clock<start)score[e.side]-=e.points;
+      limits.set(e.quarter,Math.abs(score[0]-score[1])<=10?start:start/2);
+    }
     return {
       finish:result.score,
       periods:result.quarter,
-      indices:result.events.flatMap((e,i)=>e.clock<=(e.quarter<4?30:60) ? [i+1] : [])
+      indices:result.events.flatMap((e,i)=>e.clock<=limits.get(e.quarter) ? [i+1] : [])
     };
   });
   assert.equal(expected.periods,5);

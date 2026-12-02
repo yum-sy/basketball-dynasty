@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createGame,command} from "../src/game.js";
-import {planClip,moment,playTimeline,progressAt,timeAt,highlightIndex,isClutch,matchKey} from "../src/watch-playback.js";
+import {planClip,moment,playTimeline,progressAt,timeAt,highlightIndex,isClutch,superClutch,matchKey} from "../src/watch-playback.js";
 
 const started=()=>command(createGame("legendary","BOS",917),"startMatch");
 const eventsOf=s=>(s.match??s.lastMatch).events;
@@ -140,4 +140,26 @@ test("Free-throw scoring, stopped clock and made-basket inbound survive retiming
   assert.equal(read(timeAt(clip,.93)).clock,18);
   assert.deepEqual(read(timeAt(clip,.96)+1).score,[53,55]);
   assert(timeAt(clip,.96)-timeAt(clip,.60)<1500);
+});
+
+test("Super Clutch uses the boundary score once per period, including exact-clock baskets",()=>{
+  for(const quarter of [1,2,3,4,5,6]){
+    const threshold=quarter<=3?60:120;
+    const crossing={quarter,clock:threshold-2,score:[63,50],points:3,side:0};
+    const later={...crossing,clock:10,score:[80,50]};
+    assert(superClutch(later,[crossing,later]));
+    assert(!superClutch(later,[{...crossing,clock:threshold},later]));
+    assert(!superClutch(later,[{...crossing,score:[64,50]}, {...later,score:[55,50]}]));
+    let s=fromClock(quarter,threshold+17,[60,60]),seen=0;
+    while(s.match?.quarter===quarter){
+      const clip=planClip(s,"CLUTCH");
+      if(clip.event.clock<=threshold){
+        assert(clip.superClutch && clip.detailed);
+        if(seen)assert.equal(clip.count,1);
+        seen++;
+      }
+      s=clip.next;
+    }
+    assert(seen>1);
+  }
 });
