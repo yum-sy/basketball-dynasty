@@ -1,4 +1,6 @@
 // Display-only translations. Saves, RNG, historical records and internal IDs stay canonical.
+import {teams} from '../data/balance.js';
+import {clubNames} from '../data/original-names.js';
 import { attrNames, cities, modeName, phaseName, screens, tacticLabels, versionName } from './ko.js';
 
 const dictionaries = { ko: new Map(), en: new Map() };
@@ -231,8 +233,32 @@ function registerName(ko,en) {
 for (const [family,romanFamily] of Object.entries(koreanSurnames)) {
   for (const [given,romanGiven] of Object.entries(koreanGivenNames)) registerName(family+given,romanFamily+' '+romanGiven);
 }
-for (const [given,koGiven] of Object.entries(firstNames)) {
-  for (const [family,koFamily] of Object.entries(surnames)) registerName(koGiven+' '+koFamily,given+' '+family);
+// Old saves and event logs contain the former generated names. Bind those
+// spellings to the same permanent slot as the newly authored public name.
+const legacyGiven=Object.entries(firstNames),legacyFamily=Object.entries(surnames);
+const searchNames=new Map();
+for (const [teamIndex,team] of teams.entries()){
+  for(const [slot,{en,ko}] of clubNames[team].entries()){
+    const index=teamIndex*15+slot;
+    const [given,koGiven]=legacyGiven[index%legacyGiven.length];
+    const [family,koFamily]=legacyFamily[Math.floor(index/legacyGiven.length)];
+    const oldEn=given+' '+family,oldKo=koGiven+' '+koFamily;
+    registerName(ko,en);
+    for(const oldName of [oldEn,oldKo]){
+      generatedNames.en.set(oldName,en);
+      generatedNames.ko.set(oldName,ko);
+    }
+    const searchable=[en,ko,oldEn,oldKo].join(' ').toLowerCase();
+    for(const spelling of [en,ko,oldEn,oldKo])searchNames.set(spelling,searchable);
+  }
+}
+
+export function playerNameMatches(name,query){
+  const needle=query.trim().toLowerCase();
+  if(!needle)return true;
+  const labels=searchNames.get(name);
+  if(labels)return labels.includes(needle);
+  return [name,generatedNames.en.get(name),generatedNames.ko.get(name)].some(label=>label?.toLowerCase().includes(needle));
 }
 
 const statWords = {'득점':'points','리바운드':'rebounds','어시스트':'assists','스틸':'steals','블록':'blocks','도움':'assists'};

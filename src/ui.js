@@ -8,7 +8,7 @@ import {attributeCeiling} from "./training-caps.js";
 import {renderTraining,updateTraining,completedTraining} from "./training-ui.js";
 import {watchLabels,watchDescriptions,planClip,moment,progressAt,timeAt,matchKey} from "./watch-playback.js";
 import {getLanguage,setLanguage,localize,translateTree} from "./i18n.js";
-import { translateGame } from "./game-locale.js";
+import { playerNameMatches } from "./game-locale.js";
 import { currentTax, fanMetrics } from "./finance.js";
 import {
   modeName,
@@ -35,16 +35,6 @@ import { specialOptions } from "./special.js";
 import { load, save, exportSave, importSave } from "./storage.js";
 import { playSound, getVolume, setVolume } from "./audio.js";
 import { arena, portrait, badge, capsuleMachine } from "./art.js";
-
-const searchableNames = { ko: new Map(), en: new Map() };
-
-function nameMatches(name, query) {
-  if (!query || name.toLowerCase().includes(query)) return true;
-  const language = getLanguage();
-  const names = searchableNames[language];
-  if (!names.has(name)) names.set(name, translateGame(name, language).toLowerCase());
-  return names.get(name).includes(query);
-}
 
 function periodLabel(quarter) {
   const korean = getLanguage() === "ko";
@@ -651,7 +641,7 @@ function playerArchive() {
   const matches = data.players.filter(
     (p) =>
       (!archive.team || p.team === archive.team) &&
-      nameMatches(p.name, needle),
+      playerNameMatches(p.name, needle),
   );
   const offset = archive.page * 30;
   modal(
@@ -1747,7 +1737,7 @@ function probability() {
   }
   const { identity, season, matched, shares } = report;
   const filtered = report[probView].filter((v) =>
-    nameMatches(v.name, probSearch.toLowerCase()),
+    playerNameMatches(v.name, probSearch.toLowerCase()),
   );
   const pageSize = 35,
     start = probPage * pageSize;
