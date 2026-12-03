@@ -29,7 +29,7 @@ test('Training forecasts every affected rating and workload without changing the
       assert.deepEqual(row.before,forecast.before);
       if(row.outcome==='success' && !row.groupDraw)assert.deepEqual(row.after,forecast.after);
       if(row.outcome==='success' && row.groupDraw){
-        const hit=new Set(row.groupDraw.selectedKeys);
+        const hit=new Set([...row.groupDraw.selectedKeys,...(row.groupDraw.additionalKeys??[])]);
         for(const [key,rating] of Object.entries(row.after.attributes)){
           assert.equal(rating,hit.has(key)?forecast.after.attributes[key]:row.before.attributes[key]);
         }
@@ -115,9 +115,9 @@ test('Development odds decline with high ratings, little room, fatigue and inten
 
 test('Six distinct career drills draw within their own group and ignore legacy single-skill inputs',()=>{
   const s=club(),p=s.roster[0];
-  assert.deepEqual(Object.keys(specialistDrills),['scoring','shooting','playmaking','defense','rebounding','physical']);
-  assert.deepEqual(specialistDrills.rebounding,['offensiveRebound','defensiveRebound']);
-  assert(specialistDrills.scoring.includes('insideScoring'));
+  assert.deepEqual(Object.keys(specialistDrills),['handling','shooting','playmaking','defense','rebounding','physical']);
+  assert(specialistDrills.rebounding.includes('defensiveRebound'));
+  assert(specialistDrills.handling.includes('ballHandling'));
   assert(!specialistDrills.shooting.includes('insideScoring'));
   for(const category of Object.keys(specialistDrills)){
     const opts={id:p.id,category};s.rng=1972;
@@ -457,6 +457,7 @@ test('Group odds merge widths and exclude capped or missing targets',()=>{
   assert.deepEqual(plan().eligibleKeys,['freeThrow']);
   assert.deepEqual(plan().distribution,[{count:1,percent:100}]);
   assert.equal(plan().inclusionChance,1);
+  for(const key of ["insideScoring","offBallMovement","strength","speed","stamina","workEthic"])p.attributes[key]=100;
   s.rng=1972;
   const probe={rng:s.rng};random(probe);
   const next=command(s,'train',opts);
@@ -501,4 +502,23 @@ test('Automatic high-workload mastery follows the awarded subset and combines fa
     }
     assert.deepEqual(row,command(JSON.parse(JSON.stringify(s)),'train',opts).lastTraining.players[0]);
   }
+});
+
+test('Successful shooting can additionally develop movement, conditioning and work ethic without duplicate awards',()=>{
+  const s=club(),p=s.roster[0];s.roster=[p];p.potential=99;
+  const observed=new Set();
+  for(let seed=1;seed<=500;seed++){
+    s.rng=Math.imul(seed,2654435761)>>>0;
+    const row=command(s,'train',{id:p.id,category:'shooting'}).lastTraining.players[0];
+    const extras=row.groupDraw.additionalKeys??[];
+    assert(extras.length<=2);
+    assert.equal(new Set(extras).size,extras.length);
+    for(const key of extras){
+      assert.equal(row.outcome,'success');
+      assert(!row.groupDraw.selectedKeys.includes(key));
+      assert.equal(row.after.attributes[key],row.before.attributes[key]+1);
+      observed.add(key);
+    }
+  }
+  assert.deepEqual([...observed].sort(),['insideScoring','offBallMovement','speed','stamina','strength','workEthic'].sort());
 });

@@ -4,13 +4,23 @@ export const trainingBalance={
   points:{low:.5,normal:1,high:2},
   // Career groups are independent of legendary single-player reward rules.
   drills:{
-    scoring:['insideScoring','driving','postScoring'],
+    handling:['ballHandling','driving'],
     shooting:['midrange','threePoint','freeThrow'],
-    playmaking:['passing','ballHandling','offBallMovement'],
+    playmaking:['passing','basketballIQ','offBallMovement'],
     defense:['perimeterDefense','interiorDefense','steal','block'],
-    rebounding:['offensiveRebound','defensiveRebound'],
+    rebounding:['offensiveRebound','defensiveRebound','insideScoring','postScoring'],
     physical:['speed','strength','vertical','stamina']
   },
+  related:{
+    shooting:['offBallMovement','insideScoring'],
+    handling:['midrange','threePoint','insideScoring'],
+    playmaking:['workEthic','ballHandling'],
+    defense:['defensiveRebound','strength'],
+    rebounding:['block','strength','vertical'],
+    physical:['driving','interiorDefense']
+  },
+  common:['strength','stamina','speed','workEthic'],
+  relatedChance:.30,commonChance:.15,
   groupPercent:{one:60,two:30,all:10},
   prospect:{minPotential:85,maxRating:75,minRoom:10},
   workload:{low:.65,normal:1,high:1.85},
