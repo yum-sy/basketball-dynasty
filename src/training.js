@@ -108,7 +108,7 @@ function skillMastery(p,key,selected){
 function snapshot(p,keys,s,category){
   return {
     potential:trainingPotential(p),caps:Object.fromEntries(keys.map(key=>[key,attributeCeiling(p,key)])),
-    specialization:specialistDrills[category]?keys.reduce((sum,key)=>sum+(p.specialization?.[key]??0)*(1+(rules.stars[p.stars]??0)),0)/keys.length:null,
+    specialization:specialistDrills[category]?specialistDrills[category].reduce((sum,key)=>sum+(p.specialization?.[key]??0)*(1+(rules.stars[p.stars]??0)),0)/specialistDrills[category].length:null,
     ovr:p.ovr,growth:p.growth??0,condition:p.condition??100,fatigue:p.fatigue??0,stress:p.stress??20,
     injury:p.injury??0,injuryDays:p.health?.daysRemaining || (p.injury??0)*intervalDays(s),durability:p.health?.residualDurability??p.attributes?.durability??65,attributes:Object.fromEntries(keys.filter(k=>Number.isFinite(p.attributes?.[k])).map(k=>[k,p.attributes[k]]))
   };
@@ -124,7 +124,11 @@ export function trainingSession(s,{team=false,id,category='general',intensity='n
     const restriction=trainingRestriction(p,s,category);
     if(restriction)continue;
     const keys=trainingRatings(p,category);
-    const before=snapshot(p,keys,s,category);
+    const extras=specialistDrills[category]
+      ? [...new Set([...balance.related[category],...balance.common])].filter(k=>!keys.includes(k) && trainingRoom(p,[k])>0)
+      : [];
+    const receiptKeys=[...keys,...extras];
+    const before=snapshot(p,receiptKeys,s,category);
     const chance=trainingChance(p,category,intensity,s);
     const groupDraw=Object.hasOwn(specialistDrills,category)?groupPlan(p,keys):null;
     const candidates=groupDraw?.eligibleKeys??keys;
@@ -172,7 +176,15 @@ export function trainingSession(s,{team=false,id,category='general',intensity='n
         else{
           if(groupDraw && !preview)groupDraw.selectedKeys=drawSkillSubset(s,groupDraw);
           const targets=groupDraw && !preview?groupDraw.selectedKeys:candidates;
-          applySkillPoints(p,Object.fromEntries(targets.map(key=>[key,budget(key)])));
+          const sideGains=preview?Object.fromEntries(extras.map(key=>[key,1])):{};
+          if(groupDraw && !preview){
+            for(const [pool,chance] of [[balance.related[category],balance.relatedChance],[balance.common,balance.commonChance]]){
+              const available=extras.filter(k=>pool.includes(k) && !(k in sideGains));
+              if(available.length && random(s)<chance)sideGains[available[Math.floor(random(s)*available.length)]]=1;
+            }
+            groupDraw.additionalKeys=Object.keys(sideGains);
+          }
+          applySkillPoints(p,{...Object.fromEntries(targets.map(key=>[key,budget(key)])),...sideGains});
         }
       }
       let relief=0;
@@ -186,7 +198,7 @@ export function trainingSession(s,{team=false,id,category='general',intensity='n
       }
       trainingLoad(p,s,load,!preview,relief,setback?.kind==='strain');
     }
-    report.players.push({id:p.id,name:p.name,pos:p.pos,chance,criticalChance,outcome,lossKey,setback,mastery:null,masteries,groupDraw,growthRule:points,before,after:snapshot(p,keys,s,category)});
+    report.players.push({id:p.id,name:p.name,pos:p.pos,chance,criticalChance,outcome,lossKey,setback,mastery:null,masteries,groupDraw,growthRule:points,before,after:snapshot(p,receiptKeys,s,category)});
   }
   report.familiarityAfter=s.familiarity??0;
   if(!preview && !report.players.length)throw Error('다음 경기 후 훈련할 수 있습니다.');

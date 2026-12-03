@@ -65,7 +65,7 @@ try {
     assert.equal(await page.locator(".trainingCap").evaluateAll(cells=>cells.filter(el=>el.textContent.trim()).length),4);
     assert.equal(await page.locator("#trainingFocus").count(),0);
     const options=await page.locator("#category option").evaluateAll(nodes=>nodes.map(n=>n.value));
-    for(const category of ["scoring","shooting","playmaking","defense","rebounding","physical"])assert(options.includes(category));
+    for(const category of ["handling","shooting","playmaking","defense","rebounding","physical"])assert(options.includes(category));
     assert(!options.includes("general"));
     assert(await page.locator(".trainingCompare .ratingMeter").count()>=1);
     const odds=await page.locator(".loadComparison tbody tr").evaluateAll(rows=>rows.map(r=>parseFloat(r.cells[1].textContent)));
