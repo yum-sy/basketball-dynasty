@@ -1,5 +1,6 @@
 // User-interface strings. Dynamic basketball terms are translated by the game catalog.
 export const uiMessages = {
+  "↻ 최신 버전 확인": "↻ Check for updates",
   "더보기": "More",
   "결과 보기": "Sim to end",
   "박스 스코어": "Box score",
