@@ -900,6 +900,15 @@ function healthDetails(p) {
     "</details>"
   );
 }
+function playerSkillRow(p,key,value){
+    const name=h(localize(attrNames[key]??key));
+    if(!isCareer() && key!=="potential" && Number.isFinite(value)){
+      const meter='<span class="ratingMeter" role="img" aria-label="'+num(value)+'" style="--rating:'+Math.max(0,Math.min(100,value))+'%"><i class="ratingFill"></i></span>';
+      return inspectRating(name,meter,rosterText("현재 ","Current ")+num(value));
+    }
+    const cap=key==="potential"?null:attributeCeiling(p,key);
+    return Number.isFinite(cap)?inspectRating(name,ratingMeter(value,cap),rosterText("현재 ","Current ")+num(value)+rosterText(" · 한계 "," · Cap ")+num(cap)):'<div>'+name+' <b>'+num(value)+'</b></div>';
+}
 function playerDetail(id) {
   const p = state.roster.find((v) => v.id === id),
     source = data.players.find(
@@ -907,19 +916,18 @@ function playerDetail(id) {
     );
   if (!p) return;
   const entries=Object.entries(p.currentAttributes??p.attributes??source?.attributes??{});
-  const ratings=isCareer() && entries.length
-    ? ratingLegend()+'<small class="meterHint">'+rosterText('바를 누르면 수치 표시','Select a bar for ratings')+'</small><div class="playerRatingGrid">'+entries.map(([key,value])=>{
-      const cap=attributeCeiling(p,key), meter=key==="potential"?"":ratingMeter(value,cap);
-      const name=h(localize(attrNames[key]??key));
-      return meter?inspectRating(name,meter,rosterText("현재 ","Current ")+num(value)+rosterText(" · 한계 "," · Cap ")+num(cap)):'<div>'+name+' <b>'+num(value)+'</b></div>';
-    }).join('')+'</div>'
-    : entries.map(([key,value])=>list(attrNames[key]??key,num(value))).join("");
-  const strengths=entries.filter(([key])=>data.attributes.slice(0,20).includes(key)).sort((a,b)=>b[1]-a[1]).slice(0,2);
-  const profile=strengths.length?'<p class="playerStrengths"><b>'+rosterText('강점','Strengths')+'</b> '+strengths.map(([key])=>h(localize(attrNames[key]))).join(' · ')+'</p>':'';
+  const skillRow=([key,value])=>playerSkillRow(p,key,value);
+  const ratings=entries.length
+    ? '<div class="playerRatingGrid">'+entries.map(skillRow).join('')+'</div>'
+    : "";
+  // One actual skill per area keeps every bar on the same scale as the full profile.
+  const highlights=[[0,6],[6,9],[9,15],[15,19]].map(([start,end])=>
+    entries.filter(([key])=>data.attributes.slice(start,end).includes(key)).sort((a,b)=>b[1]-a[1])[0]).filter(Boolean);
+  const profile=highlights.length?(isCareer()?ratingLegend():'')+'<div class="profileBars">'+highlights.map(skillRow).join('')+'</div>':'';
   $("modal").setAttribute("aria-labelledby", "dialogtitle");
   modal(
     p.name,
-    `<div class="player"><canvas data-person="${h(p.identityId)}"></canvas><b>${h(p.pos)} · OVR ${num(p.ovr)} · ${num(p.stars)}★</b></div>${profile}${list("역할", rotationLabel(playerSlot(rosterAssignments(state),p.id)))}${btn("lineup",rosterText("역할 변경","Change role"),"compact",`data-id="${h(id)}"`)}${list("컨디션 / 사기", num(p.condition ?? 100) + " / " + num(p.morale ?? 65)) + list("연령 / 잠재력", num(p.age) + "세 / " + num(p.potential))}<details><summary>선수 능력치</summary>${
+    `<div class="player"><canvas data-person="${h(p.identityId)}"></canvas><b>${h(p.pos)} · OVR ${num(p.ovr)} · ${num(p.stars)}★</b></div>${profile}<div class="playerRole"><b>${h(rotationLabel(playerSlot(rosterAssignments(state),p.id)))}</b>${btn("lineup",rosterText("역할 변경","Change role"),"compact",`data-id="${h(id)}"`)}</div><div class="playerVitals">${list("컨디션 / 사기", num(p.condition ?? 100) + " / " + num(p.morale ?? 65)) + list("연령 / 잠재력", num(p.age) + "세 / " + num(p.potential))}</div><details><summary>선수 능력치</summary>${
       ratings || "<p>개별 능력치 기록이 없습니다.</p>"
     }</details><details><summary>${rosterText("선수 정보 · 경력","Player profile & career")}</summary>${list("시즌 버전", versionName[p.version ?? source?.version] ?? "생성 선수")}${list("피로 / 부상", num(p.fatigue) + " / " + num(p.injury) + "경기")}${p.legendary ? list("명예의 전당", p.passive?.name ?? p.passive ?? "헌액") : ""}${isCareer() ? list("연봉 / 계약", num(p.salary) + " M / " + num(p.years) + "년") : ""}${p.styles?.length ? list("플레이 스타일", p.styles.join(", ")) : ""}${p.awards?.length ? list("수상", p.awards.join(", ")) : ""}${list("성장", num(p.growth))}</details>${evidenceDetails(p)}${healthDetails(p)}${isCareer() && !state.match ? btn("releaseEdit", "선수 방출", "danger", `data-id="${h(p.id)}"`) : ""}${isCareer() && state.phase === "offseason" && p.years === 1 ? field("재계약 기간", "renewYears", select(["1", "2", "3", "4"], "2")) + btn("renew", "재계약", "primary", `data-id="${h(p.id)}"`) : ""}`,
   );
@@ -1004,11 +1012,11 @@ function lineupEditor(id=state.roster[0]?.id,selected){
   const ratings=live.currentAttributes??live.attributes??{};
   const keyStats=["threePoint","passing","perimeterDefense","interiorDefense","defensiveRebound","speed"];
   const profile=`<div class="rotationProfile"><canvas data-person="${h(p.identityId)}" aria-hidden="true"></canvas><div><b>${h(localize(p.name))}</b><small>${h([p.pos,...(p.secondaryPositions??[])].map(pos=>localize(pos)).join(" / "))} · ${h(rosterStatus(live))}</small></div><span><small>${rosterText("종합","OVR")}</small><b>${num(p.ovr)}</b></span></div>`;
-  const stats=keyStats.map(key=>`<div><small>${h(localize(attrNames[key]))}</small><b>${num(ratings[key])}</b></div>`).join("");
+  const stats=keyStats.filter(key=>Number.isFinite(ratings[key])).map(key=>playerSkillRow(p,key,ratings[key])).join("");
   const switchNote=other?rosterText("자리 교환","Swap roles")+" · "+localize(other.name)+" → "+rotationLabel(current):"";
   modal(rosterText("수동 편성","Manual lineup"),`<div class="rotationDesk">
     ${field(rosterText("선수 선택","Select player"),"lineupPlayer",select(ordered.map(v=>v.id),id,names))}
-    ${profile}<div class="rotationSkills">${stats}</div>
+    ${profile}<div class="profileBars">${stats}</div>
     <p class="rotationHealth">${rosterText("피로","Fatigue")} <b>${num(live.fatigue??0)}</b> · ${rosterText("사기","Morale")} <b>${num(live.morale??65)}</b></p>
     ${field(rosterText("로테이션 역할","Rotation role"),"lineupRole",select(rotationSlots,destination,roles))}
     <p class="rotationNote">${rosterText("목표 출장","Target minutes")} <b>${num(targetMinutes(p,destination))}${rosterText("분"," min")}</b></p>

@@ -1,7 +1,7 @@
 .rosterPanel .rosterEditors,.rosterTools {display:flex;gap:5px;flex-wrap:wrap}
-.rosterPanel .rosterEditors {margin-bottom:7px}
-.rosterPanel .rosterEditors button {flex:1}
-.rosterTools {margin-top:7px}
+.rosterPanel .rosterEditors {margin-bottom:4px}
+.rosterPanel .rosterEditors button {padding:3px 9px}
+.rosterTools {margin-top:4px}
 .rosterTools > * {flex:1;min-height:36px;padding:3px 6px;font-size:13px;text-align:center}
 .rosterPlayer {display:inline-flex;align-items:center}
 .rosterIdentity small,.rosterOVR {display:none}
@@ -29,14 +29,14 @@
 .rotationSkills small {font-size:12px;line-height:1.1}
 .rotationDesk .rotationSave {width:100%;min-height:40px}
 @media (max-width:620px) {
-  .rosterPanel .rosterEditors button {min-height:40px;padding:3px 6px}
+  .rosterPanel .rosterEditors button {min-height:34px;padding:2px 6px}
   .rosterPanel .tableWrap {max-height:calc(100dvh - 245px);min-height:80px}
   .rosterPanel table {display:block;background:transparent}
   .rosterPanel thead,.rosterPanel td:not(:first-child) {display:none}
   .rosterPanel tbody {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
   .rosterPanel tr,.rosterPanel td:first-child {display:block;min-width:0;padding:0;border:0;background:transparent}
   .rosterPanel .rosterPlayer {
-    display:grid;grid-template-columns:20px minmax(0,1fr) auto;align-items:center;gap:3px;width:100%;height:53px;
+    display:grid;grid-template-columns:20px minmax(0,1fr) auto;align-items:center;gap:3px;width:100%;height:47px;
     padding:3px;border:1px solid #788881;background:#fff8e3;color:var(--ink);text-align:left;white-space:normal
   }
   .rosterPanel .rosterPlayer:focus-visible {outline:3px solid #195c72;outline-offset:-2px}
@@ -49,3 +49,9 @@
   .rosterOVR small {font-size:9px;line-height:1}
   .rotationDesk {gap:6px}
 }
+.playerRole,.playerVitals{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.playerRole{border-block:1px solid var(--line);padding:3px 0}.playerRole b{font-size:14px}
+.playerVitals .lineItem{flex:1;display:grid;gap:0;padding:3px 0;font-size:12px}.playerVitals b{font-size:15px}
+#dialogbody:has(.playerRole)>details{margin:3px 0;padding:0}
+#dialogbody:has(.playerRole)>details>summary{padding:4px 2px;line-height:1.25}
+@media(max-width:470px){.profileBars .inspectRating>summary{grid-template-columns:minmax(70px,1.1fr) minmax(40px,1fr);letter-spacing:-.02em;word-break:keep-all}}

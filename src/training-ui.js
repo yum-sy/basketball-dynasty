@@ -117,8 +117,6 @@ export function renderTraining(state,{h,num,select,field,btn,panel}){
         const relief=earned.some(([,m])=>m.bonus==='fatigue')?' · '+text('피로 −4','fatigue −4'):'';
         badge='<p class="trainingMastery" data-earned="true"><b>'+text('숙련 달성','Skill mastered')+'</b> · '+reward+relief+'</p>';
       }
-    }else if(masteries){
-      badge='<p class="trainingMastery">'+text('능력치별 누적 성장 3회 · 추가 +1 또는 피로 −4','Each skill earns +1 or fatigue −4 on its third gain.')+'</p>';
     }
   }
   const events=trainingBalance.critical.outcomes;
@@ -229,12 +227,13 @@ export function renderTraining(state,{h,num,select,field,btn,panel}){
     }
   }
   const section=label=>'<tr class="trainingGroup"><th colspan="'+(showCaps?5:4)+'">'+label+'</th></tr>';
-  const split=hasChance && !result;
   const header='<thead><tr><th>'+text('항목','Metric')+'</th><th>'+text('훈련 전','Before')+'</th><th>'+
     (result?text('훈련 후','After'):text('예상','Forecast'))+'</th><th>'+text('변화','Change')+'</th>'+(showCaps?'<th>'+text('한계','Cap')+'</th>':'')+'</tr></thead>';
-  const table='<table class="trainingCompare">'+(showCaps?'':header)+'<tbody>'+
-    (breakdown?section(breakdown):split?section(text('성공 시 성장','Growth on success')):'')+growth.join('')+
-    (showCaps?'</tbody></table><table class="trainingCompare">'+header+'<tbody>':'')+totals.join('')+(split?section(text('시도 시 부담','Workload per attempt')):'')+load.join('')+'</tbody></table>';
+  const workload='<table class="trainingCompare">'+header+'<tbody>'+totals.join('')+load.join('')+'</tbody></table>';
+  const table=showCaps?'<table class="trainingCompare"><tbody>'+growth.join('')+'</tbody></table>'+
+    '<details class="trainingMore"><summary>'+text('훈련 상세','Training details')+'</summary>'+
+    (result && group?'':breakdown)+workload+'</details>':
+    '<table class="trainingCompare">'+header+'<tbody>'+(breakdown?section(breakdown):'')+growth.join('')+totals.join('')+load.join('')+'</tbody></table>';
   let notes='',actions='';
   if(!result){
     const count=report.players.length;
@@ -250,11 +249,11 @@ export function renderTraining(state,{h,num,select,field,btn,panel}){
     if(statDrill && count && !(compareLoads && row.criticalChance>0)){
       const fatigue=row && !compareLoads?num(row.after.fatigue-row.before.fatigue):null;
       notes+='<p class="trainingAttemptCost">'+(fatigue===null?'':text('피로 +','Fatigue +')+fatigue+' · ')+
-        text('성공·실패 모두 훈련 기회 1회 소모','Each attempt spends one session.')+'</p>';
+        text('훈련 1회','1 session')+'</p>';
     }else if(count && !statDrill)notes+='<p>'+text('참가 선수마다 다음 경기까지 훈련 기회 1회 사용','Uses one session per participant until the next game')+'</p>';
     if(state.match)notes+='<p>'+text('경기 종료 후 훈련할 수 있습니다.','Training opens after the game.')+'</p>';
     actions=btn(team?'teamtrain':'train',team?text('팀 훈련','Train team')+' · '+count+'/'+state.roster.length:text('개인 훈련','Train player'),'primary',
       'data-id="'+h(athlete.id)+'" '+(!count || state.match || state.phase==='ended'?'disabled':''));
   }
-  return panel(text('선수 훈련','Training'),tabs+controls+drillGuide+status+badge+(showCaps?ratingLegend(!result && !!group,compareLoads && row.criticalChance>0):'')+(showCaps?'<small class="meterHint">'+text('바를 누르면 수치 표시','Select a bar for ratings')+'</small>':'')+'<div class="trainingReadout">'+table+'</div><div class="trainingFoot">'+notes+actions+'</div>','trainingBoard');
+  return panel(text('선수 훈련','Training'),tabs+controls+drillGuide+status+badge+(showCaps?ratingLegend(!result && !!group,compareLoads && row.criticalChance>0):'')+'<div class="trainingReadout">'+table+'</div><div class="trainingFoot">'+notes+actions+'</div>','trainingBoard');
 }

@@ -435,7 +435,6 @@
 .scoutRating {background:#263d39;padding:4px 7px;color:#fff2d4}
 .scoutRating strong {color:#ffdf89;font-size:2rem}
 .scoutStat > i {height:7px;position:relative}
-.scoutStat > i::after {content:"";position:absolute;inset:0;background:repeating-linear-gradient(to right,transparent 0 calc(10% - 1px),#fff2d4 calc(10% - 1px) 10%)}
 .scoutGroup h4 {margin:4px 0;background:#d7ddc7;padding:3px 5px;color:#293e38}
 
 .scoutRatingRow {display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:3px 4px;font-size:.82rem}
