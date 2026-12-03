@@ -1,3 +1,4 @@
+import {applyTrainingGrowth} from './training-caps.js';
 import {trainingSession} from './training.js';
 import {bookGame,closeAccounts,planClub} from './finance.js';
 import {afterGame,intervalDays,treatment,ageHealth,setAvailability} from './health.js';
@@ -24,7 +25,10 @@ function refresh(p,mode){
     clamp(Math.round((val+p.growth+(p.specialization?.[key]??0))*(1+rules.stars[p.stars])),1,mode==='career'?100:180)]));
   const rating=Object.keys(base).length===25?overall(p.attributes,p.pos):Math.round((p.baseOvr+p.growth)*(1+rules.stars[p.stars]));
   p.ovr=clamp(rating,1,mode==='career'?100:180);}
-function develop(p,amount,mode){p.growth+=amount;refresh(p,mode);}
+function develop(p,amount,mode){
+  if(mode==='career' && amount>=0){applyTrainingGrowth(p,[],amount,refresh,mode);return;}
+  p.growth+=amount;refresh(p,mode);
+}
 export function previewTraining(s,options){
   return trainingSession({...s,roster:structuredClone(s.roster)},options,refresh,true);
 }

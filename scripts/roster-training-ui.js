@@ -23,14 +23,16 @@ try {
       await page.locator('[name=language][value=en]').check();
       await page.locator(".dialoghead button").click();
     }
-    await page.evaluate(async()=>{
+    await page.evaluate(async language=>{
       const {createGame}=await import("/src/game.js");
       const {assemble}=await import("/src/league.js");
       const {save}=await import("/src/storage.js");
       const s=createGame("career","BOS",412);
       s.roster=assemble(s,s.team);
+      // Exercise both ends of the saved random stream through the real training button.
+      s.rng=language==="ko"?1972:1969;
       await save(s);
-    });
+    },lang);
     await page.goto(server.resolvedUrls.local[0]+"#career/roster");
     await page.reload();
     await page.locator(".rosterPlayer").first().waitFor();
@@ -52,6 +54,8 @@ try {
     await page.locator("#category").selectOption("shooting");
     await page.selectOption("#intensity","high");
     await assertFits();
+    assert.match(await page.locator('.trainingOdds[data-outcome="preview"]').innerText(),/\d+%/);
+    assert.equal(await page.locator(".trainingCap").evaluateAll(cells=>cells.filter(el=>el.textContent.trim()).length),4);
     const before=await saved();
     const id=await page.locator("#trainingPlayer").inputValue();
     await action("train").click();
@@ -60,6 +64,14 @@ try {
     const player=s=>s.roster.find(p=>p.id===id);
     assert.equal(player(after).trainedAt,after.trainingDay);
     assert(player(after).fatigue>player(before).fatigue);
+    const receipt=after.lastTraining.players.find(p=>p.id===id);
+    assert(receipt.chance>0 && receipt.chance<1);
+    assert.equal(receipt.outcome,lang==="ko"?"success":"failure");
+    assert(await page.locator(`.trainingOdds[data-outcome="${receipt.outcome}"]`).isVisible());
+    if(receipt.outcome==="failure"){
+      assert.deepEqual(player(after).attributes,player(before).attributes);
+      assert.equal(player(after).ovr,player(before).ovr);
+    }
     await assertFits();
     await page.reload();
     await page.locator(".trainingBoard").waitFor();
