@@ -169,3 +169,48 @@ body.reduced *,body.reduced *:before,body.reduced *:after{animation:none!importa
  .game-page .live-match .match-floor .court{width:100%;height:auto;aspect-ratio:24/11;object-fit:contain}
 }
 .match-sheets [data-act=watchOptions]{background:#cee1cb}
+
+/* The club strip owns settings during play. Keep the whole remaining viewport for the game. */
+body.in-game>header,body.in-game>footer{display:none}
+.in-game .club-strip #settings{min-height:30px;padding:2px 6px;line-height:1.2}
+body:not(.in-game)>header .brand{visibility:hidden}
+body:not(.in-game)>header{background:transparent;border:0;box-shadow:none;min-height:36px}
+body:not(.in-game):has(.entrance)>footer{display:none}
+body:not(.in-game):has(.entrance) main{margin:0 auto 10px;width:min(1120px,96vw);display:grid;align-content:center}
+.hero.entrance{display:grid;grid-template-columns:minmax(220px,.72fr) minmax(0,1.45fr);align-items:center;background:#182f35;border:2px solid #759185;outline:0}
+.entrance .entryCopy{padding:clamp(14px,2.5vw,36px);border:0;background:transparent;gap:9px}
+.entrance .entryCopy:before{display:none}
+.entryClub{color:#d9e9d4;font-size:13px}.entryStart{margin:2px 0 5px}
+.entryChoices,.entryLinks{display:flex;gap:4px;flex-wrap:wrap}
+.entryChoices .mode{display:inline-flex;min-height:32px;padding:3px 8px;background:#254643;color:#eeedd7;border:1px solid #879681;box-shadow:none;gap:0}
+.entryChoices .mode h2{font:inherit;font-size:13px}
+.entryChoices :is(.iconWell,p,.arrow){display:none}
+.entryLinks button{background:transparent;box-shadow:none;border:0;color:#e0dcca;font-size:12px}
+.entryArt{position:relative;line-height:0}
+.entryArt img{width:100%;height:auto;display:block;image-rendering:pixelated}
+.entryLever{position:absolute;left:50%;top:75%;width:11%;height:9%;min-height:30px;min-width:40px;transform:translate(-50%,-50%);padding:0;border:0;background:transparent;box-shadow:none}
+.entryLever:hover,.entryLever:active:not(:disabled){background:transparent;box-shadow:none;transform:translate(-50%,-50%)}
+.entryLever i{display:block;width:75%;height:35%;background:#ffad56;border:3px solid #46291e;border-radius:4px;box-shadow:inset 0 3px #ffe0a0,2px 3px #281e1c}
+.entrance.turning .entryLever i{animation:entryCrank .55s ease-in-out both}
+.entrance.turning{animation:entryOut .65s ease-in both;pointer-events:none}
+@keyframes entryCrank{to{transform:rotate(270deg)}}
+@keyframes entryOut{0%,65%{opacity:1}100%{opacity:0}}
+@media(max-width:700px){
+ .hero.entrance{grid-template-columns:1fr}
+ .entrance .entryCopy{display:grid;grid-template-columns:1fr auto;align-items:center;gap:5px 8px;padding:9px 12px}
+ .entrance .entryCopy h1{font-size:clamp(23px,5vw,31px);grid-column:1/-1}
+ .entryCopy h1 br{display:none}.entryCopy h1 em{margin-left:.2em}
+ .entryArt{grid-row:1}
+ .entryClub,.entryLinks{font-size:11px}.entryStart{margin:0}.entryChoices .mode{min-height:29px}
+}
+@media(prefers-reduced-motion:reduce){.entrance.turning,.entrance.turning .entryLever i{animation:none}}
+body.reduced .entrance.turning,body.reduced .entrance.turning .entryLever i{animation:none}
+.entryLever{left:49.8%;top:83.4%}
+@media(max-width:700px){
+ .entryArt{overflow:hidden;aspect-ratio:1.15;max-height:60dvh;width:100%}
+ .entryArt img{height:100%;object-fit:cover}
+}
+.entrance .entryChoices .mode{font-size:13px;line-height:1.25}
+@media(max-width:700px){
+ .entryChoices{grid-column:1/-1}.entryLinks{grid-column:1/-1}
+}

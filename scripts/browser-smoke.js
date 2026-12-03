@@ -26,6 +26,7 @@ try {
   await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
   const bundle=await page.evaluate(async()=>{const cache=await caches.open((await caches.keys())[0]);return (await cache.keys()).map(r=>r.url);});
   assert(bundle.some(url=>url.endsWith('index.html')));
+  assert(bundle.some(url=>url.endsWith('capsule-cover.webp')));
   await context.setOffline(true);
   await page.reload({waitUntil:'networkidle'});
   await page.waitForFunction(()=>document.querySelector('main')?.innerText.trim().length>40);
@@ -36,8 +37,11 @@ try {
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'layout overflow '+width);
   }
   const act=(name)=>page.locator('[data-act="'+name+'"]').first();
-  await page.locator('[data-act="choose"][data-mode="career"]').click();
-  await act('start').click();
+  await page.locator(".entryArt img").evaluate(img=>img.decode());
+  await page.locator(".entryLever").click();
+  await page.locator(".office").waitFor();
+  assert.equal(await page.locator("body>header").isVisible(),false);
+  assert(await page.locator(".club-strip #settings").isVisible());
   await page.locator('a[href="#career/gacha"]').first().click();
   await page.locator('[data-act="draw"][data-count="10"]').click();
   await page.locator('[data-act="reveal"][data-index="3"]').click();

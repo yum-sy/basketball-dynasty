@@ -14,11 +14,15 @@ const types={
 };
 const loads={low:['낮게','Low'],normal:['일반','Normal'],high:['고강도','High']};
 const reasons={complete:['오늘 훈련 완료','Trained today'],injured:['부상 · 회복 훈련 가능','Injured · recovery only'],tired:['피로 누적 · 회복 훈련 가능','Fatigued · recovery only'],capped:['이 훈련의 성장 한계에 도달했습니다.','Growth cap reached for this drill.']};
+const availability={complete:['완료','Trained'],injured:['부상','Injured'],tired:['피로','Fatigued'],capped:['한계 도달','At cap']};
 const labels=choices=>Object.fromEntries(Object.entries(choices).map(([k,v])=>[k,text(...v)]));
 const draft={category:'shooting',intensity:'normal',trainingScope:'individual',trainingPlayer:'',trainingResultPlayer:'',showReport:false};
 
 export function updateTraining(field,value){
-  if(field==='trainingPlan')draft.showReport=false;
+  if(field==='trainingPlan'){
+    if(draft.showReport)draft.trainingPlayer='';
+    draft.showReport=false;
+  }
   else if(field==='trainingReport'){draft.showReport=true;draft.trainingResultPlayer='';}
   else if(Object.hasOwn(draft,field))draft[field]=value;
 }
@@ -27,12 +31,16 @@ export function completedTraining(){
   draft.showReport=true;
 }
 export function renderTraining(state,{h,num,select,field,btn,panel}){
-  const playerSelect=(label,id,players,selected)=>field(label,id,select(players.map(p=>p.id),selected,Object.fromEntries(players.map(p=>[p.id,localize(p.name)+' · '+localize(p.pos)]))));
+  const playerSelect=(label,id,players,selected,drill)=>field(label,id,select(players.map(p=>p.id),selected,Object.fromEntries(players.map(p=>{
+    const restriction=drill && trainingRestriction(p,state,drill);
+    const suffix=restriction?text(...availability[restriction]):localize(p.pos);
+    return [p.id,localize(p.name)+' · '+suffix];
+  }))));
   const latest=state.lastTraining;
   const result=draft.showReport && !!latest?.players?.length;
   const team=draft.trainingScope==='team';
   if(!state.roster.length && !result)return panel(text('선수 훈련','Training'),'<p>'+text('영입한 선수를 선택해 훈련할 수 있습니다.','Recruit a player to start training.')+'</p>','trainingBoard');
-  const athlete=state.roster.find(p=>p.id===draft.trainingPlayer)??state.roster[0];
+  const athlete=state.roster.find(p=>p.id===draft.trainingPlayer)??state.roster.find(p=>!trainingRestriction(p,state,draft.category))??state.roster[0];
   if(athlete)draft.trainingPlayer=athlete.id;
   const report=result?latest:previewTraining(state,{category:draft.category,intensity:draft.intensity,id:athlete.id,team});
   const row=result?(report.players.find(p=>p.id===draft.trainingResultPlayer)??report.players[0]):report.players.find(p=>p.id===athlete.id);
@@ -69,7 +77,7 @@ export function renderTraining(state,{h,num,select,field,btn,panel}){
       '<optgroup label="'+text('팀 준비·회복','Preparation & recovery')+'">'+select(['tactics','recovery'],category,labels(types))+'</optgroup>';
     controls='<div class="trainingSelectors">'+
       field(text('대상','Scope'),'trainingScope',select(['individual','team'],draft.trainingScope,{individual:text('개인','Individual'),team:text('선수단','Team')}))+
-      playerSelect(team?text('선수별 예상','Player preview'):text('선수','Player'),'trainingPlayer',state.roster,athlete.id)+
+      playerSelect(team?text('선수별 예상','Player preview'):text('선수','Player'),'trainingPlayer',state.roster,athlete.id,category)+
       field(text('훈련 종류','Drill'),'category',categoryOptions)+
       (recovery?'':field(text('훈련 강도','Intensity'),'intensity',select(["normal","high"],draft.intensity,labels(loads))))+'</div>';
   }
@@ -239,18 +247,20 @@ export function renderTraining(state,{h,num,select,field,btn,panel}){
     const count=report.players.length;
     if(restriction)notes+='<p>'+text(...reasons[restriction])+'</p>';
     const injuryRisk=!recovery && draft.intensity==='high' && report.players.some(r=>r.after.fatigue+(hasRelief(r)?4:0)>55);
-    if(compareLoads && row.criticalChance>0){
-      const danger=[];
-      if(row.criticalChance*100>trainingBalance.critical.restedPercent)danger.push(text('피로로 대실패율 상승','Fatigue raises setback risk'));
-      if(injuryRisk)danger.push(text('훈련 부하로 피로 55 초과 · 부상 위험','injury risk above 55 fatigue'));
-      if(danger.length)notes+='<p>'+danger.join(' · ')+'</p>';
-      notes+='<p class="trainingAttemptCost">'+text('피로 +'+num(row.after.fatigue-row.before.fatigue+(hasRelief(row)?4:0))+' · 1회 소모 · 대실패 −'+lossRange+' / 부상 가능','Fatigue +'+num(row.after.fatigue-row.before.fatigue+(hasRelief(row)?4:0))+' · 1 session · Setback −'+lossRange+' / injury risk')+'</p>';
-    }else if(injuryRisk)notes+='<p>'+text('경미한 부상 위험','Risk of a minor injury.')+'</p>';
-    if(statDrill && count && !(compareLoads && row.criticalChance>0)){
-      const fatigue=row && !compareLoads?num(row.after.fatigue-row.before.fatigue):null;
-      notes+='<p class="trainingAttemptCost">'+(fatigue===null?'':text('피로 +','Fatigue +')+fatigue+' · ')+
-        text('훈련 1회','1 session')+'</p>';
-    }else if(count && !statDrill)notes+='<p>'+text('참가 선수마다 다음 경기까지 훈련 기회 1회 사용','Uses one session per participant until the next game')+'</p>';
+    const setbackRisk=report.players.some(r=>r.criticalChance>0);
+    if(setbackRisk && report.players.some(r=>r.criticalChance*100>trainingBalance.critical.restedPercent)){
+      notes+='<p>'+text('피로 누적으로 대실패 위험 상승','Fatigue raises setback risk')+'</p>';
+    }
+    if(injuryRisk)notes+='<p>'+text('훈련 후 피로 55 초과 · 부상 위험','Fatigue above 55 after training · injury risk')+'</p>';
+    if(count){
+      const chips=[text('훈련 1회','1 session')];
+      if(row){
+        const fatigue=row.after.fatigue+(hasRelief(row)?4:0);
+        chips.push(text('피로 ','Fatigue ')+num(row.before.fatigue)+' → '+num(fatigue));
+      }
+      if(setbackRisk)chips.push(text('대실패 −','Setback −')+lossRange+text(' · 부상 가능',' · injury possible'));
+      notes+='<div class="trainingAttemptCost">'+chips.map(label=>'<span>'+label+'</span>').join('')+'</div>';
+    }
     if(state.match)notes+='<p>'+text('경기 종료 후 훈련할 수 있습니다.','Training opens after the game.')+'</p>';
     actions=btn(team?'teamtrain':'train',team?text('팀 훈련','Train team')+' · '+count+'/'+state.roster.length:text('개인 훈련','Train player'),'primary',
       'data-id="'+h(athlete.id)+'" '+(!count || state.match || state.phase==='ended'?'disabled':''));

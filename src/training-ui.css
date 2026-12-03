@@ -123,3 +123,5 @@
 .trainingBoard .trainingCompare td:has(>.inspectRating){padding-block:0}
 .trainingBoard .trainingMore{margin:2px 0;padding:0;border:0}
 .trainingBoard .trainingMore>summary{padding:3px 6px;font-size:12px}
+.trainingFoot .trainingAttemptCost{display:flex;align-items:center;flex-wrap:wrap;gap:2px 8px;padding:3px 0;font-size:12px;font-variant-numeric:tabular-nums}
+.trainingFoot .trainingAttemptCost span+span{border-left:1px solid #9aa58f;padding-left:7px}
