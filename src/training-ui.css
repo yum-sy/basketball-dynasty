@@ -107,3 +107,13 @@
 .teamOutcome.great h3{border-color:#ac721b}.teamOutcome.setback h3{border-color:#983e2c}
 .teamOutcome>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
 .teamOutcome button{min-width:0;text-align:left;overflow-wrap:anywhere}
+.playerStrengths{margin:4px 0;color:#284d40}.playerStrengths b{margin-right:6px}
+.playerRatingGrid .inspectRating,.trainingCompare .inspectRating{padding:0;margin:0;border:0;background:transparent;text-align:left}
+.inspectRating>summary{display:grid;grid-template-columns:minmax(68px,1fr) minmax(60px,1.45fr) auto;align-items:center;gap:6px;min-height:32px;padding:2px 3px;cursor:pointer;list-style:none}
+.inspectRating>summary::-webkit-details-marker{display:none}
+.inspectRating .ratingMeter{grid-column:auto;height:11px}
+.inspectRating .inspectValues{display:block;padding:2px 4px;color:#294a40;background:#e3e9d7;font-size:12px}
+.inspectRating .ratingChange{font-size:12px;white-space:nowrap}
+.inspectRating:has(.lossResult) .ratingChange{color:#983c26}
+@media(hover:hover){.inspectRating:not([open]):hover::after{content:attr(data-values);display:block;font-size:12px;color:#294a40}}
+.meterHint{display:block;color:#40594c;font-size:11px;line-height:1.2}

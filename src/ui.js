@@ -3,7 +3,7 @@ import "./roster-ui.css";
 import {rotationSlots,rosterAssignments,autoAssignments,roleMinutes} from "./roster-plan.js";
 import {matchBalance} from "../data/match-balance.js";
 import "./gacha.css";
-import {ratingMeter,ratingLegend} from "./rating-meter.js";
+import {ratingMeter,ratingLegend,inspectRating} from "./rating-meter.js";
 import {attributeCeiling} from "./training-caps.js";
 import {renderTraining,updateTraining,completedTraining} from "./training-ui.js";
 import {watchLabels,watchDescriptions,planClip,moment,progressAt,timeAt,matchKey} from "./watch-playback.js";
@@ -908,17 +908,20 @@ function playerDetail(id) {
   if (!p) return;
   const entries=Object.entries(p.currentAttributes??p.attributes??source?.attributes??{});
   const ratings=isCareer() && entries.length
-    ? ratingLegend()+'<div class="playerRatingGrid">'+entries.map(([key,value])=>{
+    ? ratingLegend()+'<small class="meterHint">'+rosterText('바를 누르면 수치 표시','Select a bar for ratings')+'</small><div class="playerRatingGrid">'+entries.map(([key,value])=>{
       const cap=attributeCeiling(p,key), meter=key==="potential"?"":ratingMeter(value,cap);
-      return '<div><span>'+h(localize(attrNames[key]??key))+'</span><b>'+num(value)+(meter?' / '+num(cap):'')+'</b>'+meter+'</div>';
+      const name=h(localize(attrNames[key]??key));
+      return meter?inspectRating(name,meter,rosterText("현재 ","Current ")+num(value)+rosterText(" · 한계 "," · Cap ")+num(cap)):'<div>'+name+' <b>'+num(value)+'</b></div>';
     }).join('')+'</div>'
     : entries.map(([key,value])=>list(attrNames[key]??key,num(value))).join("");
+  const strengths=entries.filter(([key])=>data.attributes.slice(0,20).includes(key)).sort((a,b)=>b[1]-a[1]).slice(0,2);
+  const profile=strengths.length?'<p class="playerStrengths"><b>'+rosterText('강점','Strengths')+'</b> '+strengths.map(([key])=>h(localize(attrNames[key]))).join(' · ')+'</p>':'';
   $("modal").setAttribute("aria-labelledby", "dialogtitle");
   modal(
     p.name,
-    `<div class="player"><canvas data-person="${h(p.identityId)}"></canvas><b>${h(p.pos)} · OVR ${num(p.ovr)} · ${num(p.stars)}★</b></div>${list("역할", rotationLabel(playerSlot(rosterAssignments(state),p.id)))}${btn("lineup",rosterText("역할 변경","Change role"),"compact",`data-id="${h(id)}"`)}${list("컨디션 / 사기", num(p.condition ?? 100) + " / " + num(p.morale ?? 65)) + list("연령 / 잠재력", num(p.age) + "세 / " + num(p.potential))}${list("시즌 버전", versionName[p.version ?? source?.version] ?? "생성 선수")}${list("피로 / 부상", num(p.fatigue) + " / " + num(p.injury) + "경기")}${p.legendary ? list("명예의 전당", p.passive?.name ?? p.passive ?? "헌액") : ""}${isCareer() ? list("연봉 / 계약", num(p.salary) + " M / " + num(p.years) + "년") : ""}${p.styles?.length ? list("플레이 스타일", p.styles.join(", ")) : ""}${p.awards?.length ? list("수상", p.awards.join(", ")) : ""}${list("성장", num(p.growth))}<details><summary>선수 능력치</summary>${
+    `<div class="player"><canvas data-person="${h(p.identityId)}"></canvas><b>${h(p.pos)} · OVR ${num(p.ovr)} · ${num(p.stars)}★</b></div>${profile}${list("역할", rotationLabel(playerSlot(rosterAssignments(state),p.id)))}${btn("lineup",rosterText("역할 변경","Change role"),"compact",`data-id="${h(id)}"`)}${list("컨디션 / 사기", num(p.condition ?? 100) + " / " + num(p.morale ?? 65)) + list("연령 / 잠재력", num(p.age) + "세 / " + num(p.potential))}<details><summary>선수 능력치</summary>${
       ratings || "<p>개별 능력치 기록이 없습니다.</p>"
-    }</details>${evidenceDetails(p)}${healthDetails(p)}${isCareer() && !state.match ? btn("releaseEdit", "선수 방출", "danger", `data-id="${h(p.id)}"`) : ""}${isCareer() && state.phase === "offseason" && p.years === 1 ? field("재계약 기간", "renewYears", select(["1", "2", "3", "4"], "2")) + btn("renew", "재계약", "primary", `data-id="${h(p.id)}"`) : ""}`,
+    }</details><details><summary>${rosterText("선수 정보 · 경력","Player profile & career")}</summary>${list("시즌 버전", versionName[p.version ?? source?.version] ?? "생성 선수")}${list("피로 / 부상", num(p.fatigue) + " / " + num(p.injury) + "경기")}${p.legendary ? list("명예의 전당", p.passive?.name ?? p.passive ?? "헌액") : ""}${isCareer() ? list("연봉 / 계약", num(p.salary) + " M / " + num(p.years) + "년") : ""}${p.styles?.length ? list("플레이 스타일", p.styles.join(", ")) : ""}${p.awards?.length ? list("수상", p.awards.join(", ")) : ""}${list("성장", num(p.growth))}</details>${evidenceDetails(p)}${healthDetails(p)}${isCareer() && !state.match ? btn("releaseEdit", "선수 방출", "danger", `data-id="${h(p.id)}"`) : ""}${isCareer() && state.phase === "offseason" && p.years === 1 ? field("재계약 기간", "renewYears", select(["1", "2", "3", "4"], "2")) + btn("renew", "재계약", "primary", `data-id="${h(p.id)}"`) : ""}`,
   );
 }
 function targetMinutes(player,slot){
