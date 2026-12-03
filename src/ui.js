@@ -899,6 +899,12 @@ function playerSkillRow(p,key,value){
     const cap=key==="potential"?null:attributeCeiling(p,key);
     return Number.isFinite(cap)?inspectRating(name,ratingMeter(value,cap),rosterText("현재 ","Current ")+num(value)+rosterText(" · 한계 "," · Cap ")+num(cap)):'<div>'+name+' <b>'+num(value)+'</b></div>';
 }
+function representativeRatings(p,entries){
+  // One actual skill per area keeps every bar on the same scale as the full profile.
+  const highlights=[[0,6],[6,9],[9,15],[15,19]].map(([start,end])=>
+    entries.filter(([key])=>data.attributes.slice(start,end).includes(key)).sort((a,b)=>b[1]-a[1])[0]).filter(Boolean);
+  return highlights.length?(isCareer()?ratingLegend():'')+'<div class="profileBars">'+highlights.map(([key,value])=>playerSkillRow(p,key,value)).join('')+'</div>':'';
+}
 function playerDetail(id) {
   const p = state.roster.find((v) => v.id === id),
     source = data.players.find(
@@ -910,10 +916,7 @@ function playerDetail(id) {
   const ratings=entries.length
     ? '<div class="playerRatingGrid">'+entries.map(skillRow).join('')+'</div>'
     : "";
-  // One actual skill per area keeps every bar on the same scale as the full profile.
-  const highlights=[[0,6],[6,9],[9,15],[15,19]].map(([start,end])=>
-    entries.filter(([key])=>data.attributes.slice(start,end).includes(key)).sort((a,b)=>b[1]-a[1])[0]).filter(Boolean);
-  const profile=highlights.length?(isCareer()?ratingLegend():'')+'<div class="profileBars">'+highlights.map(skillRow).join('')+'</div>':'';
+  const profile=representativeRatings(p,entries);
   $("modal").setAttribute("aria-labelledby", "dialogtitle");
   modal(
     p.name,
@@ -1515,19 +1518,8 @@ function results(tray) {
   const ratings=p.attributes??{};
   const best=keys=>keys.filter(k=>Number.isFinite(ratings[k])).sort((a,b)=>ratings[b]-ratings[a]);
   const strengths=best(data.attributes.slice(0,20)).slice(0,2);
-  // Use the player's strongest skill in each area so a center's blocks and a
-  // guard's perimeter defense are both legible on the same compact report.
-  const headline=[
-    ["insideScoring","driving","postScoring"],["threePoint","midrange","freeThrow"],
-    scoutingGroups[1][2],scoutingGroups[2][2],scoutingGroups[3][2],scoutingGroups[4][2]
-  ].map(keys=>best(keys)[0]).filter(Boolean);
-  const stats=headline.map(key=>`<div class="scoutStat"><span>${h(localize(attrNames[key]))}</span><b>${num(ratings[key])}</b><i aria-hidden="true"><em style="width:${Math.min(100,Math.max(0,ratings[key]))}%"></em></i></div>`).join("");
-  const detailRating=key=>{
-    const value=ratings[key];
-    if(!isCareer() || key==="potential")return list(attrNames[key],num(value));
-    const cap=attributeCeiling(p,key);
-    return `<div class="scoutRatingRow"><span>${h(localize(attrNames[key]))}</span><b>${num(value)} / ${num(cap)}</b>${ratingMeter(value,cap)}</div>`;
-  };
+  const stats=representativeRatings(p,Object.entries(ratings));
+  const detailRating=key=>playerSkillRow(p,key,ratings[key]);
   const details='<details class="scoutDetails"><summary>'+
     scoutingText("상세 능력치","Detailed ratings")+" · "+Object.keys(ratings).length+"</summary>"+(isCareer()?ratingLegend():"")+
     scoutingGroups.map(([ko,en,keys])=>`<section class="scoutGroup"><h4>${scoutingText(ko,en)}</h4>${keys.filter(k=>Number.isFinite(ratings[k])).map(detailRating).join("")}</section>`).join("")+
@@ -1578,7 +1570,7 @@ function results(tray) {
   const shell =
     '<div class="shellStage" aria-hidden="true"><div class="capsuleHalf capTop"></div><div class="capsuleHalf capBottom"></div></div>';
   const version = capsuleStage(p);
-  const seasonTags = [localize(teamLabel(p.team)), p.year, localize(p.pos)]
+  const seasonTags = [localize(p.pos), localize(teamLabel(p.team)), p.year]
     .map((t) => "<span>" + h(t) + "</span>")
     .join("");
   return (
@@ -1588,11 +1580,7 @@ function results(tray) {
     h(p.version) +
     '">' +
     shell +
-    '<div class="scoutPaper"><div class="scoutHeading"><span>' +
-    '<i class="gradeSwatch" aria-hidden="true"></i>' + h(gradeLabel) +
-    "</span><b>" +
-    h(version) +
-    "</b></div>" +
+    '<div class="scoutPaper">' +
     '<div class="scoutPlayer"><canvas data-person="' +
     h(p.identityId) +
     '" aria-hidden="true"></canvas><div><h3>' +
@@ -1604,7 +1592,12 @@ function results(tray) {
     "</small><strong>" +
     num(p.ovr) +
     "</strong></div></div>" +
-    (strengths.length?'<div class="scoutStrength"><b>'+scoutingText('강점','Strengths')+'</b> '+strengths.map(k=>h(localize(attrNames[k]))+' '+num(ratings[k])).join(' · ')+'</div>':'')+
+    (strengths.length?'<div class="scoutStrength"><b>'+scoutingText('강점','Strengths')+'</b> '+strengths.map(k=>h(localize(attrNames[k]))).join(' · ')+'</div>':'')+
+    '<div class="scoutHeading"><span>' +
+    '<i class="gradeSwatch" aria-hidden="true"></i>' + h(gradeLabel) +
+    "</span><b>" +
+    h(version) +
+    "</b></div>" +
     '<div class="scoutStats">' +
     stats +
     "</div>" +

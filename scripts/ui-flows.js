@@ -71,7 +71,7 @@ try {
   await click("reveal", '[data-index="3"]');
   await click("revealAll");
   assert.equal(await page.locator(".scoutSheet").count(),1);
-  assert.equal(await page.locator(".scoutStat").count(),6);
+  assert.equal(await page.locator(".scoutStats .inspectRating").count(),4);
   for (let remaining = 10; remaining; remaining--) {
     const canSign = action("sign", "[data-choice=sign]");
     await (
