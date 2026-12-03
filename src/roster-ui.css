@@ -1,32 +1,51 @@
-.rosterPlayer { display: inline-flex; align-items: center; }
-.rosterIdentity small { display: none; }
-
-@media (max-width: 620px) {
-  .rosterPanel .actions {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 5px;
-  }
-  .rosterPanel .actions > * { min-height: 44px; padding: 3px 5px; }
-  .rosterPanel .tableWrap { overflow: visible; }
-  .rosterPanel table { display: block; background: transparent; }
-  .rosterPanel thead, .rosterPanel td:not(:first-child) { display: none; }
-  .rosterPanel tbody {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 4px;
-  }
-  .rosterPanel tr, .rosterPanel td:first-child {
-    display: block; min-width: 0; padding: 0; border: 0; background: transparent;
-  }
+.rosterPanel .rosterEditors,.rosterTools {display:flex;gap:5px;flex-wrap:wrap}
+.rosterPanel .rosterEditors {margin-bottom:7px}
+.rosterPanel .rosterEditors button {flex:1}
+.rosterTools {margin-top:7px}
+.rosterTools > * {flex:1;min-height:36px;padding:3px 6px;font-size:13px;text-align:center}
+.rosterPlayer {display:inline-flex;align-items:center}
+.rosterIdentity small,.rosterOVR {display:none}
+.rosterPanel .tableWrap {max-height:min(62dvh,620px);overflow:auto;overscroll-behavior:contain}
+.rosterPanel th {position:sticky;top:0;z-index:1}
+.rotationDesk {display:grid;gap:8px}
+.rotationDesk .field {margin:0;gap:3px}
+.rotationDesk .rotationNote,.rotationHealth {margin:0;font-size:13px;line-height:1.4}
+.rotationSection {display:flex;justify-content:space-between;border-bottom:2px solid #748576;padding-bottom:3px}
+.rotationSection span {color:#4b6056;font-size:13px}
+.rotationPreview {margin:0;padding:0;display:grid;max-height:min(48dvh,370px);overflow:auto;overscroll-behavior:contain;list-style:none}
+.rotationPreview li {display:grid;align-items:center;grid-template-columns:minmax(108px, 1fr) minmax(0, 1.5fr) 2rem;gap:6px;padding:4px 6px;border-bottom:1px solid #bec4aa}
+.rotationPreview li:nth-child(odd){background:#fdf4d9}
+.rotationPreview li small {color:#40584a}
+.rotationPreview li > b {text-align:right}
+.rotationProfile {display:flex;align-items:center;gap:8px;background:#253e40;color:#fff3cb;padding:6px;border:2px solid #142d32}
+.rotationProfile canvas {width:46px;height:44px;background:#bcccb0;image-rendering:pixelated}
+.rotationProfile div {flex:1;min-width:0}
+.rotationProfile div b,.rotationProfile small {display:block}
+.rotationProfile small {font-size:12px;color:#d8dfbf;word-break:keep-all}
+.rotationProfile span {text-align:center}
+.rotationProfile span b {font-size:25px;color:#ffd28d;line-height:1}
+.rotationSkills {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:#829084;gap:1px;border:1px solid #829084}
+.rotationSkills > div {display:flex;align-items:center;justify-content:space-between;gap:3px;padding:5px;background:#fcf5de}
+.rotationSkills small {font-size:12px;line-height:1.1}
+.rotationDesk .rotationSave {width:100%;min-height:40px}
+@media (max-width:620px) {
+  .rosterPanel .rosterEditors button {min-height:40px;padding:3px 6px}
+  .rosterPanel .tableWrap {max-height:calc(100dvh - 245px);min-height:80px}
+  .rosterPanel table {display:block;background:transparent}
+  .rosterPanel thead,.rosterPanel td:not(:first-child) {display:none}
+  .rosterPanel tbody {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+  .rosterPanel tr,.rosterPanel td:first-child {display:block;min-width:0;padding:0;border:0;background:transparent}
   .rosterPanel .rosterPlayer {
-    display: flex; align-items: center; gap: 5px; width: 100%; min-height: 46px;
-    padding: 3px; border: 1px solid #788881; background: #fff8e3; color: var(--ink);
-    text-align: left; white-space: normal;
+    display:grid;grid-template-columns:20px minmax(0,1fr) auto;align-items:center;gap:3px;width:100%;height:53px;
+    padding:3px;border:1px solid #788881;background:#fff8e3;color:var(--ink);text-align:left;white-space:normal
   }
-  .rosterPanel .rosterPlayer:focus-visible { outline: 3px solid #195c72; outline-offset: 0; }
-  .rosterPanel .rosterPlayer canvas { flex: none; width: 24px; height: 24px; margin: 0; }
-  .rosterIdentity { min-width: 0; line-height: 1.2; }
-  .rosterIdentity strong { display: block; font-size: 13px; overflow-wrap: anywhere; }
-  .rosterIdentity small { display: block; font-size: 11px; margin-top: 2px; }
+  .rosterPanel .rosterPlayer:focus-visible {outline:3px solid #195c72;outline-offset:-2px}
+  .rosterPanel .rosterPlayer canvas {width:20px;height:23px;margin:0}
+  .rosterIdentity {min-width:0;line-height:1.1}
+  .rosterIdentity strong,.rosterIdentity small {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .rosterIdentity strong {font-size:13px}
+  .rosterIdentity small {font-size:11px;margin-top:2px;color:#375244}
+  .rosterPanel .rosterOVR {display:grid;place-items:center;font-size:17px;font-weight:bold;color:#314f44}
+  .rosterOVR small {font-size:9px;line-height:1}
+  .rotationDesk {gap:6px}
 }

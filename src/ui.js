@@ -1,6 +1,9 @@
 import "./match-ui.css";
 import "./roster-ui.css";
+import {rotationSlots,rosterAssignments,autoAssignments,roleMinutes} from "./roster-plan.js";
+import {matchBalance} from "../data/match-balance.js";
 import "./gacha.css";
+import {renderTraining,updateTraining,completedTraining} from "./training-ui.js";
 import {watchLabels,watchDescriptions,planClip,moment,progressAt,timeAt,matchKey} from "./watch-playback.js";
 import {getLanguage,setLanguage,localize,translateTree} from "./i18n.js";
 import { translateGame } from "./game-locale.js";
@@ -795,20 +798,41 @@ function coachEditor(role) {
   );
 }
 
+const rosterText=(ko,en)=>getLanguage()==="ko"?ko:en;
+
+function rotationLabel(slot){
+  if(slot==="sixth")return rosterText("핵심 식스맨","Sixth man");
+  if(slot==="reserve")return rosterText("예비 선수","Reserve");
+  const [role,pos]=slot.split("-");
+  return localize(pos)+" "+(role==="starter"?rosterText("주전","starter"):rosterText("백업","backup"));
+}
+function playerSlot(assignments,id){
+  return rotationSlots.find(slot=>assignments[slot]===id);
+}
+function rosterStatus(p){
+  if(p.injury>0){
+    if(p.health?.playThrough)return rosterText("부상 출전","Playing hurt");
+    return rosterText("부상","Injured")+" · "+num(p.injury)+rosterText("경기"," games");
+  }
+  return rosterText("컨디션","Condition")+" "+num(p.condition??100);
+}
 function rosterScreen() {
-  const rows = state.roster.map((p, i) => {
-    const role = i < 5 ? "선발" : "벤치";
-    const summary = `<span class="rosterIdentity"><strong>${h(p.name)}</strong><small><span>${h(p.pos)}</span> · <span>OVR</span> ${num(p.ovr)}</small></span>`;
-    const portrait = `<canvas aria-hidden="true" width="42" height="38" data-person="${h(p.identityId)}"></canvas>`;
-    const opener = btn("player", portrait + summary, "playerLink rosterPlayer",
+  const assignments=rosterAssignments(state);
+  const rows=rotationSlots.flatMap(slot=>{
+    const p=state.roster.find(player=>player.id===assignments[slot]);
+    if(!p)return [];
+    const role=rotationLabel(slot);
+    const summary=`<span class="rosterIdentity"><strong>${h(p.name)}</strong><small>${h(role)}</small><small class="rosterCondition">${h(rosterStatus(p))}</small></span>`;
+    const portrait=`<canvas aria-hidden="true" width="42" height="38" data-person="${h(p.identityId)}"></canvas>`;
+    const rating=`<span class="rosterOVR"><small>${rosterText("종합","OVR")}</small>${num(p.ovr)}</span>`;
+    const opener=btn("player",portrait+summary+rating,"playerLink rosterPlayer",
       `data-id="${h(p.id)}" aria-haspopup="dialog" aria-controls="modal"`);
-    return `<tr><td>${opener}</td><td>${h(p.pos)} · ${role}</td><td><strong>${num(p.ovr)}</strong></td><td>${num(p.stars)}★</td><td>${p.injury ? "부상 " + num(p.injury) + "경기" : "피로 " + num(p.fatigue)}</td>${isCareer() ? `<td>${num(p.salary)} M / ${num(p.years)}년</td>` : ""}</tr>`;
+    return `<tr><td>${opener}</td><td>${h(role)}</td><td><strong>${num(p.ovr)}</strong></td><td>${num(p.stars)}★</td><td>${h(rosterStatus(p))}</td>${isCareer()?`<td>${num(p.salary)} M / ${num(p.years)}년</td>`:""}</tr>`;
   });
-  return panel(
-    "선수단 · " + state.roster.length + " / 12",
-    `<div class="actions">${isCareer() && state.roster.length < 12 ? btn("emergencyEdit", "긴급 선수 영입") : ""}${link("gacha", "영입 센터")}${btn("archive", "선수 도감")}${state.roster.length ? btn("lineup", "선발 라인업 설정") : ""}</div>${state.roster.length ? `<div class="tableWrap space"><table><thead><tr><th>선수</th><th>역할</th><th>OVR</th><th>별</th><th>상태</th>${isCareer() ? "<th>계약</th>" : ""}</tr></thead><tbody>${rows.join("")}</tbody></table></div>` : '<p class="empty">선수 영입 또는 긴급 영입으로 첫 선수단을 구성하세요.</p>'}`,
-    "rosterPanel",
-  );
+  const editors=state.roster.length?`<div class="rosterEditors">${btn("autoLineupEdit",rosterText("자동 편성","Auto lineup"),"primary")}${btn("lineup",rosterText("수동 편성","Manual lineup"))}</div>`:"";
+  const resources=`<div class="rosterTools">${isCareer() && state.roster.length<12?btn("emergencyEdit","긴급 선수 영입"):""}${link("gacha","영입 센터")}${btn("archive","선수 도감")}</div>`;
+  return panel("선수단 · "+state.roster.length+" / 12",editors+
+    (rows.length?`<div class="tableWrap"><table><thead><tr><th>선수</th><th>역할</th><th>OVR</th><th>별</th><th>상태</th>${isCareer()?"<th>계약</th>":""}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`:'<p class="empty">선수 영입 또는 긴급 영입으로 첫 선수단을 구성하세요.</p>')+resources,"rosterPanel");
 }
 function healthDetails(p) {
   const hState = p.health;
@@ -882,7 +906,7 @@ function playerDetail(id) {
   $("modal").setAttribute("aria-labelledby", "dialogtitle");
   modal(
     p.name,
-    `<div class="player"><canvas data-person="${h(p.identityId)}"></canvas><b>${h(p.pos)} · OVR ${num(p.ovr)} · ${num(p.stars)}★</b></div>${list("역할", state.roster.indexOf(p) < 5 ? "선발" : "벤치")}${list("컨디션 / 사기", num(p.condition ?? 100) + " / " + num(p.morale ?? 65)) + list("연령 / 잠재력", num(p.age) + "세 / " + num(p.potential))}${list("시즌 버전", versionName[p.version ?? source?.version] ?? "생성 선수")}${list("피로 / 부상", num(p.fatigue) + " / " + num(p.injury) + "경기")}${p.legendary ? list("명예의 전당", p.passive?.name ?? p.passive ?? "헌액") : ""}${isCareer() ? list("연봉 / 계약", num(p.salary) + " M / " + num(p.years) + "년") : ""}${p.styles?.length ? list("플레이 스타일", p.styles.join(", ")) : ""}${p.awards?.length ? list("수상", p.awards.join(", ")) : ""}${list("성장", num(p.growth))}<details><summary>선수 능력치</summary>${
+    `<div class="player"><canvas data-person="${h(p.identityId)}"></canvas><b>${h(p.pos)} · OVR ${num(p.ovr)} · ${num(p.stars)}★</b></div>${list("역할", rotationLabel(playerSlot(rosterAssignments(state),p.id)))}${btn("lineup",rosterText("역할 변경","Change role"),"compact",`data-id="${h(id)}"`)}${list("컨디션 / 사기", num(p.condition ?? 100) + " / " + num(p.morale ?? 65)) + list("연령 / 잠재력", num(p.age) + "세 / " + num(p.potential))}${list("시즌 버전", versionName[p.version ?? source?.version] ?? "생성 선수")}${list("피로 / 부상", num(p.fatigue) + " / " + num(p.injury) + "경기")}${p.legendary ? list("명예의 전당", p.passive?.name ?? p.passive ?? "헌액") : ""}${isCareer() ? list("연봉 / 계약", num(p.salary) + " M / " + num(p.years) + "년") : ""}${p.styles?.length ? list("플레이 스타일", p.styles.join(", ")) : ""}${p.awards?.length ? list("수상", p.awards.join(", ")) : ""}${list("성장", num(p.growth))}<details><summary>선수 능력치</summary>${
       Object.entries(
         p.currentAttributes ?? p.attributes ?? source?.attributes ?? {},
       )
@@ -890,6 +914,11 @@ function playerDetail(id) {
         .join("") || "<p>개별 능력치 기록이 없습니다.</p>"
     }</details>${evidenceDetails(p)}${healthDetails(p)}${isCareer() && !state.match ? btn("releaseEdit", "선수 방출", "danger", `data-id="${h(p.id)}"`) : ""}${isCareer() && state.phase === "offseason" && p.years === 1 ? field("재계약 기간", "renewYears", select(["1", "2", "3", "4"], "2")) + btn("renew", "재계약", "primary", `data-id="${h(p.id)}"`) : ""}`,
   );
+}
+function targetMinutes(player,slot){
+  if(player.minutes!=null)return player.minutes;
+  if(slot)return roleMinutes(slot);
+  return state.roster.indexOf(player)<5?matchBalance.rotation.starterMinutes:matchBalance.rotation.benchMinutes;
 }
 function rotationEditor(id = state.roster[0]?.id) {
   const player = state.roster.find((p) => p.id === id);
@@ -920,30 +949,63 @@ function rotationEditor(id = state.roster[0]?.id) {
         select(
           Array.from({ length: 49 }, (_, i) => String(i)),
           String(
-            player.minutes ?? (state.roster.indexOf(player) < 5 ? 32 : 12),
+            targetMinutes(player,state.rotationPlan && playerSlot(rosterAssignments(state),id)),
           ),
         ),
       ) +
       btn("rotation", "선수 역할 적용", "primary"),
   );
 }
-function lineupEditor() {
-  const n = Math.min(5, state.roster.length);
-  modal(
-    "선발 라인업",
-    Array.from({ length: n }, (_, i) =>
-      field(
-        "선발 " + (i + 1),
-        "starter" + i,
-        state.roster
-          .map(
-            (p) =>
-              `<option value="${h(p.id)}" ${p.id === state.roster[i].id ? "selected" : ""}>${h(p.pos)} · ${h(p.name)} · ${num(p.ovr)}</option>`,
-          )
-          .join(""),
-      ),
-    ).join("") + btn("lineupsave", "라인업 적용", "primary"),
-  );
+function autoLineupEditor(mode="overall"){
+  const assignments=autoAssignments(state,mode);
+  const labels={
+    overall:rosterText("종합 능력치 우선","Highest ratings"),
+    balanced:rosterText("포지션 균형","Position balance"),
+    tactical:rosterText("전술 적합도","Tactical fit")
+  };
+  const plan=rotationSlots.map(slot=>{
+    const p=state.roster.find(player=>player.id===assignments[slot]);
+    if(!p)return "";
+    return `<li><small>${h(rotationLabel(slot))}</small><strong>${h(localize(p.name))}</strong><b>${num(p.ovr)}</b></li>`;
+  }).join("");
+  const explanations={
+    overall:rosterText("종합 능력치가 높은 선수부터 기용합니다.","Give priority to players with the highest overall ratings."),
+    balanced:rosterText("주 포지션과 보조 포지션을 고려해 다섯 자리를 채웁니다.","Cover all five positions using primary and secondary positions."),
+    tactical:localize(tacticLabels[state.tactics.offense])+" · "+localize(tacticLabels[state.tactics.defense])
+  };
+  modal(rosterText("자동 편성","Auto lineup"),`<div class="rotationDesk">
+    ${field(rosterText("편성 기준","Selection criteria"),"autoLineupMode",select(Object.keys(labels),mode,labels))}
+    <p class="rotationNote">${h(explanations[mode])}</p>
+    <div class="rotationSection"><b>${rosterText("편성 미리보기","Lineup preview")}</b><span>${rosterText("종합","OVR")}</span></div>
+    <ul class="rotationPreview">${plan}</ul>
+    ${btn("autoLineupSave",rosterText("이 조합 적용","Apply this lineup"),"primary rotationSave")}
+  </div>`);
+}
+function lineupEditor(id=state.roster[0]?.id,selected){
+  const assignments=rosterAssignments(state);
+  const p=state.roster.find(player=>player.id===id);
+  if(!p)return;
+  const current=playerSlot(assignments,id);
+  const destination=selected??current;
+  const other=state.roster.find(player=>player.id===assignments[destination] && player.id!==id);
+  const roles=Object.fromEntries(rotationSlots.map(slot=>[slot,rotationLabel(slot)]));
+  const ordered=rotationSlots.map(slot=>state.roster.find(player=>player.id===assignments[slot])).filter(Boolean);
+  const names=Object.fromEntries(ordered.map(player=>[player.id,localize(player.name)+" · "+localize(player.pos)+" · "+num(player.ovr)]));
+  const live=state.match?.sides[0].find(player=>player.id===id)??p;
+  const ratings=live.currentAttributes??live.attributes??{};
+  const keyStats=["threePoint","passing","perimeterDefense","interiorDefense","defensiveRebound","speed"];
+  const profile=`<div class="rotationProfile"><canvas data-person="${h(p.identityId)}" aria-hidden="true"></canvas><div><b>${h(localize(p.name))}</b><small>${h([p.pos,...(p.secondaryPositions??[])].map(pos=>localize(pos)).join(" / "))} · ${h(rosterStatus(live))}</small></div><span><small>${rosterText("종합","OVR")}</small><b>${num(p.ovr)}</b></span></div>`;
+  const stats=keyStats.map(key=>`<div><small>${h(localize(attrNames[key]))}</small><b>${num(ratings[key])}</b></div>`).join("");
+  const switchNote=other?rosterText("자리 교환","Swap roles")+" · "+localize(other.name)+" → "+rotationLabel(current):"";
+  modal(rosterText("수동 편성","Manual lineup"),`<div class="rotationDesk">
+    ${field(rosterText("선수 선택","Select player"),"lineupPlayer",select(ordered.map(v=>v.id),id,names))}
+    ${profile}<div class="rotationSkills">${stats}</div>
+    <p class="rotationHealth">${rosterText("피로","Fatigue")} <b>${num(live.fatigue??0)}</b> · ${rosterText("사기","Morale")} <b>${num(live.morale??65)}</b></p>
+    ${field(rosterText("로테이션 역할","Rotation role"),"lineupRole",select(rotationSlots,destination,roles))}
+    <p class="rotationNote">${rosterText("목표 출장","Target minutes")} <b>${num(targetMinutes(p,destination))}${rosterText("분"," min")}</b></p>
+    ${switchNote?`<p class="rotationNote">${h(switchNote)}</p>`:""}
+    ${btn("lineupsave",rosterText("역할 적용","Apply role"),"primary rotationSave")}
+  </div>`);
 }
 function tacticsScreen() {
   const t = state.tactics,
@@ -980,44 +1042,7 @@ function tacticsScreen() {
   );
 }
 function trainingScreen() {
-  const labels = {
-    general: "종합 훈련",
-    shooting: "슈팅",
-    scoring: "득점",
-    playmaking: "플레이메이킹",
-    defense: "수비",
-    physical: "신체",
-    tactics: "전술 숙련",
-    recovery: "회복",
-  };
-  const controls =
-    '<div class="inputGrid">' +
-    field(
-      "훈련 종류",
-      "category",
-      select(Object.keys(labels), "general", labels),
-    ) +
-    field(
-      "훈련 강도",
-      "intensity",
-      select(["low", "normal", "high"], "normal", {
-        low: "낮게",
-        normal: "보통",
-        high: "높게",
-      }),
-    ) +
-    "</div>";
-  return panel(
-    "선수 훈련",
-    controls +
-      btn("teamtrain", "팀 훈련", "primary") +
-      state.roster
-        .map(
-          (p) =>
-            `<div class="lineItem"><div><b>${h(p.name)}</b><small class="muted"> · ${h(p.pos)} · OVR ${num(p.ovr)} · 피로 ${num(p.fatigue)}</small></div>${btn("train", p.trainedAt === state.trainingDay ? "훈련 완료" : "개인 훈련", "compact", `data-id="${h(p.id)}" ${p.trainedAt === state.trainingDay ? "disabled" : ""}`)}</div>`,
-        )
-        .join(""),
-  );
+  return renderTraining(state,{h,num,select,field,btn,panel});
 }
 function financePanel() {
   const f = fanMetrics(state),
@@ -1962,16 +1987,16 @@ async function click(a) {
       toast("매치업을 설정했습니다.");
     return;
   }
+  if (act === "trainingPlan" || act === "trainingReport") {
+    updateTraining(act);
+    render();
+    return;
+  }
   if (act === "train" || act === "teamtrain") {
-    if (
-      await apply("train", {
-        id,
-        team: act === "teamtrain",
-        category: read("category"),
-        intensity: read("intensity"),
-      })
-    )
-      toast("훈련을 마쳤습니다.");
+    if(await apply("train",{id,team:act==="teamtrain",category:read("category"),intensity:read("intensity","normal")},false)){
+      completedTraining();
+      render();
+    }
     return;
   }
   if (act === "archive") {
@@ -2025,18 +2050,17 @@ async function click(a) {
     }
     return;
   }
-  if (act === "lineup") {
-    lineupEditor();
+  if(act==="autoLineupEdit"){autoLineupEditor();return;}
+  if(act==="autoLineupSave"){
+    if(await apply("autoLineup",{mode:read("autoLineupMode")})){
+      close();toast(rosterText("자동 편성을 적용했습니다.","Auto lineup applied."));
+    }
     return;
   }
-  if (act === "lineupsave") {
-    const ids = Array.from(
-      { length: Math.min(5, state.roster.length) },
-      (_, i) => read("starter" + i),
-    );
-    if (await apply("lineup", { ids })) {
-      close();
-      toast("선발 라인업을 적용했습니다.");
+  if(act==="lineup"){lineupEditor(id);return;}
+  if(act==="lineupsave"){
+    if(await apply("assignRole",{id:read("lineupPlayer"),slot:read("lineupRole")})){
+      close();toast(rosterText("선수 역할을 저장했습니다.","Rotation role saved."));
     }
     return;
   }
@@ -2216,6 +2240,12 @@ document.addEventListener("change", async (e) => {
       $("main").querySelectorAll("details").forEach((node,i)=>node.open=!!expanded[i]);
       settings();translateTree(document.documentElement);document.querySelector('[name="language"]:checked').focus();return;
     }
+    if(page==="training" && ["trainingScope","trainingPlayer","trainingResultPlayer","category","intensity"].includes(el.id)){
+      updateTraining(el.id,el.value);
+      render();
+      $(el.id)?.focus({preventScroll:true});
+      return;
+    }
     if (el.id === "quickOffense" || el.id === "quickDefense") {
       const resume=watching || quickSelection===el;
       stop();
@@ -2280,6 +2310,9 @@ document.addEventListener("change", async (e) => {
         ? `계승 후 ${p.age}세 · OVR ${p.ovr} · ${p.stars}★ · 은퇴 확률 ${(p.retirementRisk * 100).toFixed(1)}%`
         : "";
     }
+    if(el.id==="autoLineupMode"){autoLineupEditor(el.value);$("autoLineupMode").focus();return;}
+    if(el.id==="lineupPlayer"){lineupEditor(el.value);$("lineupPlayer").focus();return;}
+    if(el.id==="lineupRole"){lineupEditor(read("lineupPlayer"),el.value);$("lineupRole").focus();return;}
     if (el.id === "rotId") rotationEditor(el.value);
     if (el.id === "watch" && Object.hasOwn(watchLabels,el.value)){
       const selected=el.value;

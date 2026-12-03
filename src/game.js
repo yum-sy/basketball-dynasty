@@ -1,11 +1,13 @@
+import {trainingSession} from './training.js';
 import {bookGame,closeAccounts,planClub} from './finance.js';
-import {afterGame,intervalDays,treatment,recoverySession,trainingLoad,ageHealth,setAvailability} from './health.js';
+import {afterGame,intervalDays,treatment,ageHealth,setAvailability} from './health.js';
 import {recordMilestones,finishFranchiseSeason,onSigning,reviewClubMilestones} from './milestones.js';
 import {collectAwardGame,issueSeasonAwards,finalsAward} from './season-awards.js';
 import {issueEvent,resolveEvent} from './events.js';
 import {specialOptions,updateSpecial} from './special.js';
 import {profileName,players,teams,draw,drawCost,opponentBoost,opponentOptions,overall} from './data.js';
 import {advanceBracket,assemble,beginPlayoffs,finishRound,generated,grant,poolFor,ranking,seedLeague,setOpponent,snapshot} from './league.js';
+import {rotationSlots,rosterAssignments,autoAssignments,setRosterPlan} from './roster-plan.js';
 import {coachPlan} from './ai.js';
 import {openMatch,possession,prepareInstruction} from './match.js';
 import {clamp,luxuryTax,positions,random,rules,salaryFor,shuffle} from './rules.js';
@@ -23,6 +25,9 @@ function refresh(p,mode){
   const rating=Object.keys(base).length===25?overall(p.attributes,p.pos):Math.round((p.baseOvr+p.growth)*(1+rules.stars[p.stars]));
   p.ovr=clamp(rating,1,mode==='career'?100:180);}
 function develop(p,amount,mode){p.growth+=amount;refresh(p,mode);}
+export function previewTraining(s,options){
+  return trainingSession({...s,roster:structuredClone(s.roster)},options,refresh,true);
+}
 export const retirementRisk=p=>{
   const base=rules.retirement.find(([min])=>p.age>=min)[1];
   const management=((p.attributes?.workEthic??65)-65)*.004;
@@ -179,7 +184,9 @@ function sign(s,o){
     check(owned,'교체할 기존 선수가 없습니다.');
     const preserved={age:owned.age,fatigue:owned.fatigue,injury:owned.injury,health:owned.health,stress:owned.stress??20,sharpness:owned.sharpness??75,chemistry:owned.chemistry??20,growth:owned.growth,stars:owned.stars,copies:owned.copies,trainedAt:owned.trainedAt,specialization:owned.specialization??{},morale:owned.morale??65,condition:owned.condition??100};
     if(s.mode==='career')Object.assign(preserved,{salary:owned.salary,years:owned.years});
+    const slot=rotationSlots.find(key=>s.rotationPlan?.[key]===owned.id);
     Object.assign(owned,snapshot(p,s),preserved,{baseAttributes:p.attributes});refresh(owned,s.mode);onSigning(s,owned);
+    if(slot)s.rotationPlan[slot]=owned.id;
   }else if(action==='exchange'){
     check(s.mode==='legendary','레전더리 시즌에서만 교환할 수 있습니다.');
     const value=rules.exchange.find(([min])=>p.ovr>=min)[1];develop(findPlayer(s,o.targetId??s.roster[0]?.id),value*.35,s.mode);
@@ -328,7 +335,7 @@ export function command(state,type,o={}){
   if(aiRosters)s.aiRosters=type==='nextSeason'?structuredClone(aiRosters):{...aiRosters};
   if(type==='inherit')return inherit(s,o.id);
   check(s.phase!=='ended','이 도전은 종료되었습니다.');
-  if(s.match)check(['step','skip','tactics','lineup','rotation','matchup','timeout'].includes(type),'경기 종료 후 이용하세요.');
+  if(s.match)check(['step','skip','tactics','lineup','autoLineup','assignRole','rotation','matchup','timeout'].includes(type),'경기 종료 후 이용하세요.');
   switch(type){
     case 'startMatch':startMatch(s);break;
     case 'skip':
@@ -383,8 +390,20 @@ export function command(state,type,o={}){
       if(s.tactics.matchups?.[o.opponentId]!==defender.id)prepareInstruction(s.match,1);
       s.tactics.matchups={...s.tactics.matchups,[o.opponentId]:defender.id};break;
     }
+    case 'autoLineup':setRosterPlan(s,autoAssignments(s,o.mode));break;
+    case 'assignRole':{
+      findPlayer(s,o.id);check(rotationSlots.includes(o.slot),'선수 역할을 확인하세요.');
+      const plan=rosterAssignments(s),old=rotationSlots.find(slot=>plan[slot]===o.id);
+      if(old!==o.slot){
+        if(plan[o.slot])plan[old]=plan[o.slot];else delete plan[old];
+        plan[o.slot]=o.id;
+      }
+      setRosterPlan(s,plan);break;
+    }
     case 'lineup':{
       check(Array.isArray(o.ids)&&o.ids.length>=1&&new Set(o.ids).size===o.ids.length,'라인업을 확인하세요.');
+      delete s.rotationPlan;
+      if(s.match)for(const p of s.match.sides[0])delete p.rotationSlot;
       const selected=o.ids.map(id=>findPlayer(s,id));s.roster=[...selected,...s.roster.filter(p=>!o.ids.includes(p.id))];
       if(s.match){
         const live=s.match.sides[0];s.match.sides[0]=[...s.roster.map(p=>live.find(x=>x.id===p.id)),...live.filter(p=>p.temporary)];
@@ -394,25 +413,7 @@ export function command(state,type,o={}){
     case 'availability':{setAvailability(findPlayer(s,o.id),s,o.playThrough);break;}
     case 'train':{
       career(s);
-      const players=o.team?s.roster:[findPlayer(s,o.id)],category=o.category??'general',intensity=({low:.65,normal:1,high:1.45})[o.intensity??'normal'];
-      check(intensity&&['general','recovery','tactics',...Object.keys(rules.training)].includes(category),'훈련 설정을 확인하세요.');
-      const eligible=players.filter(p=>p.trainedAt!==s.trainingDay&&(category==='recovery'||(!p.injury&&p.fatigue<=75)));
-      check(eligible.length,'다음 경기 후 훈련할 수 있습니다.');
-      for(const p of eligible){
-        p.trainedAt=s.trainingDay;
-        if(category==='recovery'){recoverySession(p,s);continue;}
-        const ageRate=p.age<=21?1.5:p.age<=24?1.25:p.age<=27?1:p.age<=30?.7:p.age<=33?.4:p.age<=36?.15:.05;
-        const specialist=Object.values(s.coachProfiles??{}).includes(p.age<=24?'prospect':p.age>=30?'veteran':'');
-        const value=(specialist?1.15:1)*(.6+s.buildings.training*.20+s.staff*.08)*intensity*ageRate*(.65+(p.attributes?.workEthic??65)*.005);
-        const amount=Math.min(Math.max(0,(p.potential??80)-p.ovr),value);
-        if(category==='general')develop(p,amount,s.mode);
-        else if(category==='tactics')s.familiarity=Math.min(100,(s.familiarity??0)+value*2);
-        else{
-          p.specialization??={};for(const key of rules.training[category])p.specialization[key]=(p.specialization[key]??0)+amount*2;
-          refresh(p,s.mode);
-        }
-        trainingLoad(p,s,intensity);
-      }
+      s.lastTraining=trainingSession(s,o,refresh);
       break;
     }
     case 'upgrade':{
@@ -433,6 +434,7 @@ export function command(state,type,o={}){
     case 'nextSeason':newSeason(s);break;
     default:throw new Error('지원하지 않는 감독 명령입니다.');
   }
+  if(s.rotationPlan && ['release','sign','emergency','nextSeason','event'].includes(type))setRosterPlan(s,rosterAssignments(s));
   reviewClubMilestones(state,s);
   return s;
 }

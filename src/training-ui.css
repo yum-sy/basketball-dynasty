@@ -1,0 +1,23 @@
+.trainingBoard {max-width:680px;margin-inline:auto;color:var(--ink)}
+.trainingBoard .trainingTabs,.trainingBoard .trainingSelectors {display:grid;gap:4px}
+.trainingBoard .trainingTabs {grid-template-columns:repeat(2,1fr);margin:3px 0}
+.trainingBoard .trainingTabs button[aria-pressed=true] {background:#274c46;color:#fff2ca}
+.trainingBoard .trainingSelectors {grid-template-columns:minmax(104px,.88fr) minmax(0,1.35fr)}
+.trainingBoard .field {min-width:0;margin:3px 0}
+.trainingBoard select {min-width:0;width:100%}
+.trainingBoard .trainingReadout {max-height:36dvh;overflow:auto;overscroll-behavior:contain;margin:4px 0;border:1px solid #927e59}
+.trainingCompare {width:100%;border-collapse:separate;border-spacing:0;line-height:1.2;font-variant-numeric:tabular-nums}
+.trainingCompare th,.trainingCompare td {padding:4px 6px;text-align:right}
+.trainingCompare tr>*:first-child {text-align:left}
+.trainingCompare thead th {position:sticky;top:0;background:#304b46;color:#fff4d0}
+.trainingCompare tbody tr:nth-child(even) {background:#dbcba94d}
+.trainingCompare th {font-weight:normal}.trainingCompare td:last-child {font-weight:bold}
+.trainingCompare .trainBenefit {color:#235f45}.trainingCompare .trainCost {color:#944229}
+.trainingFoot p,.trainingReceipt {font-size:.85rem;line-height:1.3;margin:4px 0}
+.trainingBoard .trainingFoot button {width:100%}
+@media(max-width:700px){
+ .game-page .trainingBoard .field {margin:2px 0}
+ .trainingBoard select,.trainingBoard button {min-height:34px}
+ .trainingBoard .trainingReadout {max-height:32dvh}
+ .trainingBoard .trainingCompare {font-size:13px}
+}

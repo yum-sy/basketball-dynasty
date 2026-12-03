@@ -1,3 +1,4 @@
+import {rosterAssignments,roleMinutes} from './roster-plan.js';
 import { available, fitness } from './health.js';
 import { healthBalance } from '../data/health-balance.js';
 import { matchBalance } from '../data/match-balance.js';
@@ -65,6 +66,13 @@ export function openMatch(s, opponents) {
       matchFitness: fitness(p),
     })),
   );
+  if(s.rotationPlan){
+    const plan=rosterAssignments(s);
+    for(const [slot,id] of Object.entries(plan)){
+      const player=sides[0].find(p=>p.id===id);
+      if(player)player.rotationSlot=slot;
+    }
+  }
   const box = sides.map((side) =>
     Object.fromEntries(side.map((p) => [p.id, { id: p.id, name: p.name, ...blankStats() }])),
   );
@@ -124,17 +132,24 @@ function rotation(m, k) {
     : 0;
   const selected = [];
   for (const pos of positions) {
-    const score = (p) =>
-      ((p.minutes ??
-        (side.indexOf(p) < 5 ? rotationWeights.starterMinutes : rotationWeights.benchMinutes)) /
-        48) *
-        (elapsed + rotationWeights.lookahead) -
-      rows[p.id].seconds +
-      (p.pos === pos ? rotationWeights.positionWeight : 0) +
-      (side.indexOf(p) < 5 ? rotationWeights.startingWeight : 0) -
-      p.fatigue * rotationWeights.fatigueWeight;
+    const assigned=pool.find(p=>p.rotationSlot==='starter-'+pos);
+    if(elapsed===0 && assigned){
+      selected.push(assigned);
+      continue;
+    }
+    const score = (p) => {
+      const slot = p.rotationSlot;
+      const starter = slot ? slot.startsWith('starter-') : side.indexOf(p) < 5;
+      const target = p.minutes ?? (slot ? roleMinutes(slot) :
+        starter ? rotationWeights.starterMinutes : rotationWeights.benchMinutes);
+      const targetPosition = slot?.split('-')[1] ?? p.pos;
+      return target / 48 * (elapsed + rotationWeights.lookahead) - rows[p.id].seconds +
+        (targetPosition === pos ? rotationWeights.positionWeight : 0) +
+        (starter ? rotationWeights.startingWeight : 0) - p.fatigue * rotationWeights.fatigueWeight;
+    };
+    // At tipoff every eligible assigned starter is reserved for their slot.
     const candidates = pool
-      .filter((p) => !selected.includes(p))
+      .filter(p => !selected.includes(p) && !(elapsed===0 && p.rotationSlot?.startsWith('starter-')))
       .sort((a, b) => score(b) - score(a));
     selected.push(candidates[0]);
   }

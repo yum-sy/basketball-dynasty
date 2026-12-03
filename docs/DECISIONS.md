@@ -56,3 +56,9 @@
 ## 초기 기술 선택
 
 빌드는 Vite, 도메인 모듈은 브라우저와 Node에서 직접 실행 가능한 ES 모듈로 구현한다. IndexedDB의 단일 트랜잭션으로 현재 세이브와 이전 세이브를 기록한다. GitHub Pages 하위 경로 기준으로 오프라인 캐시를 만든다. 버전별 서비스 워커는 기존 창이 닫힌 뒤 교체된다.
+
+## 선수단 편성과 훈련 정보
+
+선발과 벤치의 경계, 포지션, 종합 평가를 한 화면에서 비교하는 방식은 [Basketball GM의 선수단 화면](https://old.basketball-gm.com/templates/roster.html)을 참고했다. 농구 포지션별 백업과 식스맨을 별도 슬롯으로 두고 감독이 직접 교체할 수 있게 한다.
+
+훈련 선택 단계에서 부하와 영향을 받는 능력치를 함께 보여주는 방식은 [Football Manager의 훈련 화면 설명](https://www.footballmanager.com/features/football-manager-2024-console-new-features-unveiled)을 참고했다. 예상치는 이 게임의 성장·회복 계산을 사용하고 실제 결과는 훈련 후 선수 상태를 기준으로 표시한다.
