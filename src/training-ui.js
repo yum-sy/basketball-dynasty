@@ -72,7 +72,6 @@ export function renderTraining(state,{h,num,select,field,btn,panel}){
   const outcomeLabel={success:text('성장 성공','Growth succeeded'),failure:text('성장 실패 · 능력치 ±0','Failed · no rating change'),criticalFailure:text('훈련 대실패','Critical setback')};
   const outcome=result && Object.hasOwn(outcomeLabel,row?.outcome)?outcomeLabel[row.outcome]:'';
   const capCaption=Number.isFinite(potential)?'<span>'+text('종합 한계','OVR cap')+' <b>'+num(potential)+'</b></span>':'';
-  const chanceCaption=hasChance?'<span>'+text('성공률','Success chance')+' <b>'+num(chance*100)+'%</b></span>':'';
   const lost=row?.lossKey;
   const setback=row?.setback;
   const setbacks={
@@ -107,21 +106,15 @@ export function renderTraining(state,{h,num,select,field,btn,panel}){
   const lossRange=num(Math.min(...losses))+'–'+num(Math.max(...losses));
   const hasRelief=r=>r.mastery?.bonus==='fatigue' || Object.values(r.masteries??{}).some(m=>m.bonus==='fatigue');
   const compareLoads=!result && hasChance && draft.intensity==='high';
-  let status=capCaption || chanceCaption || outcome?
+  let status=capCaption || outcome?
     '<div class="trainingOdds" data-outcome="'+h(row?.outcome??'')+'">'+
-    (outcome?'<strong role="status">'+outcome+'</strong>':'')+lossCaption+chanceCaption+capCaption+'</div>':'';
-  if(compareLoads){
-    const options={category,id:athlete.id};
-    const normal=previewTraining(state,{...options,intensity:'normal'}).players[0];
-    const line=(level,r)=>{
-      const deltas=Object.entries(r.before.attributes).map(([key,v])=>r.after.attributes[key]-v);
-      const maxGain=Math.max(0,...(deltas.length?deltas:[r.after.ovr-r.before.ovr]));
-      const fatigue=r.after.fatigue-r.before.fatigue;
-      const rebate=hasRelief(r);
-      const cost='+'+num(fatigue+(rebate?4:0));
-      return '<tr><th scope="row">'+text(...loads[level])+'</th><td>'+num(100*r.chance)+'%</td><td>+'+num(maxGain)+'</td><td>'+cost+'</td><td class="'+(level==='high'?'trainingCriticalRisk':'')+'">'+num(100*r.criticalChance)+'%</td></tr>';
-    };
-    status='<div class="trainingOdds loadComparison" data-outcome="preview"><table aria-label="'+text('훈련 강도 비교','Training intensity comparison')+'"><thead><tr><th>'+text('강도','Load')+'</th><th>'+text('성공률','Success')+'</th><th>'+text('성공 시 최대 상승','Max skill gain')+'</th><th>'+text('피로','Fatigue')+'</th><th>'+text('대실패','Setback')+'</th></tr></thead><tbody>'+line('normal',normal)+line('high',row)+'</tbody></table></div>';
+    (outcome?'<strong role="status">'+outcome+'</strong>':'')+lossCaption+capCaption+'</div>':'';
+  if(!result && hasChance){
+    const cue=(kind,symbol,label)=>'<span class="outcomeCue '+kind+'"><i aria-hidden="true">'+symbol+'</i>'+label+'</span>';
+    status='<div class="trainingOdds outcomeCues" data-outcome="preview">'+
+      cue('gain','↑',compareLoads?text('성공 시 큰 성장','Larger gain on success'):text('성장 가능','Possible gain'))+
+      cue('flat','—',text('성장 없이 끝날 수 있음','May gain nothing'))+
+      (row.criticalChance>0?cue('setback','!',text('대실패 · 능력치 하락','Setback · rating loss')):'')+'</div>';
   }
   const group=row?.groupDraw;
   const variableGrowth=group && !result && group.inclusionChance<1;
@@ -192,7 +185,7 @@ export function renderTraining(state,{h,num,select,field,btn,panel}){
       const criteria=text(`잠재력 ${minPotential} 이상, 대상 수치 ${maxRating} 이하, 남은 성장 여지 ${minRoom} 이상이면 유망주 보너스를 받습니다.`,
         `The prospect bonus requires potential of ${minPotential}+, a target rating of ${maxRating} or less and at least ${minRoom} points of room.`);
       const severity=compareLoads && row.criticalChance>0?events.map(event=>
-        h(setbacks[event.kind])+' '+num(event.share*100)+'% (−'+num(event.points)+')').join(' · '):'';
+        h(setbacks[event.kind])+' (−'+num(event.points)+')').join(' · '):'';
       const targets=group && rule.bonusKeys.length?'<p>'+text('유망주 보너스','Prospect bonus')+' · '+rule.bonusKeys.map(k=>h(localize(attrNames[k]??k))).join(', ')+'</p>':'';
       const details=targets+criteria+(severity?'<p>'+text('대실패 발생 시 ','When a setback occurs, ')+severity+
         '. '+text('능력치 최저 1.','Ratings stop at 1.')+'</p>':'');
@@ -215,7 +208,7 @@ export function renderTraining(state,{h,num,select,field,btn,panel}){
       if(row.criticalChance*100>trainingBalance.critical.restedPercent)danger.push(text('피로로 대실패율 상승','Fatigue raises setback risk'));
       if(injuryRisk)danger.push(text('훈련 부하로 피로 55 초과 · 부상 위험','injury risk above 55 fatigue'));
       if(danger.length)notes+='<p>'+danger.join(' · ')+'</p>';
-      notes+='<p class="trainingAttemptCost">'+text('1회 소모 · 실패 0 · 대실패 −'+lossRange+' / 부상 가능','1 session · Fail 0 · Setback −'+lossRange+' / injury risk')+'</p>';
+      notes+='<p class="trainingAttemptCost">'+text('피로 +'+num(row.after.fatigue-row.before.fatigue+(hasRelief(row)?4:0))+' · 1회 소모 · 대실패 −'+lossRange+' / 부상 가능','Fatigue +'+num(row.after.fatigue-row.before.fatigue+(hasRelief(row)?4:0))+' · 1 session · Setback −'+lossRange+' / injury risk')+'</p>';
     }else if(injuryRisk)notes+='<p>'+text('경미한 부상 위험','Risk of a minor injury.')+'</p>';
     if(statDrill && count && !(compareLoads && row.criticalChance>0)){
       const fatigue=row && !compareLoads?num(row.after.fatigue-row.before.fatigue):null;

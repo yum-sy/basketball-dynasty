@@ -71,16 +71,19 @@ try {
     await page.locator("#category").selectOption("shooting");
     await page.selectOption("#intensity","high");
     await assertFits();
-    assert.match(await page.locator('.trainingOdds[data-outcome="preview"]').innerText(),/\d+%/);
+    assert.doesNotMatch(await page.locator(".trainingBoard").textContent(),/\d+\s*%/);
     assert.equal(await page.locator(".trainingCap").evaluateAll(cells=>cells.filter(el=>el.textContent.trim()).length),4);
     assert.equal(await page.locator("#trainingFocus").count(),0);
     const options=await page.locator("#category option").evaluateAll(nodes=>nodes.map(n=>n.value));
     for(const category of ["handling","shooting","playmaking","defense","rebounding","physical"])assert(options.includes(category));
     assert(!options.includes("general"));
     assert(await page.locator(".trainingCompare .ratingMeter").count()>=1);
-    const odds=await page.locator(".loadComparison tbody tr").evaluateAll(rows=>rows.map(r=>parseFloat(r.cells[1].textContent)));
-    assert(odds.length===2 && odds[0]>=50 && odds[1]<=50 && odds[1]>0);
-    assert.match(await page.locator(".trainingCriticalRisk").innerText(),/2\s*%/);
+    for(const intensity of ['low','normal','high']){
+      await page.selectOption('#intensity',intensity);
+      assert(await page.locator('.outcomeCue.flat').isVisible());
+      assert.equal(await page.locator('.outcomeCue.setback').count(),Number(intensity==='high'));
+      assert.doesNotMatch(await page.locator('.trainingBoard').textContent(),/\d+\s*%/);
+    }
     const before=await saved();
     const id=await page.locator("#trainingPlayer").inputValue();
     await action("train").click();
@@ -90,6 +93,7 @@ try {
     assert.equal(player(after).trainedAt,after.trainingDay);
     assert(player(after).fatigue>player(before).fatigue);
     const receipt=after.lastTraining.players.find(p=>p.id===id);
+    assert.doesNotMatch(await page.locator('.trainingBoard').textContent(),/\d+\s*%/);
     assert(receipt.chance>0 && receipt.chance<1);
     assert.equal(receipt.outcome,lang==="ko"?"success":"criticalFailure");
     assert(await page.locator(`.trainingOdds[data-outcome="${receipt.outcome}"]`).isVisible());
