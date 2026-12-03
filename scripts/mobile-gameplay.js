@@ -52,6 +52,10 @@ try {
     await controlFits('[data-choice="sign"]');
     await representative.locator("summary").click();
     assert(await page.locator(".recruitBudget").isVisible());
+    await act("budgetInfo").click();
+    assert.match(await page.locator("#dialogbody").innerText(),lang==="ko"?/지금 지불/:/Due now/);
+    await page.locator(".dialoghead button").click();
+    await controlFits('[data-choice="sign"]');
     const selected = await page.locator(".scoutPlayer h3").textContent();
     await page.locator(".scoutDetails > summary").click();
     assert.equal(await page.locator(".scoutGroup").count(),6);

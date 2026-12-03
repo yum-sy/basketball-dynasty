@@ -1496,14 +1496,32 @@ function pendingMachine(tray) {
 
 function budgetPreview(annualChange){
   const {perGame,min,max,shortTotal,longTotal}=recruitmentBudget(state,annualChange);
+  const amount=n=>num(Math.abs(n));
   const games=min===max?num(min):num(min)+'–'+num(max);
-  const label=state.phase==='playoffs'?scoutingText('PO 잔여','PO left'):scoutingText('정규 잔여','Regular left');
-  const amount=v=>num(Math.abs(v));
-  const direction=perGame>0?scoutingText('추가 지출','Added cost'):perGame<0?scoutingText('절감','Savings'):scoutingText('변동 없음','No change');
-  const total=amount(shortTotal)+(min!==max && perGame!==0?'–'+amount(longTotal):'');
-  const caution=longTotal>Math.max(0,state.money)?' budgetTight':'';
-  return '<div class="recruitBudget'+caution+'"><span><b>'+direction+'</b> · '+scoutingText('사치세 포함','incl. tax')+'</span><span>'+scoutingText('보유 자금','Cash')+' '+num(state.money)+' M</span>'+
-    '<span>'+scoutingText('경기당','Per game')+' <b>'+amount(perGame)+' M</b></span><span>'+label+' '+games+scoutingText('경기',' games')+' <b>'+total+' M</b></span>'+(caution?'<small>'+scoutingText('추가 지출이 현재 자금을 넘을 수 있음','Added cost may exceed cash on hand')+'</small>':'')+'</div>';
+  const total=amount(shortTotal)+(min!==max && perGame!==0?'–'+amount(longTotal):'')+' M';
+  const period=state.phase==='playoffs'?scoutingText('플레이오프','Playoffs'):scoutingText('정규시즌','Regular season');
+  const impact=perGame>0?scoutingText('더 지출','more'):scoutingText('절약','saved');
+  const headline=!max?scoutingText('이번 시즌 지출 없음','No cost this season'):perGame===0?scoutingText('선수단 비용 그대로','No change in cost'):
+    total+' '+impact;
+  const tight=longTotal>Math.max(0,state.money);
+  const payroll=state.roster.reduce((sum,p)=>sum+p.salary,0);
+  const future=payroll+annualChange;
+  const caption=max?period+' · '+scoutingText('남은 '+games+'경기',games+' games left'):scoutingText('다음 시즌부터 정산','Pay starts next season');
+  return '<div class="recruitBudget" data-impact="'+(tight?'tight':perGame<0?'saving':'standard')+'"><div><small>'+caption+'</small><strong>'+headline+'</strong></div>'+
+    '<div class="budgetGame">'+scoutingText('경기당','Per game')+' '+(perGame>0?'+':perGame<0?'−':'')+amount(perGame)+' M'+
+    '<button type="button" class="budgetInfo" data-act="budgetInfo" data-change="'+annualChange+'">'+scoutingText('비용 상세','Cost details')+'</button></div>'+
+    (tight?'<b class="budgetAlert">'+scoutingText('추가 지출이 보유 자금을 넘을 수 있음','Added cost may exceed cash on hand')+'</b>':'')+
+    (future>rules.cap?'<small class="budgetTax">'+scoutingText('사치세 포함','Luxury tax included')+'</small>':'')+'</div>';
+}
+function showBudgetDetails(change){
+  const payroll=state.roster.reduce((sum,p)=>sum+p.salary,0),next=payroll+change;
+  const money=v=>num(v)+' M';
+  modal(scoutingText('영입 비용 상세','Recruitment costs'),
+    list(scoutingText('지금 지불','Due now'),money(0))+
+    list(scoutingText('보유 자금','Cash on hand'),money(state.money))+
+    list(scoutingText('구단 연봉 · 영입 전 → 후','Payroll · before → after'),money(payroll)+' → '+money(next))+
+    list(scoutingText('샐러리캡','Salary cap'),money(rules.cap))+
+    list(scoutingText('연간 사치세 · 전 → 후','Annual tax · before → after'),money(currentTax(state,payroll))+' → '+money(currentTax(state,next))));
 }
 function swapSummary(incoming,outgoing,index){
   if(!incoming || !outgoing)return '';
@@ -2078,6 +2096,10 @@ async function click(a) {
       close();
       toast("긴급 선수를 영입했습니다.");
     }
+    return;
+  }
+  if(act==="budgetInfo"){
+    showBudgetDetails(Number(a.dataset.change));
     return;
   }
   if(act==="scoutCompare"){
