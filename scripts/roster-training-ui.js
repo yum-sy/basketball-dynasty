@@ -104,6 +104,8 @@ try {
     const shooting=["midrange","threePoint","freeThrow"];
     const drawn=receipt.groupDraw.selectedKeys;
     if(receipt.outcome==="success"){
+      assert(await page.locator(".ratingMeter.gainResult .ratingOrigin").count()>=1);
+      assert.equal(await page.locator(".relatedGain").count(),receipt.groupDraw.additionalKeys.length);
       assert(drawn.length>=1 && drawn.length<=shooting.length);
       for(const key of shooting){
         assert.equal(player(after).trainingMastery[key],drawn.includes(key)?3:2);
@@ -111,6 +113,7 @@ try {
       }
     }
     if(receipt.outcome==="criticalFailure"){
+      assert(await page.locator(".ratingMeter.lossResult").first().isVisible());
       assert(shooting.includes(receipt.lossKey));
       assert.equal(receipt.setback.kind,"strain");
       assert.equal(receipt.setback.amount,4);
