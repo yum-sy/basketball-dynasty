@@ -11,7 +11,7 @@ import {advanceBracket,assemble,beginPlayoffs,finishRound,generated,grant,poolFo
 import {rotationSlots,rosterAssignments,autoAssignments,setRosterPlan} from './roster-plan.js';
 import {coachPlan} from './ai.js';
 import {openMatch,possession,prepareInstruction} from './match.js';
-import {clamp,luxuryTax,positions,random,rules,salaryFor,initialContractYears,releaseCost,shuffle} from './rules.js';
+import {clamp,luxuryTax,positions,random,rules,salaryFor,initialContractYears,shuffle} from './rules.js';
 export {luxuryTax,salaryFor,initialContractYears,rules,ranking};
 const check=(condition,message)=>{if(!condition)throw new Error(message);};
 const findPlayer=(s,id)=>{const p=s.roster.find(x=>x.id===id);check(p,'선수를 선택하세요.');return p;};
@@ -167,16 +167,20 @@ function drawPlayers(s,o){
   check(result.length===count,'유효한 선수가 부족합니다.');
   s.coins-=cost;s.pending=result;
 }
+function removeFromRoster(s,p){
+  s.roster.splice(s.roster.indexOf(p),1);
+  if(s.tactics.focusId===p.id)delete s.tactics.focusId;
+}
 function sign(s,o){
   const index=o.index??0;check(Number.isInteger(index)&&index>=0&&index<s.pending.length,'영입 결과를 선택하세요.');
   const p=s.pending[index],owned=s.roster.find(x=>x.identityId===p.identityId),action=o.action??'sign';
   if(action==='sign'){
     check(!owned,'이미 같은 선수가 있습니다.');
     const newcomer=snapshot(p,s,initialContractYears(p.version));
-    if(s.mode==='career')check(s.money>=newcomer.salary,'계약을 보장할 운영 자금이 부족합니다.');
+    if(s.mode==='career' && s.phase==='offseason')newcomer.contractStartSeason=s.season+1;
     if(s.roster.length>=12){
       const release=findPlayer(s,o.releaseId);
-      s.roster.splice(s.roster.indexOf(release),1);
+      removeFromRoster(s,release);
     }
     s.roster.push(newcomer);onSigning(s,newcomer);
   }else if(action==='star'){
@@ -246,6 +250,7 @@ function newSeason(s){
   s.seasonRecords={};s.season++;s.phase='regular';s.champion=null;s.event=null;
   const survivors=[];
   for(const p of s.roster){
+    if(p.contractStartSeason===s.season){survivors.push(p);continue;}
     p.age++;if(random(s)<retirementRisk(p)){
       const entry={id:p.identityId,name:p.name,age:p.age,year:s.season,road:'retired'};
       s.retired.push(entry);
@@ -353,8 +358,7 @@ export function command(state,type,o={}){
     case 'emergency':emergency(s,o.pos);break;
     case 'release':{
       career(s);const p=findPlayer(s,o.id);
-      s.money-=releaseCost(p);s.roster=s.roster.filter(x=>x.id!==p.id);
-      if(s.tactics.focusId===p.id)delete s.tactics.focusId;
+      removeFromRoster(s,p);
       break;
     }
     case 'coach':{
@@ -427,7 +431,7 @@ export function command(state,type,o={}){
       s.facility=s.buildings.training;s.staff=s.coaches.head;break;
     }
     case 'renew':{
-      career(s);const p=findPlayer(s,o.id);const years=o.years??2;check(Number.isInteger(years)&&years>=1&&years<=4&&p.years===1,'만료 예정 계약만 1~4시즌 연장할 수 있습니다.');
+      career(s);const p=findPlayer(s,o.id);const years=o.years??2;check(Number.isInteger(years)&&years>=1&&years<=4&&p.years===1&&!(p.contractStartSeason>s.season),'만료 예정 계약만 1~4시즌 연장할 수 있습니다.');
       // A renewal takes effect after the current season's salary has been settled.
       check(s.phase==='offseason','재계약은 오프시즌에 가능합니다.');p.salary=salaryFor(p.ovr);p.years=years+1;break;
     }

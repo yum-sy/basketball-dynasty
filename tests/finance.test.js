@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createGame,command} from '../src/game.js';
-import {currentTax,planClub} from '../src/finance.js';
+import {players} from '../src/data.js';
+import {bookGame,gameCostChange,currentTax,planClub} from '../src/finance.js';
 test('career ledger reconciles cash and separates the market from fan approval',()=>{
   let s=createGame('career','ATL',88);
   for(let i=0;i<5;i++)s=command(s,'emergency');
@@ -18,4 +19,30 @@ test('a distressed AI franchise cuts its budget while remaining in the league',(
   s.aiAccounts={BOS:{cash:-150}};
   assert.equal(planClub(s,'BOS',[{salary:45,ovr:80,age:32}]).strategy,'recovery');
   assert(s.aiAccounts.BOS.budget<150);
+});
+
+test('only the roster for each game is charged, including taxed playoff payroll',()=>{
+  const s=createGame('career','ATL',12);
+  s.roster=[{salary:145,ovr:75}];
+  bookGame(s,true);
+  const marginal=gameCostChange(s,20);
+  s.roster=[{salary:165,ovr:75}];
+  bookGame(s,false);
+  const close=(actual,expected)=>assert(Math.abs(actual-expected)<1e-9);
+  close(s.finance.salary,-(145+165)/29);
+  close(s.finance.tax,-22.5/29);
+  close(marginal,(20+22.5)/29);
+  bookGame(s,false,true);
+  close(s.finance.postseason,-(165+22.5)/29);
+  close(s.finance.salary,-(145+165)/29);
+});
+test('an offseason veteran signing reaches the next opening day on a one-year deal',()=>{
+  const s=createGame('career','ATL',12);
+  s.phase='offseason';s.pending=[players.find(p=>p.version==='VETERAN')];
+  const signed=command(s,'sign');
+  const veteran=signed.roster[0];
+  assert.throws(()=>command(signed,'renew',{id:veteran.id,years:4}));
+  const next=command(JSON.parse(JSON.stringify(signed)),'nextSeason');
+  assert.equal(next.roster.find(p=>p.id===veteran.id).years,1);
+  assert.equal(next.finance.salary??0,0);
 });

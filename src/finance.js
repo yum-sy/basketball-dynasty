@@ -4,6 +4,14 @@ export function currentTax(s,payroll){
   const multiplier=(s.taxStreak??0)>=economy.repeaterSeasons?economy.repeaterMultiplier:1;
   return luxuryTax(payroll)*multiplier;
 }
+export function gamePayroll(s,annual=s.roster.reduce((sum,p)=>sum+p.salary,0)){
+  return {salary:annual/29,tax:currentTax(s,annual)/29};
+}
+export function gameCostChange(s,annualChange){
+  const annual=s.roster.reduce((sum,p)=>sum+p.salary,0);
+  const before=gamePayroll(s,annual),after=gamePayroll(s,annual+annualChange);
+  return after.salary+after.tax-before.salary-before.tax;
+}
 export function fanMetrics(s){
   return {
     market:s.fanbase??economy.baseMarket,
@@ -13,14 +21,15 @@ export function fanMetrics(s){
   };
 }
 export function bookGame(s,won,playoffs=false){
-  const fans=fanMetrics(s),annual=s.roster.reduce((n,p)=>n+p.salary,0);
+  const fans=fanMetrics(s),charges=gamePayroll(s);
   const cash={
     tickets:s.home?economy.ticketFloor+economy.ticketFacility*s.buildings.stadium+economy.ticketMarket*fans.market+economy.ticketSatisfaction*fans.satisfaction:0,
     merchandise:economy.merchandise+economy.merchMarket*fans.market+economy.merchStar*fans.stars,
     broadcast:economy.broadcast,
     sponsor:economy.sponsor+economy.sponsorPrestige*fans.prestige+(s.money<0&&Object.values(s.coachProfiles??{}).includes('crisis')?economy.crisisSponsor:0),
     performance:playoffs?(won?3:1):won?economy.winBonus:0,
-    salary:playoffs?0:-annual/29,tax:playoffs?0:-currentTax(s,annual)/29
+    salary:playoffs?0:-charges.salary,tax:playoffs?0:-charges.tax,
+    postseason:playoffs?-(charges.salary+charges.tax):0
   };
   s.finance??={};
   for(const [key,amount] of Object.entries(cash)){

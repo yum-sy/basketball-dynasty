@@ -30,7 +30,6 @@ export function shuffle(s,items) {
 }
 const initialTerms={ROOKIE:4,STANDARD:3,PRIME:2,VETERAN:1};
 export const initialContractYears=version=>initialTerms[version]??initialTerms.STANDARD;
-export const releaseCost=p=>Math.max(0,p.salary??0)*Math.max(0,p.years??0)*.5;
 export const salaryFor = ovr => rules.salaries.find(([min])=>ovr>=min)[1];
 export function luxuryTax(payroll) {
   let excess=Math.max(0,payroll-rules.cap), tax=0;
