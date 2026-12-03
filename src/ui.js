@@ -1341,10 +1341,41 @@ function freshTray(animate) {
 }
 function animateDraw() {
   if (!pending()) return;
-  freshTray(!reduced);
-  playSound("coin");
-  if (!reduced) playSound("capsule");
+  const tray=freshTray(false);
+  const grades=Object.keys(capsuleGrades);
+  const featured=state.pending.reduce((best,p,i)=>grades.indexOf(capsuleGrade(p))>grades.indexOf(capsuleGrade(state.pending[best]))?i:best,0);
+  tray.selected=tray.slots[featured];
+  tray.opened=[tray.selected];
+  rememberTray();
   render();
+  if(reduced || matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  const sheet=document.querySelector(".recruitDesk .scoutSheet");
+  if(!sheet)return;
+  const film=document.createElement("dialog");
+  film.className="drawFilm";
+  film.setAttribute("aria-label",scoutingText("캡슐 개봉","Capsule reveal"));
+  film.innerHTML='<div class="drawRig"><canvas class="drawCabinet"></canvas><i class="drawLever"></i><i class="drawCoin"></i></div>'+
+    '<div class="drawEgg"><canvas class="drawFace"></canvas><i class="capsuleHalf capTop"></i><i class="capsuleHalf capBottom"></i></div>'+
+    '<button type="button">'+scoutingText("건너뛰기","Skip")+'</button>';
+  sheet.append(film);
+  capsuleMachine(film.querySelector(".drawCabinet"),false);
+  portrait(film.querySelector(".drawFace"),state.pending[featured].identityId,"#337d67");
+  film.showModal();
+  playSound("coin");
+  const timers=[];
+  const later=(fn,ms)=>timers.push(setTimeout(()=>{if(film.isConnected)fn();},ms));
+  const finish=()=>{
+    timers.forEach(clearTimeout);
+    film.close();
+    film.remove();
+    sheet.querySelector(".scoutPaper").animate([{opacity:0,transform:"perspective(600px) rotateX(-65deg) scale(.82)"},{opacity:1,transform:"none"}],{duration:360,easing:"ease-out"});
+  };
+  film.querySelector("button").onclick=finish;
+  film.oncancel=e=>{e.preventDefault();finish();};
+  later(()=>playSound("lever"),580);
+  later(()=>playSound("capsule"),1080);
+  later(()=>playSound("reveal"),2190);
+  later(finish,2880);
 }
 function openCapsule(index, all = false) {
   const tray = currentTray(),
@@ -1353,7 +1384,7 @@ function openCapsule(index, all = false) {
   const first = !tray.opened.includes(slot);
   tray.opened = all ? [...tray.slots] : [...new Set([...tray.opened, slot])];
   tray.selected = slot;
-  tray.animate = first && !all && !reduced;
+  tray.animate = false;
   rememberTray();
   if (first || all) playSound("reveal");
   render();
@@ -2149,7 +2180,7 @@ async function click(a) {
         revealState.slots.splice(index, 1);
         if (pending()) {
           revealState.selected=revealState.slots[Math.min(index,revealState.slots.length-1)];
-          revealState.animate=!revealState.opened.includes(revealState.selected)&&!reduced;
+          revealState.animate=false;
           if(!revealState.opened.includes(revealState.selected))revealState.opened.push(revealState.selected);
           rememberTray();
         } else {
