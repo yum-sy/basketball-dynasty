@@ -65,6 +65,9 @@ try {
   assert((await page.locator("#dialogbody tbody tr").count()) > 0);
   await dismiss();
   await click("draw", '[data-count="10"]');
+  await page.locator(".drawFilm[open] .drawEgg").waitFor();
+  await page.locator(".drawFilm").waitFor({state:"detached"});
+  assert.equal(await page.locator(".recruitTray .traySlot").count(),10);
   await click("reveal", '[data-index="3"]');
   await click("revealAll");
   assert.equal(await page.locator(".scoutSheet").count(),1);

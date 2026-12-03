@@ -1,4 +1,6 @@
 import test from 'node:test';
+import {attributes} from '../data/balance.js';
+import {trainingBalance} from '../data/training-balance.js';
 import assert from 'node:assert/strict';
 import {command,createGame,previewTraining} from '../src/game.js';
 import {assemble} from '../src/league.js';
@@ -521,4 +523,9 @@ test('Successful shooting can additionally develop movement, conditioning and wo
     }
   }
   assert.deepEqual([...observed].sort(),['insideScoring','offBallMovement','speed','stamina','strength','workEthic'].sort());
+});
+
+test('Every player rating except potential has a career training path',()=>{
+  const reachable=new Set([...Object.values(specialistDrills).flat(),...Object.values(trainingBalance.related).flat(),...trainingBalance.common]);
+  assert.deepEqual([...reachable].sort(),attributes.filter(key=>key!=='potential').sort());
 });

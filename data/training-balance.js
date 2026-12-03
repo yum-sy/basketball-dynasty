@@ -17,7 +17,7 @@ export const trainingBalance={
     playmaking:['workEthic','ballHandling'],
     defense:['defensiveRebound','strength'],
     rebounding:['block','strength','vertical'],
-    physical:['driving','interiorDefense']
+    physical:['driving','interiorDefense','durability','recovery','immunity']
   },
   common:['strength','stamina','speed','workEthic'],
   relatedChance:.30,commonChance:.15,
