@@ -190,10 +190,12 @@ body:not(.in-game):has(.entrance) main{margin:0 auto 10px;width:min(1120px,96vw)
 .entryArt img{width:100%;height:auto;display:block;image-rendering:pixelated}
 .entryLever{position:absolute;left:50%;top:75%;width:11%;height:9%;min-height:30px;min-width:40px;transform:translate(-50%,-50%);padding:0;border:0;background:transparent;box-shadow:none}
 .entryLever:hover,.entryLever:active:not(:disabled){background:transparent;box-shadow:none;transform:translate(-50%,-50%)}
-.entryLever i{display:block;width:75%;height:35%;background:#ffad56;border:3px solid #46291e;border-radius:4px;box-shadow:inset 0 3px #ffe0a0,2px 3px #281e1c}
-.entrance.turning .entryLever i{animation:entryCrank .55s ease-in-out both}
+.entryLever .crankArm{position:absolute;left:50%;top:50%;width:64%;height:18%;box-sizing:border-box;transform-origin:0 50%;transform:translateY(-50%) rotate(-32deg);border:2px solid #183337;background:#b9cbb4;box-shadow:inset 0 2px #fff1c1,1px 2px #182e32}
+.crankArm::before{content:"";position:absolute;left:0;top:50%;width:28%;aspect-ratio:1;transform:translate(-50%,-50%);background:#ffdb8c;border:2px solid #1b3231}
+.crankGrip{position:absolute;right:-14%;top:50%;width:44%;aspect-ratio:1;transform:translateY(-50%);background:#e87535;border:3px solid #372d2a;box-shadow:inset 2px 2px #ffcc76,2px 2px #253735;border-radius:25%}
+.entrance.turning .entryLever .crankArm{animation:entryCrank .55s ease-in-out both}
 .entrance.turning{animation:entryOut .65s ease-in both;pointer-events:none}
-@keyframes entryCrank{to{transform:rotate(270deg)}}
+@keyframes entryCrank{from{transform:translateY(-50%) rotate(-32deg)}to{transform:translateY(-50%) rotate(298deg)}}
 @keyframes entryOut{0%,65%{opacity:1}100%{opacity:0}}
 @media(max-width:700px){
  .hero.entrance{grid-template-columns:1fr}
@@ -203,9 +205,9 @@ body:not(.in-game):has(.entrance) main{margin:0 auto 10px;width:min(1120px,96vw)
  .entryArt{grid-row:1}
  .entryClub,.entryLinks{font-size:11px}.entryStart{margin:0}.entryChoices .mode{min-height:29px}
 }
-@media(prefers-reduced-motion:reduce){.entrance.turning,.entrance.turning .entryLever i{animation:none}}
-body.reduced .entrance.turning,body.reduced .entrance.turning .entryLever i{animation:none}
-.entryLever{left:49.8%;top:83.4%}
+@media(prefers-reduced-motion:reduce){.entrance.turning,.entrance.turning .entryLever .crankArm{animation:none}}
+body.reduced .entrance.turning,body.reduced .entrance.turning .entryLever .crankArm{animation:none}
+.entryLever{left:41.47%;top:77.25%}
 @media(max-width:700px){
  .entryArt{overflow:hidden;aspect-ratio:1.15;max-height:60dvh;width:100%}
  .entryArt img{height:100%;object-fit:cover}
@@ -213,4 +215,9 @@ body.reduced .entrance.turning,body.reduced .entrance.turning .entryLever i{anim
 .entrance .entryChoices .mode{font-size:13px;line-height:1.25}
 @media(max-width:700px){
  .entryChoices{grid-column:1/-1}.entryLinks{grid-column:1/-1}
+}
+.machineStage{position:relative;aspect-ratio:3/2}
+@media(max-width:700px){
+ .entryArt .machineStage{height:100%;width:auto;position:absolute;left:50%;transform:translateX(-50%)}
+ .entryArt .machineStage img{width:100%;height:100%;object-fit:fill}
 }

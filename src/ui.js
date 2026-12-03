@@ -324,7 +324,7 @@ function homeTitle() {
     ${btn('enterClub',ko?(club?'레버 돌려 이어하기':'레버 돌려 시작'):(club?'Turn to resume':'Turn to start'),'entryStart primary')}
     <div class="entryChoices">${cards}</div>
     <div class="entryLinks">${btn('allrecords','시즌 기록 보기','compact')}${saved.filter(other=>other.mode!==mode).map(other=>btn('continue',h(teamLabel(other.team))+' · '+(ko?'이어하기':'Resume'),'compact','data-mode="'+other.mode+'"')).join('')}</div>
-    </div><div class="entryArt"><img src="${import.meta.env.BASE_URL}capsule-cover.webp" alt="${ko?'농구공 모양 머신 속에 담긴 선수 캡슐':'Player capsules inside a basketball-shaped machine'}"><button type="button" class="entryLever" data-act="enterClub" aria-label="${ko?'레버 돌리기':'Turn the lever'}"><i aria-hidden="true"></i></button></div></section>`;
+    </div><div class="entryArt"><div class="machineStage"><img src="${import.meta.env.BASE_URL}capsule-cover.webp" alt="${ko?'농구공 모양 머신 속에 담긴 선수 캡슐':'Player capsules inside a basketball-shaped machine'}"><button type="button" class="entryLever" data-act="enterClub" aria-label="${ko?'레버 돌리기':'Turn the lever'}"><i class="crankArm" aria-hidden="true"><b class="crankGrip"></b></i></button></div></div></section>`;
 }
 function choose(m) {
   const s = saves[m];
