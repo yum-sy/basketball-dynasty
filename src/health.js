@@ -170,14 +170,16 @@ export function recoverySession(p, s, days = 1) {
   p.stress = Math.max(0, (p.stress ?? 20) - 4);
   updateCondition(p);
 }
-export function trainingLoad(p, s, intensity, rollInjury = true) {
+export function trainingLoad(p, s, intensity, rollInjury = true, fatigueRelief = 0, strain = false) {
   const h = health(p, s);
   p.fatigue = clamp(p.fatigue + Math.round(9 * intensity), 0, 100);
   p.stress = clamp((p.stress ?? 20) + intensity * 2, 0, 100);
   if (intensity > 1 && p.fatigue > 55) {
     h.residualDurability = Math.max(Math.min(15, h.baseDurability), h.residualDurability - 0.11);
-    if (rollInjury && random(s) < 0.007) incident(p, s, 'minor');
+    if (rollInjury && random(s) < 0.007) strain=true;
   }
+  if (rollInjury && strain) incident(p, s, 'minor');
+  p.fatigue = Math.max(0, p.fatigue - fatigueRelief);
   updateCondition(p);
 }
 export function ageHealth(p, s, days) {

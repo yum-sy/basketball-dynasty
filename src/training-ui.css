@@ -32,3 +32,47 @@
  .trainingBoard .trainingCompare th,.trainingBoard .trainingCompare td {padding:3px 4px}
  .trainingOdds {font-size:12px}
 }
+.ratingMeter {position:relative;display:block;isolation:isolate;height:8px;width:100%;background:#e3dfca;box-shadow:inset 0 0 0 1px #b4ab8e}
+.ratingMeter i {position:absolute;inset:0 auto 0 0}
+.ratingMeter .ratingRoom,.ratingLegend .roomKey {background:repeating-linear-gradient(135deg,#b8c9ad 0 2px,#f4edcf 2px 4px)}
+.ratingMeter .ratingRoom {width:var(--limit)}
+.ratingMeter .ratingFill,.ratingLegend .currentKey {background:#397567}
+.ratingMeter .ratingFill {width:var(--rating)}
+.ratingMeter::after {content:"";position:absolute;inset:0;background:repeating-linear-gradient(to right,transparent 0 calc(10% - 1px),#fff1d8bb calc(10% - 1px) 10%)}
+.ratingMeter .ratingLimit {left:clamp(0px,calc(var(--limit) - 1px),calc(100% - 2px));width:2px;z-index:1;background:#54402c}
+.ratingLegend {display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;margin:4px 0;color:#3e4d40;font-size:12px}
+.ratingLegend span {display:inline-flex;align-items:center;gap:4px}
+.ratingLegend i {width:12px;height:7px;border:1px solid #63735f}
+.ratingLegend .limitKey {width:2px;height:9px;background:#54402c;border:0}
+.trainingBoard .trainingCompare .skillTrack td {padding:0 4px 3px}
+.trainingOdds .trainingCriticalRisk {flex-basis:100%;color:#773e24}
+.trainingOdds[data-outcome=criticalFailure] {border-left:4px solid #973e33;background:#f1d7ba}
+.trainingOdds[data-outcome=criticalFailure] [role=status],.trainingLoss {color:#833828}
+.playerRatingGrid {display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:7px 14px;margin:.4rem 0}
+.playerRatingGrid>div {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:2px 4px;font-size:.85rem}
+.playerRatingGrid .ratingMeter {grid-column:1/-1}
+.trainingBoard .field:has(#trainingFocus) {grid-column:1/-1;display:grid;grid-template-columns:minmax(104px,.88fr) minmax(0,1.35fr);align-items:center;gap:4px}
+.trainingCompare {white-space:normal}
+@media(max-width:700px){
+ .game-page:has(>.trainingBoard){display:flex;flex-direction:column}
+ .game-page .trainingBoard {display:flex;flex-direction:column;max-height:100%;min-height:0;width:100%;box-sizing:border-box}
+ .trainingBoard>* {flex:none}
+ .trainingBoard .trainingReadout {flex:0 1 auto;min-height:70px}
+}
+.trainingOdds.loadComparison {display:block;border:0;padding:0}
+.loadComparison table {width:100%;white-space:normal;font-variant-numeric:tabular-nums;font-size:13px;line-height:1.15}
+.loadComparison th,.loadComparison td {padding:2px 3px;text-align:right}
+.loadComparison tr>:first-child {text-align:left}
+.loadComparison thead {background:#304b46;color:#fff4d0}
+.loadComparison tbody tr:last-child {background:#e4d6b7;font-weight:bold}
+.trainingMastery {margin:3px 0;padding:2px 4px;border-left:3px solid #688373;color:#324b42;font-size:12px;line-height:1.25}
+.trainingMastery[data-earned=true] {border-color:#a57528;background:#f1db9e;color:#513e1f}
+@media(max-width:700px){
+ .trainingBoard:has(.trainingMastery) .trainingSelectors {gap:2px}
+ .game-page .trainingBoard:has(.trainingMastery) .trainingSelectors .field {font-size:13px;line-height:1.1;margin:1px 0}
+}
+.trainingGroup .trainingGrowthRule {margin:0;text-align:left}
+.trainingGroup .trainingGrowthRule summary {padding:0}
+.trainingGroup .trainingGrowthRule>div {margin:4px 0;font-weight:normal;line-height:1.35}
+.trainingGroup .trainingGrowthRule p {margin-top:4px}
+.trainingOdds .trainingLoss {overflow-wrap:anywhere}

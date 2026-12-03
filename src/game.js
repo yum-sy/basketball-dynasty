@@ -187,6 +187,7 @@ function sign(s,o){
   }else if(action==='replace'){
     check(owned,'교체할 기존 선수가 없습니다.');
     const preserved={age:owned.age,fatigue:owned.fatigue,injury:owned.injury,health:owned.health,stress:owned.stress??20,sharpness:owned.sharpness??75,chemistry:owned.chemistry??20,growth:owned.growth,stars:owned.stars,copies:owned.copies,trainedAt:owned.trainedAt,specialization:owned.specialization??{},morale:owned.morale??65,condition:owned.condition??100};
+    if(owned.trainingMastery)preserved.trainingMastery=owned.trainingMastery;
     if(s.mode==='career')Object.assign(preserved,{salary:owned.salary,years:owned.years});
     const slot=rotationSlots.find(key=>s.rotationPlan?.[key]===owned.id);
     Object.assign(owned,snapshot(p,s),preserved,{baseAttributes:p.attributes});refresh(owned,s.mode);onSigning(s,owned);

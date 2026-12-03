@@ -49,6 +49,7 @@ try {
     const selected = await page.locator(".scoutPlayer h3").textContent();
     await page.locator(".scoutDetails > summary").click();
     assert.equal(await page.locator(".scoutGroup").count(),6);
+    assert.equal(await page.locator(".scoutGroup .ratingMeter").count(),24);
     assert.equal(await page.locator(".scoutGroup h4 ~ *").count(),25);
     assert(await page.locator(".scoutDetails").evaluate(el=>el.scrollHeight>el.clientHeight));
     await page.reload();

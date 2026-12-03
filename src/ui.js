@@ -3,6 +3,8 @@ import "./roster-ui.css";
 import {rotationSlots,rosterAssignments,autoAssignments,roleMinutes} from "./roster-plan.js";
 import {matchBalance} from "../data/match-balance.js";
 import "./gacha.css";
+import {ratingMeter,ratingLegend} from "./rating-meter.js";
+import {attributeCeiling} from "./training-caps.js";
 import {renderTraining,updateTraining,completedTraining} from "./training-ui.js";
 import {watchLabels,watchDescriptions,planClip,moment,progressAt,timeAt,matchKey} from "./watch-playback.js";
 import {getLanguage,setLanguage,localize,translateTree} from "./i18n.js";
@@ -903,15 +905,18 @@ function playerDetail(id) {
       (v) => v.id === (p?.sourceSeasonId ?? p?.sourceId),
     );
   if (!p) return;
+  const entries=Object.entries(p.currentAttributes??p.attributes??source?.attributes??{});
+  const ratings=isCareer() && entries.length
+    ? ratingLegend()+'<div class="playerRatingGrid">'+entries.map(([key,value])=>{
+      const cap=attributeCeiling(p,key), meter=key==="potential"?"":ratingMeter(value,cap);
+      return '<div><span>'+h(localize(attrNames[key]??key))+'</span><b>'+num(value)+(meter?' / '+num(cap):'')+'</b>'+meter+'</div>';
+    }).join('')+'</div>'
+    : entries.map(([key,value])=>list(attrNames[key]??key,num(value))).join("");
   $("modal").setAttribute("aria-labelledby", "dialogtitle");
   modal(
     p.name,
     `<div class="player"><canvas data-person="${h(p.identityId)}"></canvas><b>${h(p.pos)} · OVR ${num(p.ovr)} · ${num(p.stars)}★</b></div>${list("역할", rotationLabel(playerSlot(rosterAssignments(state),p.id)))}${btn("lineup",rosterText("역할 변경","Change role"),"compact",`data-id="${h(id)}"`)}${list("컨디션 / 사기", num(p.condition ?? 100) + " / " + num(p.morale ?? 65)) + list("연령 / 잠재력", num(p.age) + "세 / " + num(p.potential))}${list("시즌 버전", versionName[p.version ?? source?.version] ?? "생성 선수")}${list("피로 / 부상", num(p.fatigue) + " / " + num(p.injury) + "경기")}${p.legendary ? list("명예의 전당", p.passive?.name ?? p.passive ?? "헌액") : ""}${isCareer() ? list("연봉 / 계약", num(p.salary) + " M / " + num(p.years) + "년") : ""}${p.styles?.length ? list("플레이 스타일", p.styles.join(", ")) : ""}${p.awards?.length ? list("수상", p.awards.join(", ")) : ""}${list("성장", num(p.growth))}<details><summary>선수 능력치</summary>${
-      Object.entries(
-        p.currentAttributes ?? p.attributes ?? source?.attributes ?? {},
-      )
-        .map(([k, v]) => list(attrNames[k] ?? k, num(v)))
-        .join("") || "<p>개별 능력치 기록이 없습니다.</p>"
+      ratings || "<p>개별 능력치 기록이 없습니다.</p>"
     }</details>${evidenceDetails(p)}${healthDetails(p)}${isCareer() && !state.match ? btn("releaseEdit", "선수 방출", "danger", `data-id="${h(p.id)}"`) : ""}${isCareer() && state.phase === "offseason" && p.years === 1 ? field("재계약 기간", "renewYears", select(["1", "2", "3", "4"], "2")) + btn("renew", "재계약", "primary", `data-id="${h(p.id)}"`) : ""}`,
   );
 }
@@ -1484,9 +1489,15 @@ function results(tray) {
     scoutingGroups[1][2],scoutingGroups[2][2],scoutingGroups[3][2],scoutingGroups[4][2]
   ].map(keys=>best(keys)[0]).filter(Boolean);
   const stats=headline.map(key=>`<div class="scoutStat"><span>${h(localize(attrNames[key]))}</span><b>${num(ratings[key])}</b><i aria-hidden="true"><em style="width:${Math.min(100,Math.max(0,ratings[key]))}%"></em></i></div>`).join("");
+  const detailRating=key=>{
+    const value=ratings[key];
+    if(!isCareer() || key==="potential")return list(attrNames[key],num(value));
+    const cap=attributeCeiling(p,key);
+    return `<div class="scoutRatingRow"><span>${h(localize(attrNames[key]))}</span><b>${num(value)} / ${num(cap)}</b>${ratingMeter(value,cap)}</div>`;
+  };
   const details='<details class="scoutDetails"><summary>'+
-    scoutingText("상세 능력치","Detailed ratings")+" · "+Object.keys(ratings).length+"</summary>"+
-    scoutingGroups.map(([ko,en,keys])=>`<section class="scoutGroup"><h4>${scoutingText(ko,en)}</h4>${keys.filter(k=>Number.isFinite(ratings[k])).map(k=>list(attrNames[k],num(ratings[k]))).join("")}</section>`).join("")+
+    scoutingText("상세 능력치","Detailed ratings")+" · "+Object.keys(ratings).length+"</summary>"+(isCareer()?ratingLegend():"")+
+    scoutingGroups.map(([ko,en,keys])=>`<section class="scoutGroup"><h4>${scoutingText(ko,en)}</h4>${keys.filter(k=>Number.isFinite(ratings[k])).map(detailRating).join("")}</section>`).join("")+
     list("나이 / 신장", num(p.age)+" / "+num(p.height)+" cm")+
     (p.styles?.length?list("플레이 스타일",p.styles.map(k=>localize(k)).join(", ")):"")+
     (p.awards?.length?list("수상",p.awards.map(k=>localize(k)).join(", ")):"")+
@@ -1993,7 +2004,7 @@ async function click(a) {
     return;
   }
   if (act === "train" || act === "teamtrain") {
-    if(await apply("train",{id,team:act==="teamtrain",category:read("category"),intensity:read("intensity","normal")},false)){
+    if(await apply("train",{id,team:act==="teamtrain",category:read("category"),focusKey:read("trainingFocus")||null,intensity:read("intensity","normal")},false)){
       completedTraining();
       render();
     }
@@ -2240,7 +2251,7 @@ document.addEventListener("change", async (e) => {
       $("main").querySelectorAll("details").forEach((node,i)=>node.open=!!expanded[i]);
       settings();translateTree(document.documentElement);document.querySelector('[name="language"]:checked').focus();return;
     }
-    if(page==="training" && ["trainingScope","trainingPlayer","trainingResultPlayer","category","intensity"].includes(el.id)){
+    if(page==="training" && ["trainingScope","trainingPlayer","trainingResultPlayer","trainingFocus","category","intensity"].includes(el.id)){
       updateTraining(el.id,el.value);
       render();
       $(el.id)?.focus({preventScroll:true});
