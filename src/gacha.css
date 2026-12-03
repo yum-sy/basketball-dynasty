@@ -502,3 +502,7 @@
 .swapSummary .compact{min-height:27px;padding:1px 5px}
 .swapTable{width:100%;white-space:normal;text-align:left;font-variant-numeric:tabular-nums}
 .swapTable thead th{position:sticky;top:0;background:var(--panel)}
+.recruitBudget{display:grid;grid-template-columns:auto auto;gap:1px 9px;justify-content:space-between;flex:1 0 100%;padding:2px 5px;border-left:3px solid #70866f;background:#e7ead6;font-size:12px;line-height:1.25;font-variant-numeric:tabular-nums}
+.recruitBudget span:nth-child(even){text-align:right}
+.recruitBudget.budgetTight{border-color:#a45135}
+.recruitBudget>small{grid-column:1/-1;color:#873d2c;font-size:11px}

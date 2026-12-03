@@ -9,7 +9,7 @@ import {renderTraining,updateTraining,completedTraining} from "./training-ui.js"
 import {watchLabels,watchDescriptions,planClip,moment,progressAt,timeAt,matchKey} from "./watch-playback.js";
 import {getLanguage,setLanguage,localize,translateTree} from "./i18n.js";
 import { playerNameMatches } from "./game-locale.js";
-import { currentTax, fanMetrics, gameCostChange } from "./finance.js";
+import { currentTax, fanMetrics, gameCostChange, recruitmentBudget } from "./finance.js";
 import {
   modeName,
   phaseName,
@@ -1494,14 +1494,24 @@ function pendingMachine(tray) {
   );
 }
 
+function budgetPreview(annualChange){
+  const {perGame,min,max,shortTotal,longTotal}=recruitmentBudget(state,annualChange);
+  const games=min===max?num(min):num(min)+'–'+num(max);
+  const label=state.phase==='playoffs'?scoutingText('PO 잔여','PO left'):scoutingText('정규 잔여','Regular left');
+  const amount=v=>num(Math.abs(v));
+  const direction=perGame>0?scoutingText('추가 지출','Added cost'):perGame<0?scoutingText('절감','Savings'):scoutingText('변동 없음','No change');
+  const total=amount(shortTotal)+(min!==max && perGame!==0?'–'+amount(longTotal):'');
+  const caution=longTotal>Math.max(0,state.money)?' budgetTight':'';
+  return '<div class="recruitBudget'+caution+'"><span><b>'+direction+'</b> · '+scoutingText('사치세 포함','incl. tax')+'</span><span>'+scoutingText('보유 자금','Cash')+' '+num(state.money)+' M</span>'+
+    '<span>'+scoutingText('경기당','Per game')+' <b>'+amount(perGame)+' M</b></span><span>'+label+' '+games+scoutingText('경기',' games')+' <b>'+total+' M</b></span>'+(caution?'<small>'+scoutingText('추가 지출이 현재 자금을 넘을 수 있음','Added cost may exceed cash on hand')+'</small>':'')+'</div>';
+}
 function swapSummary(incoming,outgoing,index){
   if(!incoming || !outgoing)return '';
   const score=p=>num(p.ovr)+(isCareer()?' / '+num(p.potential??p.attributes?.potential):'');
   const salaryChange=isCareer()?salaryFor(incoming.ovr)-outgoing.salary:0;
-  const nextCost=isCareer()?gameCostChange(state,salaryChange):0;
   return '<span>'+scoutingText('종합','OVR')+(isCareer()?scoutingText(' / 잠재력',' / POT'):'')+' · '+score(outgoing)+' → <b>'+score(incoming)+'</b></span>'+
     btn('scoutCompare',scoutingText('능력 비교','Compare skills'),'compact','data-index="'+index+'"')+
-    (isCareer()?'<small>'+scoutingText('교체 무료 · 연봉 총액 변화','Free swap · annual payroll change')+' '+(salaryChange>0?'+':'')+num(salaryChange)+' M · '+scoutingText('경기당(세금 포함)','Per game incl. tax')+' '+(nextCost>0?'+':'')+num(nextCost)+' M</small>':'');
+    (isCareer()?budgetPreview(salaryChange):'');
 }
 function showSwapComparison(incoming,outgoing){
   if(!incoming || !outgoing)return;
@@ -1553,7 +1563,7 @@ function results(tray) {
   const controls =
     (!owned && isCareer()
       ? '<div class="recruitContract"><b>'+scoutingText('첫 계약','Initial contract')+'</b> '+scoutingText(initialContractYears(p.version)+'년',initialContractYears(p.version)+' yr')+
-        ' · '+scoutingText('연봉 ','Annual salary ')+num(salaryFor(p.ovr))+' M'+(state.roster.length<12?' · '+scoutingText('경기당(세금 포함)','Per game incl. tax')+' +'+num(gameCostChange(state,salaryFor(p.ovr)))+' M':'')+'</div>'
+        ' · '+scoutingText('연봉 ','Annual salary ')+num(salaryFor(p.ovr))+' M</div>'+(state.roster.length<12?budgetPreview(salaryFor(p.ovr)):'')
       : "") +
     (!owned && state.roster.length >= 12
       ? field(scoutingText("교체할 선수","Player to swap"), "release" + i, releaseOptions)+'<div class="swapSummary" data-swap-summary>'+swapSummary(p,state.roster[0],i)+'</div>'

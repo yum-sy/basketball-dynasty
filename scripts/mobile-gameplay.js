@@ -51,6 +51,7 @@ try {
     assert.match(await representative.locator(".inspectValues").innerText(),/\d/);
     await controlFits('[data-choice="sign"]');
     await representative.locator("summary").click();
+    assert(await page.locator(".recruitBudget").isVisible());
     const selected = await page.locator(".scoutPlayer h3").textContent();
     await page.locator(".scoutDetails > summary").click();
     assert.equal(await page.locator(".scoutGroup").count(),6);
@@ -75,6 +76,7 @@ try {
     await release.waitFor();
     assert(await page.locator('.scoutHonor').count()>0);
     await release.selectOption({index:1});
+    assert(await page.locator("[data-swap-summary] .recruitBudget").isVisible());
     await controlFits('[data-choice="sign"]');
     await act('scoutCompare').click();
     assert.equal(await page.locator('.swapTable tbody tr').count(),27);

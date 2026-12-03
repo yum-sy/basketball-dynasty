@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createGame,command} from '../src/game.js';
 import {players} from '../src/data.js';
-import {bookGame,gameCostChange,currentTax,planClub} from '../src/finance.js';
+import {bookGame,recruitmentBudget,gameCostChange,currentTax,planClub} from '../src/finance.js';
 test('career ledger reconciles cash and separates the market from fan approval',()=>{
   let s=createGame('career','ATL',88);
   for(let i=0;i<5;i++)s=command(s,'emergency');
@@ -45,4 +45,17 @@ test('an offseason veteran signing reaches the next opening day on a one-year de
   const next=command(JSON.parse(JSON.stringify(signed)),'nextSeason');
   assert.equal(next.roster.find(p=>p.id===veteran.id).years,1);
   assert.equal(next.finance.salary??0,0);
+});
+
+test('scouting budget scales unrounded tax-inclusive changes by remaining games',()=>{
+  const s=createGame('career','ATL',8);
+  s.games=10;s.roster=[{salary:165}];s.taxStreak=2;
+  const saving=recruitmentBudget(s,-20);
+  assert.equal(saving.max,19);
+  assert(Math.abs(saving.longTotal+(20+22.5*1.25)*19/29)<1e-9);
+  s.phase='playoffs';s.playoffs={round:2,series:[{a:'BOS',b:'ATL',aw:1,bw:0}]};
+  const playoff=recruitmentBudget(s,10);
+  assert.deepEqual([playoff.min,playoff.max],[1,10]);
+  s.phase='offseason';
+  assert.equal(recruitmentBudget(s,10).longTotal,0);
 });
