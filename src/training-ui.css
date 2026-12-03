@@ -101,3 +101,9 @@
 }
 @keyframes trainingRatingChange{from{width:var(--before)}to{width:var(--rating)}}
 .trainingCompare .relatedGain{display:block;color:#25614d;font-size:11px;line-height:1.15}
+.teamOutcomeList{min-height:0;overflow:auto;overscroll-behavior:contain}
+.trainingBoard .teamOutcomeList{flex:0 1 auto}
+.teamOutcome h3{margin:5px 0 3px;padding:2px 5px;border-left:3px solid #397567;font-size:14px}
+.teamOutcome.great h3{border-color:#ac721b}.teamOutcome.setback h3{border-color:#983e2c}
+.teamOutcome>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
+.teamOutcome button{min-width:0;text-align:left;overflow-wrap:anywhere}
