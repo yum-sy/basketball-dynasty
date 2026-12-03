@@ -21,5 +21,5 @@ export function inspectRating(label,meter,values,annotation=''){
 }
 export function ratingLegend(forecast=false,risk=false){
   const ko=getLanguage()==='ko';
-  return `<span class="ratingLegend"><span><i class="currentKey"></i>${ko?'현재':'Current'}</span><span><i class="roomKey"></i>${ko?'성장 여지':'Room to grow'}</span><span><i class="limitKey"></i>${ko?'한계':'Cap'}</span>${forecast?`<span><i class="gainKey"></i>${ko?'성장 지점':'Gain'}</span>`:''}${risk?`<span><i class="lossKey"></i>${ko?'대실패 지점':'Setback'}</span>`:''}</span>`;
+  return `<span class="ratingLegend"><span><i class="currentKey"></i>${ko?'현재':'Current'}</span><span><i class="roomKey"></i>${ko?'성장 한계':'Potential'}</span>${forecast?`<span><i class="gainKey"></i>${ko?'성장 지점':'Gain'}</span>`:''}${risk?`<span><i class="lossKey"></i>${ko?'대실패 지점':'Setback'}</span>`:''}</span>`;
 }

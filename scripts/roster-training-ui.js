@@ -40,6 +40,10 @@ try {
     await page.locator(".rosterPlayer").first().waitFor();
     assert.equal(await page.locator(".rosterPlayer").count(),12);
     await page.locator(".rosterPlayer").first().click();
+    const profileBars=page.locator(".profileBars .ratingMeter");
+    assert.equal(await profileBars.count(),4);
+    assert(await profileBars.first().isVisible());
+    assert.equal(await profileBars.first().evaluate(el=>getComputedStyle(el,"::after").content),"none");
     await page.locator("details:has(.playerRatingGrid) > summary").click();
     assert(await page.locator(".playerRatingGrid .ratingMeter").count()>=24);
     await assertFits();

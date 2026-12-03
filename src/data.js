@@ -1,4 +1,5 @@
 import profile from './profile.js';
+import {clubNames} from '../data/original-names.js';
 import {generateHistory} from '../data/original-history.js';
 import { attributes, positions, teams, positionWeights, gachaBalance as balance } from '../data/balance.js';
 export { attributes, positions, teams };
@@ -24,13 +25,11 @@ const labels = {
   rookie:'신인왕',sixthAward:'식스맨상',improved:'기량발전상',allDefense:'올 디펜시브',dpoy:'올해의 수비수',finalsMVP:'파이널 MVP',mvp:'정규시즌 MVP',hof:'명예의 전당'
 };
 function originalLeague() {
-  const first = 'Eli Jonah Theo Jules Finn Ari Mateo Owen Leon Kai Elias Jalen Milo Noah Ilya Hugo Omar Remy Simon Luca'.split(' ');
-  const last = 'Mercer Vale Linden Park Reyes Ward Costa Silva Hale Lang Moore Webb Brooks Novak Ellis Flynn Stone Hayes Kim Wells Cruz Ford Young Marin Cole Pierce Quinn Baker Clark Moss'.split(' ');
   const result=[];
   for (const [teamIndex, team] of teams.entries()) {
     for (let slot=0;slot<15;slot++) {
       const n=teamIndex*15+slot, pos=positions[slot%5], identityId='orig-'+n;
-      const name=first[n%first.length]+' '+last[Math.floor(n/first.length)];
+      const name=clubNames[team][slot].en;
       const peak=58+(n*17%32), height=179+4*(slot%5)+n%13;
       const awards=[];
       const specialties=[

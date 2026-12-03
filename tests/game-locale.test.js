@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import test from 'node:test';
 import {filterCatalog,players,teams} from '../src/data.js';
-import {translateGame,translateNamesInText} from '../src/game-locale.js';
+import {playerNameMatches,translateGame,translateNamesInText} from '../src/game-locale.js';
 import {attrNames,cities,modeName,phaseName,screens,tacticLabels,versionName} from '../src/ko.js';
 
 const hangul=/[가-힣]/u;
@@ -47,6 +47,21 @@ test('original catalog names display in Korean and can be searched by the same c
     assert.equal(p.name,before);
   }
 });
+test('all public identities have distinct bilingual names and old saves and searches still resolve',()=>{
+  const publicPlayers=players.filter(p=>p.identityId.startsWith('orig-'));
+  const en=new Set(publicPlayers.map(p=>p.name));
+  assert.equal(en.size,450);
+  assert.equal(new Set([...en].map(name=>translateGame(name,'ko'))).size,450);
+  for(const old of ['Eli Mercer','일라이 머서']){
+    assert.equal(translateGame(old,'en'),'Tray Yunn');
+    assert.equal(translateGame(old,'ko'),'트레이 연');
+    assert.equal(translateNamesInText('★ '+old+' (PG)','en'),'★ Tray Yunn (PG)');
+    assert(playerNameMatches('Tray Yunn',old));
+    assert(playerNameMatches(old,'트레이'));
+  }
+  assert(playerNameMatches('Mikel Jorden','조든'));
+  assert(playerNameMatches('Mikel Jorden','MIKEL'));
+});
 test('saved match commentary resolves names and basketball actions together',async()=>{
   const src=await readFile(new URL('../src/match.js',import.meta.url),'utf8');
   const actions=[...src.match(/const messages\s*=\s*\{([\s\S]+?)\n\};/)[1].matchAll(/'([^']+)'/g)].map(m=>m[1]);
@@ -57,7 +72,7 @@ test('saved match commentary resolves names and basketball actions together',asy
     assert.ok(!hangul.test(en),log);assert.ok(en.startsWith('Kim Do-hyeon · '));assert.ok(en.endsWith(' +2'));
   }
   assert.equal(translateGame('임시 SG · 야투 성공 +3','en'),'Reserve SG · Field goal made +3');
-  assert.equal(translateGame('Eli Mercer · Field goal made +2','ko'),'일라이 머서 · 야투 성공 +2');
+  assert.equal(translateGame('Eli Mercer · Field goal made +2','ko'),'트레이 연 · 야투 성공 +2');
   assert.equal(translateGame('한 경기 40득점','en'),'40 points in one game');
   assert.equal(translateGame('Five Out 25승','en'),'25 wins with Five Out');
   assert.equal(translateGame('시즌 20승','en'),'20 wins in a season');
@@ -65,7 +80,7 @@ test('saved match commentary resolves names and basketball actions together',asy
 
 test('captions localize embedded names and franchises while preserving unknown names and identifiers',()=>{
   assert.equal(translateNamesInText('Selected 김도현 for 보스턴 (소식)','en'),'Selected Kim Do-hyeon for Boston (소식)');
-  assert.equal(translateNamesInText('Kim Do-hyeon / Boston / Eli Mercer','ko'),'김도현 / 보스턴 / 일라이 머서');
+  assert.equal(translateNamesInText('Kim Do-hyeon / Boston / Eli Mercer','ko'),'김도현 / 보스턴 / 트레이 연');
   assert.equal(translateNamesInText('임시 PG, 이준 and 피닉스.','en'),'Reserve PG, Lee Jun and Phoenix.');
   assert.equal(translateNamesInText('[BOS] 박민수 → ATL','en'),'[Boston] Park Min-su → Atlanta');
   assert.equal(translateNamesInText('role_BOS / h-ATL-23 / 홍길동','en'),'role_BOS / h-ATL-23 / 홍길동');

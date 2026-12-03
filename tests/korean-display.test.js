@@ -32,7 +32,7 @@ test("Korean units retain amount, sign and particles; team labels remain distinc
     ["훈련 시설 · Lv.8","훈련 시설 · 8단계"],["205cm 이상","205센티미터 이상"],
     ["농구 IQ","경기 이해도"],["해당 구단 버전의 MVP를 영입","해당 구단 버전의 최우수선수를 영입"],
     ["로스앤젤레스 C","로스앤젤레스 씨팀"],["로스앤젤레스 L","로스앤젤레스 엘팀"],
-    ["Pick and Roll 100승","픽 앤 롤 100승"],["Eli Mercer · PG · OVR 77","일라이 머서 · 포인트가드 · 종합 능력치 77"],
+    ["Pick and Roll 100승","픽 앤 롤 100승"],["Eli Mercer · PG · OVR 77","트레이 연 · 포인트가드 · 종합 능력치 77"],
     ["McCloud","McCloud"],
   ])assert.equal(koreanDisplay(source),expected);
 });
