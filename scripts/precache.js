@@ -7,7 +7,7 @@ async function walk(directory) {
   for (const entry of await readdir(directory,{withFileTypes:true})) {
     const path = join(directory,entry.name);
     if (entry.isDirectory()) paths.push(...await walk(path));
-    else if (entry.name !== 'sw.js') paths.push(path);
+    else if (!['sw.js','version.json'].includes(entry.name)) paths.push(path);
   }
   return paths.sort();
 }
@@ -16,6 +16,10 @@ const paths = await walk(output);
 const hash = createHash('sha256');
 for (const path of paths) hash.update(path).update(await readFile(path));
 const version = hash.digest('hex').slice(0,16);
+const htmlPath = join(output,'index.html');
+const html = await readFile(htmlPath,'utf8');
+await writeFile(htmlPath,html.replace('</head>', '<meta name="game-version" content="'+version+'"></head>'));
+await writeFile(join(output,'version.json'),JSON.stringify({version}));
 const assets = paths.map(path => './' + path.slice(output.length+1).split(sep).join('/'));
 for (const required of ['index.html','manifest.webmanifest','icon-192.png','icon-512.png','offline.js']) {
   if (!assets.includes('./'+required)) throw Error('Missing offline asset '+required);

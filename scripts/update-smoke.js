@@ -14,6 +14,8 @@ const server=createServer(async(req,res)=>{
   if(!url.pathname.startsWith(mount)||!file.startsWith(root+sep)){res.writeHead(404).end();return;}
   try{
     let payload=await readFile(file);
+    if(name==='version.json')payload=Buffer.from(JSON.stringify({version:release}));
+    if(name==='index.html')payload=Buffer.from(payload.toString().replace(/name="game-version" content="[^"]+"/,'name="game-version" content="'+release+'"'));
     if(name==='sw.js')payload=Buffer.from(payload.toString().replace("const cacheName = prefix + '","const cacheName = prefix + '"+release+"-"));
     if(name==='index.html')payload=Buffer.from(payload.toString().replace('<head>','<head><meta name="test-release" content="'+release+'">'));
     res.writeHead(200,{'Content-Type':contentTypes[extname(file)]??'application/octet-stream','Cache-Control':'no-cache'}).end(payload);
@@ -36,13 +38,21 @@ try{
     await staleTab.goto(origin+"?settings");
     await staleTab.locator(".hero").waitFor();
     await staleTab.locator(".language-switch").waitFor();
+    const title=await ctx.newPage();
+    await title.goto(origin);
+    for(const [width,height] of [[360,640],[640,360],[1180,820]]){
+      await title.setViewportSize({width,height});
+      for(const selector of ["#checkUpdate",".entryLever",".entryStart"]){
+        const rect=await title.locator(selector).boundingBox();
+        assert(rect && rect.x>=0 && rect.y>=0 && rect.y+rect.height<=height && rect.x+rect.width<=width,selector+" at "+width+"x"+height);
+      }
+    }
+    await title.locator("#checkUpdate").click();
+    await title.locator("#toast").filter({hasText:/최신|up to date/i}).waitFor();
     release=next;
-    await page.evaluate(async()=>{
-      const reg=await navigator.serviceWorker.ready;
-      const changed=new Promise(resolve=>navigator.serviceWorker.addEventListener("controllerchange",resolve,{once:true}));
-      await reg.update();
-      await changed;
-    });
+    await title.locator("#checkUpdate").click();
+    await title.waitForFunction(next=>document.querySelector('meta[name=test-release]')?.content===next,next);
+    await title.close();
     assert.equal(await page.locator('meta[name=test-release]').getAttribute('content'),previous);
     await page.locator('[data-act="skip"]').waitFor();
     await staleTab.locator('.language-switch').waitFor();

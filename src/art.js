@@ -466,44 +466,71 @@ export function badge(canvas, kind) {
     box(c, 8, 28, 16, 2, outline);
   }
 }
-export function capsuleMachine(canvas, open = false) {
+// A molded thumb turn with a raised diagonal ridge on an ivory disk.
+function drawDial(c) {
+  ellipse(c, 12, 12, 11, 11, "#203b40");
+  ellipse(c, 12, 12, 9, 9, "#bd9656");
+  ellipse(c, 12, 12, 8, 8, "#ebe0bd");
+  for (let row = 0; row < 14; row++) {
+    const x = 14 - Math.floor(row * 0.6);
+    box(c, x, 5 + row, 5, 1, "#927d60");
+    box(c, x, 4 + row, 4, 1, "#cfbe99");
+    box(c, x, 4 + row, 2, 1, "#fff5d4");
+  }
+}
+
+export function capsuleDial(canvas) {
+  canvas.width = canvas.height = 25;
+  drawDial(canvas.getContext("2d"));
+}
+
+export function capsuleMachine(canvas, open = false, animatedLever = false) {
   canvas.width = 64;
   canvas.height = 78;
   const c = canvas.getContext("2d");
-  box(c, 12, 4, 39, 4, "#d48652");
-  box(c, 8, 8, 47, 3, "#f1ad73");
-  box(c, 10, 11, 43, 30, "#8daea1");
-  box(c, 13, 13, 37, 28, "#b6cfc0");
-  for (const [x, y, color] of [
-    [18, 32, "#527b66"],
-    [27, 34, "#e5ab60"],
-    [36, 31, "#a65967"],
-    [46, 34, "#a98a5b"],
-    [22, 24, "#6993a0"],
-    [32, 24, "#e6a451"],
-    [41, 22, "#7182a3"],
+  const ink = "#253c3b";
+  ellipse(c, 32, 25, 24, 23, ink);
+  ellipse(c, 32, 25, 23, 22, "#bb622f");
+  for (let y = -20; y <= 20; y += 2) {
+    const edge = Math.round(22 * Math.sqrt(1 - (y / 22) ** 2));
+    for (const side of [-1, 1]) {
+      box(c, 32 + side * edge, 25 + y, 1, 1, "#f6ad59");
+    }
+  }
+  ellipse(c, 32, 25, 19, 21, ink);
+  ellipse(c, 32, 25, 18, 20, "#91b5a8");
+  for (const [x,y,color] of [
+    [17,24,"#c58359"], [26,20,"#6888a5"], [36,21,"#b86968"],
+    [46,24,"#d39a54"], [20,32,"#588a79"], [31,29,"#ba8955"],
+    [42,32,"#7189a2"], [27,39,"#a76e78"], [36,38,"#dfaa59"],
   ]) {
-    ellipse(c, x, y, 5, 5, color);
-    box(c, x - 4, y, 9, 2, "#efdeb8");
-    box(c, x - 3, y - 3, 2, 1, "#fff2d9");
+    ellipse(c,x,y,5,5,ink);
+    ellipse(c,x,y,4,4,color);
+    box(c,x-2,y-3,3,3,"#efd0a0");
+    box(c,x-4,y+1,9,1,"#e6d8ae");
   }
-  box(c, 14, 15, 2, 9, "#ecedcc");
-  box(c, 18, 13, 8, 1, "#ecedcc");
-  box(c, 8, 41, 47, 3, "#eb975d");
-  box(c, 10, 44, 43, 26, "#bd6544");
-  box(c, 13, 45, 37, 23, "#dc8053");
-  box(c, 14, 48, 11, 7, "#38473b");
-  box(c, 16, 50, 7, 1, "#f5c28c");
-  ellipse(c, 40, 52, 7, 7, "#964d3a");
-  ellipse(c, 40, 51, 5, 5, "#c0c4af");
-  box(c, 36, 51, 9, 2, "#66786b");
-  box(c, 17, 60, 15, 8, "#824737");
-  box(c, 19, 62, 11, 6, "#354538");
-  box(c, 8, 70, 47, 3, "#eb975d");
-  box(c, 11, 73, 6, 2, "#975c42");
-  box(c, 47, 73, 6, 2, "#975c42");
+  box(c, 16, 17, 2, 7, "#e6eed7");
+  box(c, 22, 2, 21, 3, ink);
+  box(c, 26, 1, 13, 2, "#e6ab6b");
+  box(c, 17, 45, 31, 30, ink);
+  box(c, 19, 47, 27, 26, "#ca500f");
+  box(c, 20, 49, 2, 23, "#f4873a");
+  box(c, 43, 49, 3, 23, "#92390f");
+  box(c, 19, 47, 27, 2, "#c7bca8");
+  box(c, 19, 73, 27, 1, "#c7bca8");
+  box(c, 20, 52, 5, 2, ink);
+  if (!animatedLever) {
+    c.save();
+    c.translate(24, 48);
+    c.scale(0.68, 0.68);
+    drawDial(c);
+    c.restore();
+  }
+  box(c, 24, 64, 17, 8, "#918975");
+  box(c, 26, 65, 13, 6, ink);
   if (open) {
-    ellipse(c, 25, 66, 4, 4, "#f1b961");
-    box(c, 22, 65, 7, 2, "#ebe9c8");
+    ellipse(c, 32, 69, 4, 3, "#e6a35c");
+    box(c, 29, 69, 7, 1, "#eee4bd");
   }
+  box(c, 24, 71, 17, 2, "#c28457");
 }
