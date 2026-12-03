@@ -176,11 +176,6 @@ function sign(s,o){
     if(s.mode==='career')check(s.money>=newcomer.salary,'계약을 보장할 운영 자금이 부족합니다.');
     if(s.roster.length>=12){
       const release=findPlayer(s,o.releaseId);
-      if(s.mode==='career'){
-        const cost=releaseCost(release);
-        check(s.money-cost>=newcomer.salary,'계약을 보장할 운영 자금이 부족합니다.');
-        s.money-=cost;
-      }
       s.roster.splice(s.roster.indexOf(release),1);
     }
     s.roster.push(newcomer);onSigning(s,newcomer);
