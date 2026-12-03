@@ -36,7 +36,7 @@ import { franchiseMilestones } from "./milestones.js";
 import { specialOptions } from "./special.js";
 import { load, save, exportSave, importSave } from "./storage.js";
 import { playSound, getVolume, setVolume } from "./audio.js";
-import { arena, portrait, badge, capsuleMachine } from "./art.js";
+import { arena, portrait, badge, capsuleDial, capsuleMachine } from "./art.js";
 
 function periodLabel(quarter) {
   const korean = getLanguage() === "ko";
@@ -284,6 +284,7 @@ function broadcastCall(event,progress,previous){
   return localize(actor)+" · "+localize(cue);
 }
 function art(root){
+  root.querySelectorAll(".crankArm").forEach(capsuleDial);
   for(const canvas of courts.keys())if(!canvas.isConnected){courtObserver.unobserve(canvas);courts.delete(canvas);}
   root.querySelectorAll("canvas[data-arena]").forEach(canvas=>{
     const view={visible:true,dirty:true,painted:-Infinity,camera:{}};
@@ -324,7 +325,7 @@ function homeTitle() {
     ${btn('enterClub',ko?(club?'레버 돌려 이어하기':'레버 돌려 시작'):(club?'Turn to resume':'Turn to start'),'entryStart primary')}
     <div class="entryChoices">${cards}</div>
     <div class="entryLinks">${btn('allrecords','시즌 기록 보기','compact')}${saved.filter(other=>other.mode!==mode).map(other=>btn('continue',h(teamLabel(other.team))+' · '+(ko?'이어하기':'Resume'),'compact','data-mode="'+other.mode+'"')).join('')}</div>
-    </div><div class="entryArt"><div class="machineStage"><img src="${import.meta.env.BASE_URL}capsule-cover.webp" alt="${ko?'농구공 모양 머신 속에 담긴 선수 캡슐':'Player capsules inside a basketball-shaped machine'}"><button type="button" class="entryLever" data-act="enterClub" aria-label="${ko?'레버 돌리기':'Turn the lever'}"><i class="crankArm" aria-hidden="true"><b class="crankGrip"></b></i></button></div></div></section>`;
+    </div><div class="entryArt"><div class="machineStage"><img src="${import.meta.env.BASE_URL}capsule-cover.webp" alt="${ko?'농구공 모양 머신 속에 담긴 선수 캡슐':'Player capsules inside a basketball-shaped machine'}"><button type="button" class="entryLever" data-act="enterClub" aria-label="${ko?'레버 돌리기':'Turn the lever'}"><canvas class="crankArm" aria-hidden="true"></canvas></button></div></div></section>`;
 }
 function choose(m) {
   const s = saves[m];
@@ -377,6 +378,7 @@ function render() {
   main.dataset.screen = state ? page : "title";
   main.dataset.mode = state?.mode ?? "";
   if (!state) {
+    $("checkUpdate").textContent = rosterText("↻ 최신 버전 확인","↻ Check for updates");
     $("main").innerHTML = homeTitle();
     translateTree($("main"));
     art($("main"));
@@ -418,7 +420,7 @@ function dashboard() {
 
   const standard = !pending() && !state.reward && !["offseason","ended"].includes(state.phase);
   const season = isCareer() ? seasonLabel(state.season) : "도전 시즌";
-  const gameCard = standard ? `<div class="fixture-info"><span class="fixture-round">${h(fixture())}</span><div class="fixture-teams"><b>${h(teamLabel(state.team))}</b><small>vs</small><b>${h(teamLabel(state.opponent))}</b></div><div class="fixture-actions">${btn("openmatch",state.match?"경기 이어보기":"경기 시작 →","primary",'data-autoplay="true"')}${link("tactics","전술 설정")}</div>${scoutInfo()}</div><canvas class="fixture-art" data-arena="preview" aria-label="다음 경기 코트"></canvas>` : matchPanel();
+  const gameCard = standard ? `<div class="fixture-info"><span class="fixture-round">${h(fixture())}</span><div class="fixture-teams"><small>${rosterText("상대","Opponent")}</small><b>${h(teamLabel(state.match?.opponent ?? state.opponent))}</b></div><div class="fixture-actions">${btn("openmatch",state.match?"경기 이어보기":"경기 시작 →","primary",'data-autoplay="true"')}${link("tactics","전술 설정")}</div>${scoutInfo()}</div><canvas class="fixture-art" data-arena="preview" aria-label="다음 경기 코트"></canvas>` : matchPanel();
   return `<div class="office"><section class="fixture ${standard?"regular-fixture":"panel"}"><h2>다음 경기</h2>${gameCard}</section><div class="office-stats">${metric("전적",state.wins+"승 "+state.losses+"패")}${metric("순위",ranking(state).indexOf(state.team)+1+" / 30")}${metric("진행 경기",state.games+" / "+cap)}</div><section class="office-notes"><h2>구단 현황</h2><div class="office-ledger">${list("시즌",season)}${isCareer()?list("운영 자금",num(state.money)+" M"):list("타워",num(state.floor??0)+" / 15")}${list("선수단",state.roster.length+"명")}${list("부상 선수",state.roster.filter(p=>p.injury>0).length+"명")}${themeNote}</div></section>${isCareer()?eventPanel():""}</div>`;
 
 }
@@ -530,13 +532,16 @@ function matchScreen() {
     );
   const currentClip=clip?.before===state?clip:null;
   const simple = !isCareer() && state.phase === "regular";
+  const reviewSide = tacticReview.includes(currentClip?.event.side) ? currentClip.event.side : tacticReview[0];
+  const reviewKey = reviewSide === 0 ? "offense" : "defense";
+  const reviewCue = reviewSide == null ? "" : tacticDescription(state.tactics[reviewKey]);
   const quickTactics = simple ? "" : `<div class="match-tactics">
     ${field("공격 전술", "quickOffense", select(rules.offense, state.tactics.offense, tacticLabels))}
     ${field("수비 전술", "quickDefense", select(rules.defense, state.tactics.defense, tacticLabels))}
     ${btn("timeout",rosterText("작전타임","Timeout")+" · "+num(m.timeouts[0]),"quickTimeout",m.timeouts[0]>0?"":"disabled")}
   </div>`;
   return `<section class="live-match" data-watch-mode="${watch}" data-watch-event="${m.events.length}" data-watch-quarter="${m.quarter}" data-watch-clock="${m.clock}" data-watch-progress="1"><div class="score"><div>${h(teamLabel(state.team))}<b>${num(m.score[0])}</b></div><div><small>${periodLabel(m.quarter)}</small><strong>${clockLabel(m.clock)}</strong></div><div>${h(teamLabel(m.opponent ?? state.opponent))}<b>${num(m.score[1])}</b></div></div>
-    <div class="match-floor"><canvas data-arena="match" class="court" aria-label="포제션별 경기 상황"></canvas>${quickTactics}</div>
+    <div class="match-floor"><canvas data-arena="match" class="court" aria-label="포제션별 경기 상황"></canvas>${quickTactics}${reviewCue ? `<div class="court-instruction" role="status"><b>${reviewSide === 0 ? rosterText("다음 공격","Next offense") : rosterText("다음 수비","Next defense")}</b> ${h(reviewCue)}</div>` : ""}</div>
     <div class="call" aria-live="off">${h(m.last?.text ?? "경기 시작을 기다립니다.")}</div>
     <div class="match-controls">${btn("play", !watching ? "▶ 관전" : "Ⅱ 일시정지", "primary")}${simple ? "" : btn("step", "다음 포제션")}${btn("watchOptions",watchLabels[watch],"watch-mode")}${btn("skip", "결과 보기")}</div>
     ${possessionPanel(currentClip ? {...m,ball:currentClip.event.side}:m)}
@@ -1418,11 +1423,12 @@ function animateDraw() {
   const film=document.createElement("dialog");
   film.className="drawFilm";
   film.setAttribute("aria-label",scoutingText("캡슐 개봉","Capsule reveal"));
-  film.innerHTML='<div class="drawRig"><canvas class="drawCabinet"></canvas><i class="drawLever"></i><i class="drawCoin"></i></div>'+
+  film.innerHTML='<div class="drawRig"><canvas class="drawCabinet"></canvas><canvas class="drawLever"></canvas><i class="drawCoin"></i></div>'+
     '<div class="drawEgg"><canvas class="drawFace"></canvas><i class="capsuleHalf capTop"></i><i class="capsuleHalf capBottom"></i></div>'+
     '<button type="button">'+scoutingText("건너뛰기","Skip")+'</button>';
   sheet.append(film);
-  capsuleMachine(film.querySelector(".drawCabinet"),false);
+  capsuleDial(film.querySelector(".drawLever"));
+  capsuleMachine(film.querySelector(".drawCabinet"),false,true);
   portrait(film.querySelector(".drawFace"),state.pending[featured].identityId,"#337d67");
   film.showModal();
   playSound("coin");
@@ -2396,6 +2402,50 @@ document.addEventListener("click", (e) => {
   const a = e.target.closest("[data-act]");
   if (a) click(a).catch((err) => toast(err.message));
 });
+$("checkUpdate").onclick = async () => {
+  const button = $("checkUpdate");
+  button.disabled = true;
+  const notify = (ko,en) => toast(rosterText(ko,en));
+  try {
+    const current = document.querySelector('meta[name="game-version"]')?.content;
+    if (!current) {
+      notify("개발 버전으로 실행 중입니다.","Running the development version.");
+      return;
+    }
+    button.textContent = rosterText("확인 중…","Checking…");
+    const response = await fetch("./version.json?t="+Date.now(), {cache:"no-store"});
+    if (!response.ok) throw Error("version");
+    const {version} = await response.json();
+    if (!version) throw Error("version");
+    if (version === current) {
+      notify("이미 최신 버전입니다.","You're up to date.");
+      return;
+    }
+    button.textContent = rosterText("업데이트 중…","Updating…");
+    const registration = await navigator.serviceWorker?.getRegistration();
+    if (registration) {
+      await registration.update();
+      const worker = registration.installing || registration.waiting || registration.active;
+      if (worker && worker.state !== "activated") {
+        await new Promise((resolve,reject) => {
+          const check = () => {
+            if (!["activated","redundant"].includes(worker.state)) return;
+            worker.removeEventListener("statechange",check);
+            if (worker.state === "activated") resolve(); else reject(Error("install"));
+          };
+          worker.addEventListener("statechange",check);
+          check();
+        });
+      }
+    }
+    if (!state) location.reload();
+  } catch {
+    notify("업데이트를 확인하지 못했습니다. 연결 후 다시 시도하세요.","Couldn't check for updates. Check your connection and try again.");
+  } finally {
+    button.disabled = false;
+    button.textContent = rosterText("↻ 최신 버전 확인","↻ Check for updates");
+  }
+};
 $("settings").onclick = settings;
 document.addEventListener("change", async (e) => {
   const el = e.target;
@@ -2441,7 +2491,6 @@ document.addEventListener("change", async (e) => {
         if(resume && request===pauseGeneration && page==="match" && !$("modal").open && !document.hidden){
           watching=true;startClip();
         }else render();
-        toast("전술을 적용했습니다.");
       }
       return;
     }
