@@ -53,6 +53,14 @@ export function renderTraining(state,{h,num,select,field,btn,panel}){
       field(text('훈련 종류','Drill'),'category',categoryOptions)+
       (recovery?'':field(text('훈련 강도','Intensity'),'intensity',select(Object.keys(loads),draft.intensity,labels(loads))))+'</div>';
   }
+  let drillGuide='';
+  if(!result && Object.hasOwn(specialistDrills,category)){
+    const primary=specialistDrills[category];
+    const related=[...new Set([...trainingBalance.related[category],...trainingBalance.common])].filter(key=>!primary.includes(key));
+    const names=keys=>keys.map(key=>h(localize(attrNames[key]))).join(' · ');
+    drillGuide='<dl class="drillGuide"><dt>'+text('주요 성장','Primary')+'</dt><dd>'+names(primary)+'</dd><dt>'+
+      text('동반 성장','Related')+'</dt><dd>'+names(related)+'</dd></dl>';
+  }
   const before=row?.before??athlete,after=row?.after??before;
   const statDrill=!recovery && category!=='tactics';
   const restriction=result?'':trainingRestriction(athlete,state,category);
@@ -218,5 +226,5 @@ export function renderTraining(state,{h,num,select,field,btn,panel}){
     actions=btn(team?'teamtrain':'train',team?text('팀 훈련','Train team')+' · '+count+'/'+state.roster.length:text('개인 훈련','Train player'),'primary',
       'data-id="'+h(athlete.id)+'" '+(!count || state.match || state.phase==='ended'?'disabled':''));
   }
-  return panel(text('선수 훈련','Training'),tabs+controls+status+badge+(showCaps?ratingLegend():'')+'<div class="trainingReadout">'+table+'</div><div class="trainingFoot">'+notes+actions+'</div>','trainingBoard');
+  return panel(text('선수 훈련','Training'),tabs+controls+drillGuide+status+badge+(showCaps?ratingLegend():'')+'<div class="trainingReadout">'+table+'</div><div class="trainingFoot">'+notes+actions+'</div>','trainingBoard');
 }
