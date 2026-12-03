@@ -78,7 +78,7 @@ test('inheritance projects reset growth on loss, carries stars, and increments a
   assert.equal(athlete.age,39);assert.equal(athlete.specialization.threePoint,14);
 });
 
-test('drawing and passing never raise cash, and recruit swaps are free while standalone release pays severance',()=>{
+test('drawing and passing never raise cash, and release and recruitment follow the same pay-as-you-play economics',()=>{
   let s=createGame('career','BOS',84);
   const cash=s.money,coins=s.coins;
   for(let batch=0;batch<3;batch++){
@@ -91,11 +91,13 @@ test('drawing and passing never raise cash, and recruit swaps are free while sta
   for(const p of unique.slice(0,12))s=command({...s,pending:[p]},'sign');
   assert.equal(s.money,cash);
   const outgoing=s.roster[0],incoming=unique[12];
-  const cost=outgoing.salary*outgoing.years*.5;
+  s.tactics.focusId=outgoing.id;
   s.pending=[incoming];
   const options={action:'sign',releaseId:outgoing.id};
-  assert.throws(()=>command({...s,money:0},'sign',options));
-  assert.equal(command({...s,pending:[]},'release',{id:outgoing.id}).money,cash-cost);
+  const released=command(s,'release',{id:outgoing.id});
+  assert.equal(released.money,cash);
+  assert.deepEqual(command(released,'sign'),command(s,'sign',options));
+  assert.equal(command({...s,money:0},'sign',options).money,0);
   const after=command(s,'sign',options);
   assert.equal(after.money,cash);
   assert.equal(after.roster.length,12);

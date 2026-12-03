@@ -9,8 +9,7 @@ import {renderTraining,updateTraining,completedTraining} from "./training-ui.js"
 import {watchLabels,watchDescriptions,planClip,moment,progressAt,timeAt,matchKey} from "./watch-playback.js";
 import {getLanguage,setLanguage,localize,translateTree} from "./i18n.js";
 import { playerNameMatches } from "./game-locale.js";
-import {releaseCost} from "./rules.js";
-import { currentTax, fanMetrics } from "./finance.js";
+import { currentTax, fanMetrics, gameCostChange } from "./finance.js";
 import {
   modeName,
   phaseName,
@@ -743,14 +742,14 @@ function emergencyEditor() {
 function releaseEditor(id) {
   const p = state.roster.find((v) => v.id === id);
   if (!p) return;
-  const amount = releaseCost(p);
+  const savings = -gameCostChange(state,-p.salary);
   modal(
     "선수 방출 확인",
     "<p><b>" +
       h(p.name) +
       "</b> 선수를 선수단에서 방출합니다.</p>" +
-      list(rosterText("방출 시 구단 지출","Club release expense"), "−"+num(amount) + " M") +
-      list("방출 후 운영 자금", num(state.money - amount) + " M") +
+      list(rosterText("방출 비용","Release fee"), "0 M") +
+      list(rosterText("다음 경기 절감액 · 세금 포함","Next-game savings incl. tax"), num(savings) + " M") +
       '<div class="actions space">' +
       btn("release", "방출 확정", "danger", 'data-id="' + h(id) + '"') +
       btn("player", "취소", "", 'data-id="' + h(id) + '"') +
@@ -923,7 +922,7 @@ function playerDetail(id) {
     p.name,
     `<div class="player"><canvas data-person="${h(p.identityId)}"></canvas><b>${h(p.pos)} · OVR ${num(p.ovr)} · ${num(p.stars)}★</b></div>${profile}<div class="playerRole"><b>${h(rotationLabel(playerSlot(rosterAssignments(state),p.id)))}</b>${btn("lineup",rosterText("역할 변경","Change role"),"compact",`data-id="${h(id)}"`)}</div><div class="playerVitals">${list("컨디션 / 사기", num(p.condition ?? 100) + " / " + num(p.morale ?? 65)) + list("연령 / 잠재력", num(p.age) + "세 / " + num(p.potential))}</div><details><summary>선수 능력치</summary>${
       ratings || "<p>개별 능력치 기록이 없습니다.</p>"
-    }</details><details><summary>${rosterText("선수 정보 · 경력","Player profile & career")}</summary>${list("시즌 버전", versionName[p.version ?? source?.version] ?? "생성 선수")}${list("피로 / 부상", num(p.fatigue) + " / " + num(p.injury) + "경기")}${p.legendary ? list("명예의 전당", p.passive?.name ?? p.passive ?? "헌액") : ""}${isCareer() ? list("연봉 / 계약", num(p.salary) + " M / " + num(p.years) + "년") : ""}${p.styles?.length ? list("플레이 스타일", p.styles.join(", ")) : ""}${p.awards?.length ? list("수상", p.awards.join(", ")) : ""}${list("성장", num(p.growth))}</details>${evidenceDetails(p)}${healthDetails(p)}${isCareer() && !state.match ? btn("releaseEdit", "선수 방출", "danger", `data-id="${h(p.id)}"`) : ""}${isCareer() && state.phase === "offseason" && p.years === 1 ? field("재계약 기간", "renewYears", select(["1", "2", "3", "4"], "2")) + btn("renew", "재계약", "primary", `data-id="${h(p.id)}"`) : ""}`,
+    }</details><details><summary>${rosterText("선수 정보 · 경력","Player profile & career")}</summary>${list("시즌 버전", versionName[p.version ?? source?.version] ?? "생성 선수")}${list("피로 / 부상", num(p.fatigue) + " / " + num(p.injury) + "경기")}${p.legendary ? list("명예의 전당", p.passive?.name ?? p.passive ?? "헌액") : ""}${isCareer() ? list("연봉 / 계약", num(p.salary) + " M / " + num(p.years) + "년") : ""}${p.styles?.length ? list("플레이 스타일", p.styles.join(", ")) : ""}${p.awards?.length ? list("수상", p.awards.join(", ")) : ""}${list("성장", num(p.growth))}</details>${evidenceDetails(p)}${healthDetails(p)}${isCareer() && !state.match ? btn("releaseEdit", "선수 방출", "danger", `data-id="${h(p.id)}"`) : ""}${isCareer() && state.phase === "offseason" && p.years === 1 && !(p.contractStartSeason>state.season) ? field("재계약 기간", "renewYears", select(["1", "2", "3", "4"], "2")) + btn("renew", "재계약", "primary", `data-id="${h(p.id)}"`) : ""}`,
   );
 }
 function targetMinutes(player,slot){
@@ -1066,6 +1065,7 @@ function financePanel() {
     performance: "성적 보상",
     salary: "연봉",
     tax: "사치세",
+    postseason: rosterText("플레이오프 급여·사치세","Playoff pay & tax"),
   };
   return panel(
     "시즌 수입·지출",
@@ -1498,9 +1498,10 @@ function swapSummary(incoming,outgoing,index){
   if(!incoming || !outgoing)return '';
   const score=p=>num(p.ovr)+(isCareer()?' / '+num(p.potential??p.attributes?.potential):'');
   const salaryChange=isCareer()?salaryFor(incoming.ovr)-outgoing.salary:0;
+  const nextCost=isCareer()?gameCostChange(state,salaryChange):0;
   return '<span>'+scoutingText('종합','OVR')+(isCareer()?scoutingText(' / 잠재력',' / POT'):'')+' · '+score(outgoing)+' → <b>'+score(incoming)+'</b></span>'+
     btn('scoutCompare',scoutingText('능력 비교','Compare skills'),'compact','data-index="'+index+'"')+
-    (isCareer()?'<small>'+scoutingText('교체 무료 · 연봉 총액 변화','Free swap · annual payroll change')+' '+(salaryChange>0?'+':'')+num(salaryChange)+' M</small>':'');
+    (isCareer()?'<small>'+scoutingText('교체 무료 · 연봉 총액 변화','Free swap · annual payroll change')+' '+(salaryChange>0?'+':'')+num(salaryChange)+' M · '+scoutingText('경기당(세금 포함)','Per game incl. tax')+' '+(nextCost>0?'+':'')+num(nextCost)+' M</small>':'');
 }
 function showSwapComparison(incoming,outgoing){
   if(!incoming || !outgoing)return;
@@ -1552,7 +1553,7 @@ function results(tray) {
   const controls =
     (!owned && isCareer()
       ? '<div class="recruitContract"><b>'+scoutingText('첫 계약','Initial contract')+'</b> '+scoutingText(initialContractYears(p.version)+'년',initialContractYears(p.version)+' yr')+
-        ' · '+scoutingText('연봉 ','Annual salary ')+num(salaryFor(p.ovr))+' M</div>'
+        ' · '+scoutingText('연봉 ','Annual salary ')+num(salaryFor(p.ovr))+' M'+(state.roster.length<12?' · '+scoutingText('경기당(세금 포함)','Per game incl. tax')+' +'+num(gameCostChange(state,salaryFor(p.ovr)))+' M':'')+'</div>'
       : "") +
     (!owned && state.roster.length >= 12
       ? field(scoutingText("교체할 선수","Player to swap"), "release" + i, releaseOptions)+'<div class="swapSummary" data-swap-summary>'+swapSummary(p,state.roster[0],i)+'</div>'
