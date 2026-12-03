@@ -58,6 +58,16 @@ try {
     await page.locator("#modal").waitFor({state:"hidden"});
     assert.equal((await saved()).rotationPlan.sixth,sixth);
     await page.goto(server.resolvedUrls.local[0]+"#career/training");
+    for(const category of ["physical","handling","shooting","rebounding","defense","playmaking"]){
+      await page.selectOption("#category",category);
+      const guide=page.locator(".drillGuide");
+      assert.equal(await guide.locator("dd").count(),2);
+      assert.doesNotMatch(await guide.innerText(),/%/);
+      if(category==="physical")assert.match(await guide.innerText(),lang==="ko"?/면역력/:/Immunity/i);
+      await page.selectOption("#intensity","high");
+      assert(await action("train").evaluate(el=>el.getBoundingClientRect().bottom<=document.querySelector(".game-page").getBoundingClientRect().bottom+1));
+      await assertFits();
+    }
     await page.locator("#category").selectOption("shooting");
     await page.selectOption("#intensity","high");
     await assertFits();
