@@ -28,6 +28,8 @@ export function shuffle(s,items) {
   for(let i=a.length-1;i>0;i--){const j=Math.floor(random(s)*(i+1)); [a[i],a[j]]=[a[j],a[i]];}
   return a;
 }
+const initialTerms={ROOKIE:4,STANDARD:3,PRIME:2,VETERAN:1};
+export const initialContractYears=version=>initialTerms[version]??initialTerms.STANDARD;
 export const salaryFor = ovr => rules.salaries.find(([min])=>ovr>=min)[1];
 export function luxuryTax(payroll) {
   let excess=Math.max(0,payroll-rules.cap), tax=0;

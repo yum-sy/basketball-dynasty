@@ -11,8 +11,8 @@ import {advanceBracket,assemble,beginPlayoffs,finishRound,generated,grant,poolFo
 import {rotationSlots,rosterAssignments,autoAssignments,setRosterPlan} from './roster-plan.js';
 import {coachPlan} from './ai.js';
 import {openMatch,possession,prepareInstruction} from './match.js';
-import {clamp,luxuryTax,positions,random,rules,salaryFor,shuffle} from './rules.js';
-export {luxuryTax,salaryFor,rules,ranking};
+import {clamp,luxuryTax,positions,random,rules,salaryFor,initialContractYears,shuffle} from './rules.js';
+export {luxuryTax,salaryFor,initialContractYears,rules,ranking};
 const check=(condition,message)=>{if(!condition)throw new Error(message);};
 const findPlayer=(s,id)=>{const p=s.roster.find(x=>x.id===id);check(p,'선수를 선택하세요.');return p;};
 const career=s=>check(s.mode==='career','커리어 전용 기능입니다.');
@@ -172,8 +172,7 @@ function sign(s,o){
   const p=s.pending[index],owned=s.roster.find(x=>x.identityId===p.identityId),action=o.action??'sign';
   if(action==='sign'){
     check(!owned,'이미 같은 선수가 있습니다.');
-    const years=o.years??1;check(Number.isInteger(years)&&years>=1&&years<=4,'계약 기간은 1~4시즌입니다.');
-    const newcomer=snapshot(p,s,years);
+    const newcomer=snapshot(p,s,initialContractYears(p.version));
     if(s.mode==='career')check(s.money>=newcomer.salary,'계약을 보장할 운영 자금이 부족합니다.');
     if(s.roster.length>=12){
       const release=findPlayer(s,o.releaseId);
