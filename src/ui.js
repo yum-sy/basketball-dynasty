@@ -24,6 +24,7 @@ import {
   command,
   ranking,
   salaryFor,
+  initialContractYears,
   rules,
   recruitmentOptions,
   inheritancePreview,
@@ -1408,7 +1409,7 @@ function capsuleGrade(p){
   return p.ovr>=60?"bench":"common";
 }
 function capsuleStage(p){
-  return p.version==="STANDARD"?scoutingText("일반 시즌","Standard season"):localize(versionName[p.version]??p.version);
+  return p.version==="STANDARD"?scoutingText("주전","Starter"):localize(versionName[p.version]??p.version);
 }
 const scoutingGroups=[
   ["득점","Scoring",data.attributes.slice(0,6)],
@@ -1545,11 +1546,8 @@ function results(tray) {
   ]);
   const controls =
     (!owned && isCareer()
-      ? field(
-          "연봉 " + num(salaryFor(p.ovr)) + " M · 계약 기간",
-          "years" + i,
-          select(["1", "2", "3", "4"], "1"),
-        )
+      ? '<div class="recruitContract"><b>'+scoutingText('첫 계약','Initial contract')+'</b> '+scoutingText(initialContractYears(p.version)+'년',initialContractYears(p.version)+' yr')+
+        ' · '+scoutingText('연봉 ','Annual salary ')+num(salaryFor(p.ovr))+' M</div>'
       : "") +
     (!owned && state.roster.length >= 12
       ? field("영입 시 방출할 선수", "release" + i, releaseOptions)
@@ -1618,7 +1616,7 @@ function results(tray) {
 function gachaScreen() {
   if (pending()) {
     const tray=currentTray();
-    return '<section class="panel recruitDesk" data-remaining="'+pending()+'">'+pendingMachine(tray)+results(tray)+'</section>';
+    return '<section class="panel recruitDesk" data-remaining="'+pending()+'"><div class="recruitSelection">'+pendingMachine(tray)+'</div>'+results(tray)+'</section>';
   }
   if (!isCareer())
     return panel(
@@ -2169,7 +2167,6 @@ async function click(a) {
         {
           index,
           action: choice,
-          years: Number(read("years" + index, "1")),
           releaseId: read("release" + index),
           targetId: read("target" + index),
         },

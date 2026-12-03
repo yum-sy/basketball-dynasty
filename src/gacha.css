@@ -470,3 +470,14 @@
   .recruitDesk .scoutPaper{padding:5px}
   .recruitDesk .scoutTrayHint{margin:0}
 }
+.recruitContract{display:flex;align-items:baseline;gap:var(--ui-gap);font-size:.85rem;line-height:1.35}
+.recruitSelection,.recruitDesk .scoutSheet{min-width:0}
+.recruitDesk .scoutActions button{min-height:var(--ui-control)}
+@media(min-width:760px){
+ .game-page .recruitDesk{width:100%;max-width:1080px;display:grid;grid-template-columns:minmax(215px,1fr) minmax(0,2.35fr);gap:var(--ui-inset);align-items:start}
+ .recruitSelection .trayHead,.recruitSelection .trayFoot{flex-wrap:wrap}
+ .recruitSelection .recruitTray{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--ui-gap)}
+ .recruitSelection .traySlot{min-height:var(--ui-control)}
+ .recruitDesk .scoutSheet{margin:0}
+ .recruitDesk .scoutStats{grid-template-columns:repeat(3,minmax(0,1fr))}
+}

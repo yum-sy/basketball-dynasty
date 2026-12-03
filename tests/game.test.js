@@ -33,12 +33,16 @@ test('draw transaction, signing, duplicate improvement and preserved age',()=>{
   const versions=new Map();
   for(const season of players)versions.set(season.identityId,(versions.get(season.identityId)??0)+1);
   const candidate=players.find(season=>versions.get(season.identityId)>1);
+  for(const [version,years] of Object.entries({ROOKIE:4,STANDARD:3,PRIME:2,VETERAN:1})){
+    const recruited=command({...drawn,pending:[{...candidate,version}]},'sign',{years:99});
+    assert.equal(recruited.roster[0].years,years);
+  }
   let s=command({...drawn,pending:[candidate]},'sign',{index:0,years:3});const p=s.roster[0];
   s.pending=[players.find(x=>x.identityId===p.identityId)];
   s=command(s,'sign',{action:'star'});assert.equal(s.roster[0].stars,2);
   s.pending=[players.find(x=>x.identityId===p.identityId&&x.id!==p.id)];
   s.roster[0].age=39;s.roster[0].injury=3;s=command(s,'sign',{action:'replace'});
-  assert.equal(s.roster[0].age,39);assert.equal(s.roster[0].injury,3);assert.equal(s.roster[0].years,3);
+  assert.equal(s.roster[0].age,39);assert.equal(s.roster[0].injury,3);assert.equal(s.roster[0].years,p.years);
 });
 test('82 games then elimination or clear, no tower recruitment or money',()=>{
   let s=createGame('legendary','ATL',125);
