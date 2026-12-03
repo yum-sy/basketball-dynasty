@@ -4,18 +4,15 @@ import {clamp,random,rules} from './rules.js';
 import {applySkillPoints,applyGeneralPoints,applyTrainingLoss,attributeCeiling,trainingPotential,trainingRoom} from './training-caps.js';
 
 const positionDrills={PG:['passing','ballHandling','speed'],SG:['threePoint','midrange','offBallMovement'],SF:['driving','perimeterDefense','insideScoring'],PF:['postScoring','defensiveRebound','strength'],C:['interiorDefense','defensiveRebound','block']};
-export function trainingRatings(p,category,focusKey){
-  if(focusKey){
-    if(!rules.training[category]?.includes(focusKey))throw Error('훈련 설정을 확인하세요.');
-    return [focusKey];
-  }
-  return rules.training[category]??(category==='general'?(positionDrills[p.pos]??[]):[]);
+export const specialistDrills=balance.drills;
+export function trainingRatings(p,category){
+  return specialistDrills[category]??(category==='general'?(positionDrills[p.pos]??[]):[]);
 }
-const improvesRatings=category=>category==='general' || Object.hasOwn(rules.training,category);
+const improvesRatings=category=>category==='general' || Object.hasOwn(specialistDrills,category);
 // Odds are rounded before rolling, so the whole percentage shown is exact.
-export function trainingChance(p,category,intensity='normal',focusKey,state){
+export function trainingChance(p,category,intensity='normal',state){
   if(!improvesRatings(category))return null;
-  const keys=category==='general'?[]:trainingRatings(p,category,focusKey);
+  const keys=category==='general'?[]:trainingRatings(p,category);
   const room=trainingRoom(p,keys);
   if(room<=0)return 0;
   const trainable=keys.filter(key=>attributeCeiling(p,key)>p.attributes?.[key]);
@@ -39,6 +36,39 @@ export function trainingChance(p,category,intensity='normal',focusKey,state){
   const normal=50+(Math.max(50,fresh)-50)*headroom*(1-fatigue/180);
   return Math.round(clamp(normal+development+(intensity==='low'?4:0),balance.chance.normalMin,intensity==='low'?balance.chance.lowMax:balance.chance.normalMax))/100;
 }
+function groupPlan(p,keys){
+  const eligibleKeys=keys.filter(key=>Number.isFinite(p.attributes?.[key]) && trainingRoom(p,[key])>0);
+  const size=eligibleKeys.length;
+  const widths=new Map();
+  for(const [width,percent] of [[1,balance.groupPercent.one],[2,balance.groupPercent.two],[size,balance.groupPercent.all]]){
+    const count=Math.min(width,size);
+    widths.set(count,(widths.get(count)??0)+percent);
+  }
+  const distribution=Array.from(widths,([count,percent])=>({count,percent}));
+  const meanCount=distribution.reduce((sum,bucket)=>sum+bucket.count*bucket.percent/100,0);
+  return {eligibleKeys,distribution,inclusionChance:size?meanCount/size:0,selectedKeys:[]};
+}
+// A successful group session first draws a width, then distinct targets with
+// equal probability. Deterministic widths and full coverage need no extra roll.
+function drawSkillSubset(s,plan){
+  const {eligibleKeys,distribution}=plan;
+  let count=distribution[0].count;
+  if(distribution.length>1){
+    let roll=random(s)*100;
+    for(const entry of distribution){
+      count=entry.count;
+      if(roll<entry.percent)break;
+      roll-=entry.percent;
+    }
+  }
+  if(count===eligibleKeys.length)return [...eligibleKeys];
+  const pool=[...eligibleKeys],chosen=[];
+  while(chosen.length<count){
+    const slot=Math.floor(random(s)*pool.length);
+    chosen.push(pool.splice(slot,1)[0]);
+  }
+  return chosen;
+}
 function growthRule(p,category,keys,intensity){
   const base=balance.points[intensity],potential=trainingPotential(p);
   const {minPotential,maxRating,minRoom}=balance.prospect;
@@ -50,17 +80,17 @@ function growthRule(p,category,keys,intensity){
   });
   return {base,prospectExtra:base,bonusKeys};
 }
-export function trainingRestriction(p,s,category,focusKey){
+export function trainingRestriction(p,s,category){
   if(p.trainedAt===s.trainingDay)return 'complete';
   if(category!=='recovery' && p.injury)return 'injured';
   if(category!=='recovery' && p.fatigue>balance.maxFatigue)return 'tired';
-  if(improvesRatings(category) && trainingRoom(p,category==='general'?[]:trainingRatings(p,category,focusKey))<=0)return 'capped';
+  if(improvesRatings(category) && trainingRoom(p,category==='general'?[]:trainingRatings(p,category))<=0)return 'capped';
   return '';
 }
 const masteryGoal=balance.masteryGoal;
-function focusedMastery(p,key,outcome){
+function skillMastery(p,key,selected){
   const before=clamp(p.trainingMastery?.[key]??0,0,masteryGoal);
-  const progressed=before<masteryGoal && (outcome==='success' || outcome==='preview');
+  const progressed=before<masteryGoal && selected;
   const after=before+Number(progressed);
   const earned=progressed && after===masteryGoal;
   let bonus=null;
@@ -78,31 +108,32 @@ function focusedMastery(p,key,outcome){
 function snapshot(p,keys,s,category){
   return {
     potential:trainingPotential(p),caps:Object.fromEntries(keys.map(key=>[key,attributeCeiling(p,key)])),
-    specialization:rules.training[category]?keys.reduce((sum,key)=>sum+(p.specialization?.[key]??0)*(1+(rules.stars[p.stars]??0)),0)/keys.length:null,
+    specialization:specialistDrills[category]?keys.reduce((sum,key)=>sum+(p.specialization?.[key]??0)*(1+(rules.stars[p.stars]??0)),0)/keys.length:null,
     ovr:p.ovr,growth:p.growth??0,condition:p.condition??100,fatigue:p.fatigue??0,stress:p.stress??20,
     injury:p.injury??0,injuryDays:p.health?.daysRemaining || (p.injury??0)*intervalDays(s),durability:p.health?.residualDurability??p.attributes?.durability??65,attributes:Object.fromEntries(keys.filter(k=>Number.isFinite(p.attributes?.[k])).map(k=>[k,p.attributes[k]]))
   };
 }
 // The planner shows gains conditional on success, without consuming either random roll.
-export function trainingSession(s,{team=false,id,category='general',intensity='normal',focusKey=null},refresh,preview=false){
+export function trainingSession(s,{team=false,id,category='general',intensity='normal'},refresh,preview=false){
   const load=category==='tactics' && intensity==='high'?balance.tacticsHighLoad:balance.workload[intensity];
-  if(!load || !['general','recovery','tactics',...Object.keys(rules.training)].includes(category))throw Error('훈련 설정을 확인하세요.');
-  if(focusKey && !rules.training[category]?.includes(focusKey))throw Error('훈련 설정을 확인하세요.');
+  if(!load || !['general','recovery','tactics',...Object.keys(specialistDrills)].includes(category))throw Error('훈련 설정을 확인하세요.');
   const selected=team?s.roster:s.roster.filter(p=>p.id===id);
   if(!team && !selected.length && !preview)throw Error('선수를 선택하세요.');
-  const report={day:s.trainingDay,category,intensity,team,focusKey:focusKey||null,players:[],familiarityBefore:s.familiarity??0,familiarityAfter:s.familiarity??0};
+  const report={day:s.trainingDay,category,intensity,team,focusKey:null,players:[],familiarityBefore:s.familiarity??0,familiarityAfter:s.familiarity??0};
   for(const p of selected){
-    const restriction=trainingRestriction(p,s,category,focusKey);
+    const restriction=trainingRestriction(p,s,category);
     if(restriction)continue;
-    const keys=trainingRatings(p,category,focusKey);
+    const keys=trainingRatings(p,category);
     const before=snapshot(p,keys,s,category);
-    const chance=trainingChance(p,category,intensity,focusKey,s);
-    const points=chance===null?null:growthRule(p,category,keys,intensity);
-    const lossTargets=keys.filter(key=>p.attributes?.[key]>1);
+    const chance=trainingChance(p,category,intensity,s);
+    const groupDraw=Object.hasOwn(specialistDrills,category)?groupPlan(p,keys):null;
+    const candidates=groupDraw?.eligibleKeys??keys;
+    const points=chance===null?null:growthRule(p,category,candidates,intensity);
+    const lossTargets=candidates.filter(key=>p.attributes?.[key]>1);
     const intenseDrill=chance!==null && intensity==='high';
     const criticalChance=intenseDrill && lossTargets.length
       ? Math.round(balance.critical.restedPercent+clamp(p.fatigue??0,0,balance.maxFatigue)*balance.critical.extraPercentPerFatigue)/100 : 0;
-    let outcome='complete',lossKey=null,mastery=null,setback=null;
+    let outcome='complete',lossKey=null,masteries=null,setback=null;
     if(chance!==null){
       outcome='preview';
       if(!preview){
@@ -138,12 +169,24 @@ export function trainingSession(s,{team=false,id,category='general',intensity='n
       else if(outcome==='success' || preview){
         const budget=key=>points.base+(points.bonusKeys.includes(key)?points.prospectExtra:0);
         if(category==='general')applyGeneralPoints(p,budget('ovr'),refresh,s.mode);
-        else applySkillPoints(p,Object.fromEntries(keys.map(key=>[key,budget(key)])));
+        else{
+          if(groupDraw && !preview)groupDraw.selectedKeys=drawSkillSubset(s,groupDraw);
+          const targets=groupDraw && !preview?groupDraw.selectedKeys:candidates;
+          applySkillPoints(p,Object.fromEntries(targets.map(key=>[key,budget(key)])));
+        }
       }
-      if(intenseDrill && focusKey)mastery=focusedMastery(p,focusKey,outcome);
-      trainingLoad(p,s,load,!preview,mastery?.bonus==='fatigue'?balance.masteryFatigueRelief:0,setback?.kind==='strain');
+      let relief=0;
+      if(intenseDrill && groupDraw){
+        masteries={};
+        for(const key of candidates){
+          const selected=preview || groupDraw.selectedKeys.includes(key);
+          masteries[key]=skillMastery(p,key,selected);
+          if(masteries[key].bonus==='fatigue')relief=balance.masteryFatigueRelief;
+        }
+      }
+      trainingLoad(p,s,load,!preview,relief,setback?.kind==='strain');
     }
-    report.players.push({id:p.id,name:p.name,pos:p.pos,chance,criticalChance,outcome,lossKey,setback,mastery,growthRule:points,before,after:snapshot(p,keys,s,category)});
+    report.players.push({id:p.id,name:p.name,pos:p.pos,chance,criticalChance,outcome,lossKey,setback,mastery:null,masteries,groupDraw,growthRule:points,before,after:snapshot(p,keys,s,category)});
   }
   report.familiarityAfter=s.familiarity??0;
   if(!preview && !report.players.length)throw Error('다음 경기 후 훈련할 수 있습니다.');

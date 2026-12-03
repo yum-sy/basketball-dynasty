@@ -2,6 +2,16 @@
 // is evaluated independently for each target in a specialist group session.
 export const trainingBalance={
   points:{low:.5,normal:1,high:2},
+  // Career groups are independent of legendary single-player reward rules.
+  drills:{
+    scoring:['insideScoring','driving','postScoring'],
+    shooting:['midrange','threePoint','freeThrow'],
+    playmaking:['passing','ballHandling','offBallMovement'],
+    defense:['perimeterDefense','interiorDefense','steal','block'],
+    rebounding:['offensiveRebound','defensiveRebound'],
+    physical:['speed','strength','vertical','stamina']
+  },
+  groupPercent:{one:60,two:30,all:10},
   prospect:{minPotential:85,maxRating:75,minRoom:10},
   workload:{low:.65,normal:1,high:1.85},
   tacticsHighLoad:1.45,

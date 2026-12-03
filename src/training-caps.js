@@ -27,7 +27,7 @@ export function trainingRoom(p,keys=[]){
   if(!targets.length)return overallRoom;
   const skillRoom=targets.reduce((max,key)=>{
     const cap=attributeCeiling(p,key);
-    return Number.isFinite(cap)?Math.max(max,cap-p.attributes[key]):max;
+    return Number.isFinite(cap) && Number.isFinite(p.attributes?.[key])?Math.max(max,cap-p.attributes[key]):max;
   },0);
   return Math.min(overallRoom,skillRoom);
 }
