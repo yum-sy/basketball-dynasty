@@ -11,7 +11,7 @@ import {advanceBracket,assemble,beginPlayoffs,finishRound,generated,grant,poolFo
 import {rotationSlots,rosterAssignments,autoAssignments,setRosterPlan} from './roster-plan.js';
 import {coachPlan} from './ai.js';
 import {openMatch,possession,prepareInstruction} from './match.js';
-import {clamp,luxuryTax,positions,random,rules,salaryFor,initialContractYears,shuffle} from './rules.js';
+import {clamp,luxuryTax,positions,random,rules,salaryFor,initialContractYears,releaseCost,shuffle} from './rules.js';
 export {luxuryTax,salaryFor,initialContractYears,rules,ranking};
 const check=(condition,message)=>{if(!condition)throw new Error(message);};
 const findPlayer=(s,id)=>{const p=s.roster.find(x=>x.id===id);check(p,'선수를 선택하세요.');return p;};
@@ -176,7 +176,11 @@ function sign(s,o){
     if(s.mode==='career')check(s.money>=newcomer.salary,'계약을 보장할 운영 자금이 부족합니다.');
     if(s.roster.length>=12){
       const release=findPlayer(s,o.releaseId);
-      if(s.mode==='career')s.money-=release.salary*release.years*.5;
+      if(s.mode==='career'){
+        const cost=releaseCost(release);
+        check(s.money-cost>=newcomer.salary,'계약을 보장할 운영 자금이 부족합니다.');
+        s.money-=cost;
+      }
       s.roster.splice(s.roster.indexOf(release),1);
     }
     s.roster.push(newcomer);onSigning(s,newcomer);
@@ -354,7 +358,7 @@ export function command(state,type,o={}){
     case 'emergency':emergency(s,o.pos);break;
     case 'release':{
       career(s);const p=findPlayer(s,o.id);
-      s.money-=p.salary*p.years*.5;s.roster=s.roster.filter(x=>x.id!==p.id);
+      s.money-=releaseCost(p);s.roster=s.roster.filter(x=>x.id!==p.id);
       if(s.tactics.focusId===p.id)delete s.tactics.focusId;
       break;
     }

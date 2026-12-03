@@ -494,3 +494,11 @@
  .recruitDesk .scoutStats,.recruitDesk .scoutDetails[open]{min-height:0;overflow:auto;overscroll-behavior:contain}
  .recruitDesk .scoutDecision{align-items:center}
 }
+.scoutStrength{display:flex;flex-wrap:wrap;gap:2px 4px}
+.scoutStrength span{font-size:11px;padding:0 4px;border:1px solid #879d83;background:#e1ebd7}
+.scoutStrength .scoutHonor{border-color:#a17b37;background:#f7df9e;color:#54390d}
+.swapSummary{display:flex;align-items:center;gap:2px 5px;flex-wrap:wrap;font-size:12px}
+.swapSummary small{flex-basis:100%;font-size:11px}
+.swapSummary .compact{min-height:27px;padding:1px 5px}
+.swapTable{width:100%;white-space:normal;text-align:left;font-variant-numeric:tabular-nums}
+.swapTable thead th{position:sticky;top:0;background:var(--panel)}

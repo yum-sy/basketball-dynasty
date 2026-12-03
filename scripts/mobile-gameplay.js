@@ -61,6 +61,25 @@ try {
     await page.reload();
     await page.locator(".scoutSheet").waitFor();
     assert.equal(await page.locator(".scoutPlayer h3").textContent(),selected);
+    await page.evaluate(async()=>{
+      const store=await import("/src/storage.js");
+      const {assemble}=await import("/src/league.js");
+      const {players}=await import("/src/data.js");
+      const s=await store.load("career");
+      s.roster=assemble(s,s.team);
+      s.pending=[players.find(p=>p.awards.includes("mvp") && !s.roster.some(r=>r.identityId===p.identityId))];
+      await store.save(s);
+    });
+    await page.reload();
+    const release=page.locator('.scoutDecision select[id^="release"]');
+    await release.waitFor();
+    assert(await page.locator('.scoutHonor').count()>0);
+    await release.selectOption({index:1});
+    await controlFits('[data-choice="sign"]');
+    await act('scoutCompare').click();
+    assert.equal(await page.locator('.swapTable tbody tr').count(),27);
+    await page.locator('.dialoghead button').click();
+    await controlFits('[data-choice="sign"]');
     await context.close();
   }
   console.log("360×640 Korean and English: one-tap tip-off, live coaching, scouting and resume passed.");
