@@ -1,0 +1,18 @@
+.clubBudget{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:1px;border:2px solid #183333;background:#718977;color:#fff6d5;font-variant-numeric:tabular-nums}
+.clubBudget>div{display:grid;align-content:center;gap:2px;min-width:0;background:#304d46;padding:6px 9px}
+.clubBudget small{font-size:12px;color:#e4edcd}.clubBudget b{font-size:clamp(15px,2vw,21px)}
+.clubBudget .budgetLead{background:#203c37}.budgetLead strong{font-size:clamp(18px,3vw,28px);color:#ffdb98}
+.clubBudget .overCap{border-bottom:3px solid #e4a66a}
+.clubInvestments .lineItem{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px}
+.clubInvestments .lineItem .compact{padding:2px 6px;min-height:32px}
+.accountsPanel .seasonLedger{margin:0}.seasonLedger>summary,.playbookDetails>summary{padding:5px 0;font-weight:bold}
+.playbookChoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.playbookChoices>div{min-width:0;padding:4px 6px;border-left:3px solid #477562;background:#e4ebd9}
+.playbookChoices .field{margin:0}.playbookChoices small{display:block;color:#364d41;line-height:1.25;margin-top:3px;font-size:12px}
+.playbook .playbookDetails{margin:4px 0;border-block:1px solid #b1b6a0}.playbookActions{margin-top:5px}
+.game-page .live-match .match-tactics{grid-template-columns:repeat(2,minmax(0,1fr)) auto;align-items:end;gap:3px}
+.game-page .live-match .quickTimeout{min-height:38px;padding:2px 5px;border-color:#a07649;background:#e6c18c;font-size:12px}
+.game-page .live-match .match-sheets{grid-template-columns:repeat(auto-fit,minmax(64px,1fr))}
+.game-page .live-match .match-controls:has(>button:nth-child(3):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(min-width:701px) and (min-height:511px){.game-page .live-match .match-tactics{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:440px){.clubBudget>div{padding:5px}.playbookActions button{padding:3px 6px}.playbookChoices .field{margin:0}}

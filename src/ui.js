@@ -1,15 +1,17 @@
+import "./select-picker.js";
 import "./match-ui.css";
 import "./roster-ui.css";
 import {rotationSlots,rosterAssignments,autoAssignments,roleMinutes} from "./roster-plan.js";
 import {matchBalance} from "../data/match-balance.js";
 import "./gacha.css";
+import "./management-ui.css";
 import {ratingMeter,ratingLegend,inspectRating} from "./rating-meter.js";
 import {attributeCeiling} from "./training-caps.js";
 import {renderTraining,updateTraining,completedTraining} from "./training-ui.js";
 import {watchLabels,watchDescriptions,planClip,moment,progressAt,timeAt,matchKey} from "./watch-playback.js";
 import {getLanguage,setLanguage,localize,translateTree} from "./i18n.js";
 import { playerNameMatches } from "./game-locale.js";
-import { currentTax, fanMetrics, gameCostChange, recruitmentBudget } from "./finance.js";
+import { currentTax, fanMetrics, gamePayroll, gameCostChange, recruitmentBudget } from "./finance.js";
 import {
   modeName,
   phaseName,
@@ -76,7 +78,7 @@ const list = (label, value) =>
 const link = (page, label) =>
   `<a class="button" href="#${state.mode}/${page}">${h(label)}</a>`;
 const pending = () => state?.pending?.length || 0;
-let playOnArrival = false;
+let playOnArrival = false, enterOfficeOnArrival=false;
 let state = null,
   saves = {},
   page = "home",
@@ -303,15 +305,26 @@ function art(root){
     .querySelectorAll("canvas[data-machine]")
     .forEach((c) => capsuleMachine(c, !!pending()));
 }
+function entryMode(){
+  try{
+    const last=localStorage.getItem("bd-last-club-mode");
+    if(saves[last])return last;
+  }catch{}
+  return saves.career || !saves.legendary?"career":"legendary";
+}
 function homeTitle() {
-  const cards = ["career", "legendary"]
-    .map(
-      (m, i) =>
-        `<button class="mode ${i ? "legend" : ""}" data-act="choose" data-mode="${m}"><span class="iconWell"><canvas data-badge="${m}" aria-hidden="true"></canvas></span><span><h2>${modeName[m]}</h2><p>${i ? "82경기를 거쳐 15단계 레전더리 타워에 도전하세요." : "선수를 발굴하고 구단을 운영해 나만의 왕조를 세우세요."}</p></span><span class="arrow" aria-hidden="true">↗</span></button>`,
-    )
-    .join("");
+  const cards=["career","legendary"].map(mode=>
+    btn("choose",modeName[mode],"mode",'data-mode="'+mode+'"')).join("");
   const saved = Object.values(saves).filter(Boolean);
-  return `<section class="hero"><div class="heroCopy"><span class="eyebrow"><i class="light"></i> BASKETBALL MANAGEMENT SIM</span><h1>Basketball<br><em>Dynasty</em></h1><p>선수 영입부터 마지막 작전 타임까지.<br>당신의 농구는 감독석에서 시작됩니다.</p></div><div class="heroArt"><canvas data-arena="title" role="img" aria-label="관중석으로 둘러싸인 실내 경기장에서 뛰는 농구 선수들"></canvas><span class="broadcast"><i></i> COURTSIDE</span></div></section>${saved.length ? `<div class="sectionTitle"><h2>이어하기</h2></div>${saved.map((s) => `<div class="panel row"><span><b>${h(teamLabel(s.team))}</b> · ${modeName[s.mode]} · ${s.games}경기</span>${btn("continue", "이어하기 →", "primary", `data-mode="${s.mode}"`)}</div>`).join("")}` : ""}<div class="sectionTitle"><h2>게임 모드</h2></div><div class="modes">${cards}</div><div class="actions space">${btn("allrecords", "시즌 기록 보기")}${btn("settings", "저장 및 설정")}</div>`;
+  const mode=entryMode();
+  const club=saves[mode];
+  const ko=getLanguage()==="ko";
+  return `<section class="hero entrance"><div class="heroCopy entryCopy"><h1>${ko?'바스켓볼<br><em>다이너스티</em>':'Basketball<br><em>Dynasty</em>'}</h1>
+    <div class="entryClub"><b>${h(teamLabel(club?.team??data.teams[0]))}</b> · ${h(modeName[mode])}</div>
+    ${btn('enterClub',ko?(club?'레버 돌려 이어하기':'레버 돌려 시작'):(club?'Turn to resume':'Turn to start'),'entryStart primary')}
+    <div class="entryChoices">${cards}</div>
+    <div class="entryLinks">${btn('allrecords','시즌 기록 보기','compact')}${saved.filter(other=>other.mode!==mode).map(other=>btn('continue',h(teamLabel(other.team))+' · '+(ko?'이어하기':'Resume'),'compact','data-mode="'+other.mode+'"')).join('')}</div>
+    </div><div class="entryArt"><img src="${import.meta.env.BASE_URL}capsule-cover.webp" alt="${ko?'농구공 모양 머신 속에 담긴 선수 캡슐':'Player capsules inside a basketball-shaped machine'}"><button type="button" class="entryLever" data-act="enterClub" aria-label="${ko?'레버 돌리기':'Turn the lever'}"><i aria-hidden="true"></i></button></div></section>`;
 }
 function choose(m) {
   const s = saves[m];
@@ -339,7 +352,15 @@ function route() {
   if (state && machine === "special" && !specialOptions(state))
     machine = "general";
   restorePlayback();
+  if(state){try{localStorage.setItem("bd-last-club-mode",state.mode);}catch{}}
   render();
+  if(enterOfficeOnArrival && state){
+    enterOfficeOnArrival=false;
+    const office=$("main").querySelector(".game-page");
+    if(!reduced && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+      office.animate([{opacity:0,transform:"translateY(5px)"},{opacity:1,transform:"none"}],{duration:240,easing:"ease-out"});
+    $("main").focus({preventScroll:true});
+  }
   if (playOnArrival && state?.match && page === "match") {
     playOnArrival = false;
     watching = true;
@@ -347,6 +368,8 @@ function route() {
   } else playOnArrival = false;
 }
 function render() {
+  const settingsControl=$("settings");
+  document.querySelector("body>header").append(settingsControl);
   document.body.classList.toggle("in-game", !!state);
   const main = $("main");
   const sameScreen = main.dataset.screen === page && main.dataset.mode === state?.mode;
@@ -381,6 +404,7 @@ function render() {
     achievements: achievementsScreen,
   };
   main.innerHTML = heading + `<div class="game-page">${pages[page]()}</div>`;
+  main.querySelector(".club-strip>div:last-child").append(settingsControl);
   translateTree(main);
   main.querySelector(".game-page").scrollTop = scrollTop;
   art($("main"));
@@ -509,13 +533,14 @@ function matchScreen() {
   const quickTactics = simple ? "" : `<div class="match-tactics">
     ${field("공격 전술", "quickOffense", select(rules.offense, state.tactics.offense, tacticLabels))}
     ${field("수비 전술", "quickDefense", select(rules.defense, state.tactics.defense, tacticLabels))}
+    ${btn("timeout",rosterText("작전타임","Timeout")+" · "+num(m.timeouts[0]),"quickTimeout",m.timeouts[0]>0?"":"disabled")}
   </div>`;
   return `<section class="live-match" data-watch-mode="${watch}" data-watch-event="${m.events.length}" data-watch-quarter="${m.quarter}" data-watch-clock="${m.clock}" data-watch-progress="1"><div class="score"><div>${h(teamLabel(state.team))}<b>${num(m.score[0])}</b></div><div><small>${periodLabel(m.quarter)}</small><strong>${clockLabel(m.clock)}</strong></div><div>${h(teamLabel(m.opponent ?? state.opponent))}<b>${num(m.score[1])}</b></div></div>
     <div class="match-floor"><canvas data-arena="match" class="court" aria-label="포제션별 경기 상황"></canvas>${quickTactics}</div>
     <div class="call" aria-live="off">${h(m.last?.text ?? "경기 시작을 기다립니다.")}</div>
-    <div class="match-controls">${btn("play", !watching ? "▶ 관전" : "Ⅱ 일시정지", "primary")}${simple ? "" : btn("step", "다음 포제션")}${btn("skip", "결과 보기")}${simple ? "" : btn("timeout", "타임아웃", "", m.timeouts[0] > 0 ? "" : "disabled")}</div>
+    <div class="match-controls">${btn("play", !watching ? "▶ 관전" : "Ⅱ 일시정지", "primary")}${simple ? "" : btn("step", "다음 포제션")}${btn("watchOptions",watchLabels[watch],"watch-mode")}${btn("skip", "결과 보기")}</div>
     ${possessionPanel(currentClip ? {...m,ball:currentClip.event.side}:m)}
-    <div class="match-sheets">${btn("matchStats", "박스 스코어")}${btn("matchPlayers", "라인업")}${simple ? "" : btn("matchCoaching", "감독 전술")}${btn("watchOptions",watchLabels[watch],"watch-mode")}</div></section>`;
+    <div class="match-sheets">${btn("matchStats", "박스 스코어")}${btn("matchPlayers", "라인업")}${simple ? "" : btn("matchCoaching", "감독 전술")}</div></section>`;
 
 }
 function boxScore(m) {
@@ -1017,6 +1042,26 @@ function lineupEditor(id=state.roster[0]?.id,selected){
     ${btn("lineupsave",rosterText("역할 적용","Apply role"),"primary rotationSave")}
   </div>`);
 }
+const playDescriptions={
+  'Pick and Roll':['스크린 후 골밑으로 롤','Screen, then roll to the rim'],
+  'Triangle Offense':['삼각 대형에서 패스','Pass through the triangle'],
+  'Five Out':['다섯 명이 외곽으로','Spread all five outside'],
+  'Run and Gun':['수비 정돈 전 속공','Push before the defense sets'],
+  'Isolation':['공간을 비워 일대일','Clear space for a one-on-one'],
+  'Post Up':['골밑에서 등지고 공격','Back down near the rim'],
+  'Motion Offense':['패스 후 빈 공간으로','Pass and cut into space'],
+  'Man to Man':['각자 한 명을 수비','Each defender guards one player'],
+  '2-3 Zone':['안쪽에 세 명 배치','Pack three defenders inside'],
+  '3-2 Zone':['외곽에 세 명 배치','Place three defenders outside'],
+  'Switch Defense':['스크린 때 수비 교대','Switch assignments on screens'],
+  'Full Court Press':['코트 전체에서 압박','Pressure the ball upcourt'],
+  'Double Team':['두 명이 볼 핸들러 압박','Send two defenders at the ball'],
+  'Drop Coverage':['빅맨이 골밑으로 물러남','Drop the big toward the rim']
+};
+function tacticDescription(value){
+  const copy=playDescriptions[value];
+  return copy?rosterText(copy[0],copy[1]):'';
+}
 function tacticsScreen() {
   const t = state.tactics,
     live = state.match;
@@ -1048,13 +1093,20 @@ function tacticsScreen() {
 
   return panel(
     "감독 전술",
-    `<div class="inputGrid">${field("공격 전술", "offense", select(rules.offense, t.offense, tacticLabels))}${field("수비 전술", "defense", select(rules.defense, t.defense, tacticLabels))}${field("공격 템포", "tempo", select(["-1", "0", "1"], String(t.tempo ?? 0), { "-1": "느리게", 0: "균형", 1: "빠르게" }))}${field("외곽 공격 비중", "outside", select(["-1", "0", "1"], String(t.outside ?? 0), { "-1": "골밑 중심", 0: "균형", 1: "외곽 중심" }))}${field("공격 중심 선수", "focus", select(["", ...state.roster.map((p) => p.id)], t.focusId ?? "", { "": "팀 중심", ...Object.fromEntries(state.roster.map((p) => [p.id, p.name])) }))}</div><div class="actions space">${btn("tactics", "전술 적용", "primary")}${state.roster.length ? btn("lineup", "라인업 설정") : ""}${rotation}</div>${matchup}`,
+    `<div class="playbookChoices">
+      <div>${field("공격 전술","offense",select(rules.offense,t.offense,tacticLabels))}<small data-play-hint="offense">${h(tacticDescription(t.offense))}</small></div>
+      <div>${field("수비 전술","defense",select(rules.defense,t.defense,tacticLabels))}<small data-play-hint="defense">${h(tacticDescription(t.defense))}</small></div>
+    </div><details class="playbookDetails"><summary>${rosterText("세부 지시","Game plan details")}</summary><div class="inputGrid">
+      ${field("공격 템포","tempo",select(["-1","0","1"],String(t.tempo??0),{"-1":"느리게",0:"균형",1:"빠르게"}))}
+      ${field("외곽 공격 비중","outside",select(["-1","0","1"],String(t.outside??0),{"-1":"골밑 중심",0:"균형",1:"외곽 중심"}))}
+      ${field("공격 중심 선수","focus",select(["",...state.roster.map(p=>p.id)],t.focusId??"",{"":"팀 중심",...Object.fromEntries(state.roster.map(p=>[p.id,p.name]))}))}
+    </div></details><div class="actions playbookActions">${btn("tactics","전술 적용","primary")}${state.roster.length?btn("lineup","라인업 설정"):""}${rotation}</div>${matchup}`, "playbook"
   );
 }
 function trainingScreen() {
   return renderTraining(state,{h,num,select,field,btn,panel});
 }
-function financePanel() {
+function financePanel(payroll) {
   const f = fanMetrics(state),
     rows = state.finance ?? {};
   const categories = {
@@ -1069,12 +1121,11 @@ function financePanel() {
   };
   return panel(
     "시즌 수입·지출",
-    list("팬 규모 지수", num(f.market)) +
-      list("구단 명성", num(f.prestige)) +
-      list("스타 선수", num(f.stars) + "명") +
-      Object.entries(categories)
-        .map(([k, label]) => list(label, num(rows[k] ?? 0) + " M"))
-        .join(""),
+    '<details class="seasonLedger"><summary>'+rosterText("항목별 내역","Itemized ledger")+'</summary>'+
+      list("총 연봉",num(payroll)+" M")+list("샐러리캡",num(rules.cap)+" M")+
+      list("연간 사치세",num(currentTax(state,payroll))+" M")+list("팬 지지",num(state.fans))+
+      Object.entries(categories).map(([k,label])=>list(label,num(rows[k]??0)+" M")).join("")+
+      list("팬 규모 지수",num(f.market))+list("구단 명성",num(f.prestige))+list("스타 선수",num(f.stars)+"명")+'</details>',"accountsPanel"
   );
 }
 function clubScreen() {
@@ -1087,7 +1138,14 @@ function clubScreen() {
     offense: "공격 코치",
     defense: "수비 코치",
   };
-  return `<div class="metrics">${metric("운영 자금", num(state.money) + " M")}${metric("총 연봉", num(payroll) + " M")}${metric("샐러리캡", num(rules.cap) + " M")}${metric("연간 사치세", num(currentTax(state, payroll)) + " M")}${metric("팬 지지", num(state.fans))}</div><div class="two space">${[
+  const charges=gamePayroll(state,payroll);
+  const capRoom=rules.cap-payroll;
+  const capLabel=capRoom>=0?rosterText("샐러리캡 여유","Cap room"):rosterText("샐러리캡 초과","Over cap");
+  const financeSummary='<section class="clubBudget">'+
+    '<div class="budgetLead"><small>'+rosterText("운영 자금","Club cash")+'</small><strong>'+num(state.money)+' M</strong></div>'+
+    '<div><small>'+rosterText("경기당 급여·세금","Pay & tax per game")+'</small><b>'+num(charges.salary+charges.tax)+' M</b></div>'+
+    '<div class="'+(capRoom<0?'overCap':'')+'"><small>'+capLabel+'</small><b>'+num(Math.abs(capRoom))+' M</b></div></section>';
+  return `${financeSummary}${eventPanel()}<div class="two space clubInvestments">${[
     state.buildings,
     state.coaches,
   ]
@@ -1102,7 +1160,7 @@ function clubScreen() {
           .join(""),
       ),
     )
-    .join("")}</div>${financePanel()}${eventPanel()}`;
+    .join("")}</div>${financePanel(payroll)}`;
 }
 function eventPanel() {
   const event = state.event;
@@ -1897,6 +1955,26 @@ async function click(a) {
     if (mode !== state?.mode || (act !== "moreNav" && (!state.match || state.games !== played))) return;
   }
   if (busy) return;
+  if(act==="enterClub"){
+    const cover=document.querySelector(".entrance");
+    if(!cover)return;
+    busy=true;
+    try{
+      cover.classList.add("turning");
+      playSound("lever");
+      if(!reduced && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+        await new Promise(resolve=>setTimeout(resolve,650));
+      const mode=entryMode();
+      if(!saves[mode]){
+        await commit(createGame(mode,data.teams[0],undefined,"Normal"));
+        filters=[];machine="general";machineTeam=data.teams[0];
+      }
+      enterOfficeOnArrival=true;
+      go(mode+"/home");
+    }catch(error){cover.classList.remove("turning");throw error;}
+    finally{busy=false;}
+    return;
+  }
   if (act === "settings") {
     settings();
     return;
@@ -2278,8 +2356,15 @@ async function click(a) {
 }
 document.addEventListener("focusin", (e) => {
   if(page!=="match")return;
-  if(e.target.matches("#quickOffense,#quickDefense") && (watching || quickSelection)){
-    stop();quickSelection=e.target;
+  const quick=e.target.closest("#quickOffense,#quickDefense");
+  if(quick){
+    // A customizable select transfers focus into its options. Returning to
+    // the control without a change dismisses the picker and resumes playback.
+    if(e.relatedTarget?.closest("select")===quick){
+      if(e.target===quick && quickSelection===quick)cancelPicker();
+    }else if(quickSelection!==quick && (watching || quickSelection)){
+      stop();quickSelection=quick;
+    }
     return;
   }
   if(!watching)return;
@@ -2298,6 +2383,7 @@ function cancelPicker(){
   if(!quickSelection || page!=="match" || $("modal").open || document.hidden)return;
   quickSelection=null;watching=true;startClip();
 }
+document.addEventListener("pickerdismiss",e=>{if(quickSelection===e.target)cancelPicker();});
 document.addEventListener("keydown",e=>{
   if(e.key==="Escape" && quickSelection===e.target)cancelPicker();
 });
@@ -2314,6 +2400,10 @@ $("settings").onclick = settings;
 document.addEventListener("change", async (e) => {
   const el = e.target;
   try {
+    if((el.id==="offense" || el.id==="defense") && el.closest(".playbook")){
+      const hint=el.closest(".playbook").querySelector(`[data-play-hint="${el.id}"]`);
+      hint.textContent=tacticDescription(el.value);
+    }
     if(page==="gacha" && /^release\d+$/.test(el.id)){
       const i=Number(el.id.slice(7));
       document.querySelector('[data-swap-summary]').innerHTML=swapSummary(state.pending[i],state.roster.find(p=>p.id===el.value),i);

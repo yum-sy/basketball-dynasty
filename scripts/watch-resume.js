@@ -49,6 +49,9 @@ try{
   await page.selectOption("#watch","FAST");
   await page.click(".dialoghead button");
   await play.click();
+  await page.locator("#quickOffense").click();
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(()=>document.querySelector('[data-act="play"]').innerText.includes("일시정지"));
   for(const [selector,key,value,side] of [
     ["#quickOffense","offense","Post Up",0],["#quickDefense","defense","2-3 Zone",1]
   ]){
@@ -63,7 +66,13 @@ try{
       do {s=command(s,"step");} while(s.match.last.side!==side);
       return s.match.events.length;
     },{key,value,side,frozenIndex});
-    await page.selectOption(selector,value);
+    const option=page.locator(selector+' option[value="'+value+'"]');
+    await page.locator(selector).click();
+    if(await page.locator(".choicePicker[open]").count()){
+      await page.locator(".choicePicker").getByRole("option",{name:await option.textContent(),exact:true}).click();
+    }else{
+      await option.click();
+    }
     await page.waitForFunction(({expected,side})=>{
       const view=document.querySelector(".live-match")?.dataset;
       return Number(view?.watchEvent)===expected && view.watchSide===String(side) &&
