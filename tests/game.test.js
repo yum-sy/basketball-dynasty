@@ -78,7 +78,7 @@ test('inheritance projects reset growth on loss, carries stars, and increments a
   assert.equal(athlete.age,39);assert.equal(athlete.specialization.threePoint,14);
 });
 
-test('drawing and passing never raise cash, and a full-roster signing pays the outgoing contract once',()=>{
+test('drawing and passing never raise cash, and recruit swaps are free while standalone release pays severance',()=>{
   let s=createGame('career','BOS',84);
   const cash=s.money,coins=s.coins;
   for(let batch=0;batch<3;batch++){
@@ -94,9 +94,10 @@ test('drawing and passing never raise cash, and a full-roster signing pays the o
   const cost=outgoing.salary*outgoing.years*.5;
   s.pending=[incoming];
   const options={action:'sign',releaseId:outgoing.id};
-  assert.throws(()=>command({...s,money:cost},'sign',options));
+  assert.throws(()=>command({...s,money:0},'sign',options));
+  assert.equal(command({...s,pending:[]},'release',{id:outgoing.id}).money,cash-cost);
   const after=command(s,'sign',options);
-  assert.equal(after.money,cash-cost);
+  assert.equal(after.money,cash);
   assert.equal(after.roster.length,12);
   assert(!after.roster.some(p=>p.id===outgoing.id));
   assert(after.roster.some(p=>p.identityId===incoming.identityId));

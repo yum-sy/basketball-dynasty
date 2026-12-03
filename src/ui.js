@@ -1497,9 +1497,10 @@ function pendingMachine(tray) {
 function swapSummary(incoming,outgoing,index){
   if(!incoming || !outgoing)return '';
   const score=p=>num(p.ovr)+(isCareer()?' / '+num(p.potential??p.attributes?.potential):'');
+  const salaryChange=isCareer()?salaryFor(incoming.ovr)-outgoing.salary:0;
   return '<span>'+scoutingText('종합','OVR')+(isCareer()?scoutingText(' / 잠재력',' / POT'):'')+' · '+score(outgoing)+' → <b>'+score(incoming)+'</b></span>'+
     btn('scoutCompare',scoutingText('능력 비교','Compare skills'),'compact','data-index="'+index+'"')+
-    (isCareer()?'<small>'+scoutingText('방출 시 구단 지출','Club release expense')+' −'+num(releaseCost(outgoing))+' M · '+scoutingText('잔액','Cash after')+' '+num(state.money-releaseCost(outgoing))+' M</small>':'');
+    (isCareer()?'<small>'+scoutingText('교체 무료 · 연봉 총액 변화','Free swap · annual payroll change')+' '+(salaryChange>0?'+':'')+num(salaryChange)+' M</small>':'');
 }
 function showSwapComparison(incoming,outgoing){
   if(!incoming || !outgoing)return;
@@ -1554,7 +1555,7 @@ function results(tray) {
         ' · '+scoutingText('연봉 ','Annual salary ')+num(salaryFor(p.ovr))+' M</div>'
       : "") +
     (!owned && state.roster.length >= 12
-      ? field("영입 시 방출할 선수", "release" + i, releaseOptions)+'<div class="swapSummary" data-swap-summary>'+swapSummary(p,state.roster[0],i)+'</div>'
+      ? field(scoutingText("교체할 선수","Player to swap"), "release" + i, releaseOptions)+'<div class="swapSummary" data-swap-summary>'+swapSummary(p,state.roster[0],i)+'</div>'
       : "") +
     (!isCareer()
       ? field("교환 성장 대상", "target" + i, playerOptions())
