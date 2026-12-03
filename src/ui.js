@@ -2004,7 +2004,7 @@ async function click(a) {
     return;
   }
   if (act === "train" || act === "teamtrain") {
-    if(await apply("train",{id,team:act==="teamtrain",category:read("category"),focusKey:read("trainingFocus")||null,intensity:read("intensity","normal")},false)){
+    if(await apply("train",{id,team:act==="teamtrain",category:read("category"),intensity:read("intensity","normal")},false)){
       completedTraining();
       render();
     }
@@ -2251,7 +2251,7 @@ document.addEventListener("change", async (e) => {
       $("main").querySelectorAll("details").forEach((node,i)=>node.open=!!expanded[i]);
       settings();translateTree(document.documentElement);document.querySelector('[name="language"]:checked').focus();return;
     }
-    if(page==="training" && ["trainingScope","trainingPlayer","trainingResultPlayer","trainingFocus","category","intensity"].includes(el.id)){
+    if(page==="training" && ["trainingScope","trainingPlayer","trainingResultPlayer","category","intensity"].includes(el.id)){
       updateTraining(el.id,el.value);
       render();
       $(el.id)?.focus({preventScroll:true});

@@ -3,12 +3,15 @@ import assert from 'node:assert/strict';
 import {command,createGame,previewTraining} from '../src/game.js';
 import {assemble} from '../src/league.js';
 import {random} from '../src/rules.js';
-import {trainingChance} from '../src/training.js';
+import {specialistDrills,trainingChance} from '../src/training.js';
 
 function club(){
   const s=createGame('career','BOS',23);
-  s.roster=assemble(s,s.team,s.season);
+  s.roster=structuredClone(assemble(s,s.team,s.season));
   return s;
+}
+function limitShootingTo(p,key){
+  for(const other of specialistDrills.shooting)if(other!==key)p.attributes[other]=100;
 }
 test('Training forecasts every affected rating and workload without changing the save',()=>{
   const s=club(),original=structuredClone(s);
@@ -24,7 +27,14 @@ test('Training forecasts every affected rating and workload without changing the
       const forecast=expected.players.find(p=>p.id===row.id);
       assert.equal(row.chance,forecast.chance);
       assert.deepEqual(row.before,forecast.before);
-      if(row.outcome==='success')assert.deepEqual(row.after,forecast.after);
+      if(row.outcome==='success' && !row.groupDraw)assert.deepEqual(row.after,forecast.after);
+      if(row.outcome==='success' && row.groupDraw){
+        const hit=new Set(row.groupDraw.selectedKeys);
+        for(const [key,rating] of Object.entries(row.after.attributes)){
+          assert.equal(rating,hit.has(key)?forecast.after.attributes[key]:row.before.attributes[key]);
+        }
+        assert.equal(row.after.fatigue,forecast.after.fatigue);
+      }
       if(row.outcome==='failure')assert.deepEqual(row.after.attributes,row.before.attributes);
       const updated=after.roster.find(p=>p.id===row.id);
       assert.equal(row.after.ovr,updated.ovr);
@@ -103,29 +113,25 @@ test('Development odds decline with high ratings, little room, fatigue and inten
   assert(trainingChance({...young,fatigue:60},'general')<trainingChance(young,'general'));
 });
 
-test('Focused drills use the selected skill for odds and modify only that skill',()=>{
+test('Six distinct career drills draw within their own group and ignore legacy single-skill inputs',()=>{
   const s=club(),p=s.roster[0];
-  p.age=20;
-  p.potential=99;
-  p.baseAttributes={...p.attributes,threePoint:44,midrange:92};
-  p.attributes={...p.baseAttributes};
-  const opts={id:p.id,category:'shooting',intensity:'normal'};
-  assert(trainingChance(p,'shooting','normal','threePoint')>=.90);
-  assert(trainingChance(p,'shooting','normal','midrange')<.60);
-  const low=previewTraining(s,{...opts,focusKey:'threePoint'}).players[0];
-  assert.deepEqual(Object.keys(low.before.attributes),['threePoint']);
-  assert(low.after.attributes.threePoint>low.before.attributes.threePoint);
-  s.rng=1972;
-  const next=command(s,'train',{...opts,focusKey:'threePoint'});
-  assert.equal(next.lastTraining.players[0].outcome,'success');
-  assert.equal(next.roster[0].attributes.midrange,92);
-  assert.throws(()=>command(s,'train',{...opts,focusKey:'block'}));
-  assert.throws(()=>command(s,'train',{...opts,category:'general',focusKey:'threePoint'}));
+  assert.deepEqual(Object.keys(specialistDrills),['scoring','shooting','playmaking','defense','rebounding','physical']);
+  assert.deepEqual(specialistDrills.rebounding,['offensiveRebound','defensiveRebound']);
+  assert(specialistDrills.scoring.includes('insideScoring'));
+  assert(!specialistDrills.shooting.includes('insideScoring'));
+  for(const category of Object.keys(specialistDrills)){
+    const opts={id:p.id,category};s.rng=1972;
+    const group=command(s,'train',opts).lastTraining;
+    assert.equal(group.focusKey,null);
+    assert.deepEqual(group,command(s,'train',{...opts,focusKey:'threePoint'}).lastTraining);
+    assert(group.players[0].groupDraw.selectedKeys.every(key=>specialistDrills[category].includes(key)));
+  }
 });
 
 test('A high workload mechanics setback costs two target points, keeps ceilings and survives reload',()=>{
   const s=club(),p=s.roster[0];
-  const opts={id:p.id,category:'shooting',intensity:'high',focusKey:'threePoint'};
+  limitShootingTo(p,'threePoint');
+  const opts={id:p.id,category:'shooting',intensity:'high'};
   const before=previewTraining(s,opts).players[0];
   assert.equal(before.criticalChance,.02);
   assert.equal(before.lossKey,null);
@@ -145,7 +151,7 @@ test('A high workload mechanics setback costs two target points, keeps ceilings 
   const saved=JSON.parse(JSON.stringify(next));
   assert.deepEqual(saved.lastTraining,next.lastTraining);
   saved.trainingDay++;saved.rng=1972;
-  const rehearse=command(saved,'train',{...opts,focusKey:'freeThrow'});
+  const rehearse=command(saved,'train',{...opts,category:'physical'});
   assert.equal(rehearse.roster[0].attributes.threePoint,row.after.attributes.threePoint);
   for(const intensity of ['low','normal']){
     const attempt=command(s,'train',{...opts,intensity}).lastTraining.players[0];
@@ -170,9 +176,6 @@ test('A high ceiling and a low rating increase the size of a successful gain for
   assert(gain(elitePotential,'threePoint')>=2*gain(elitePotential,'midrange'));
   p.potential=70;
   assert(gain(elitePotential,'threePoint')>=2*gain(preview(),'threePoint'));
-  p.potential=99;
-  const focused=previewTraining(s,{...opts,focusKey:'threePoint'}).players[0];
-  assert.equal(gain(focused,'threePoint'),gain(elitePotential,'threePoint'));
 });
 
 test('Intense skill drills double uncapped growth while repeated workloads worsen both risks',()=>{
@@ -181,7 +184,8 @@ test('Intense skill drills double uncapped growth while repeated workloads worse
   p.age=20;p.baseOvr=p.ovr=62;p.potential=99;
   p.baseAttributes={...p.attributes,threePoint:45};
   p.attributes={...p.baseAttributes};
-  const options={id:p.id,category:'shooting',focusKey:'threePoint'};
+  limitShootingTo(p,'threePoint');
+  const options={id:p.id,category:'shooting'};
   const inspect=intensity=>previewTraining(s,{...options,intensity}).players[0];
   const normal=inspect('normal'),high=inspect('high');
   const gain=r=>r.after.specialization-r.before.specialization;
@@ -212,45 +216,46 @@ test('Intense skill drills double uncapped growth while repeated workloads worse
   assert.equal(inspect('normal').after.attributes.threePoint,cap);
 });
 
-test('Three focused high successes award one skill point once; misses and other drills preserve progress',()=>{
+test('Three high successes that award the same skill award one skill point once; misses and other drills preserve progress',()=>{
   let s=club();const p=s.roster[0];
   p.potential=99;p.baseOvr=p.ovr=60;p.age=36;
   p.baseAttributes={...p.attributes,threePoint:55,freeThrow:60};p.attributes={...p.baseAttributes};
-  const opts={id:p.id,category:'shooting',intensity:'high',focusKey:'threePoint'};
+  limitShootingTo(p,'threePoint');
+  const opts={id:p.id,category:'shooting',intensity:'high'};
   function attempt(seed,extra){
     s.trainingDay++;s.roster[0].fatigue=0;s.rng=seed;
     s=command(s,'train',{...opts,...extra});
     return s.lastTraining.players[0];
   }
-  assert.equal(attempt(1972).mastery.after,1);
-  assert.equal(attempt(1770).mastery.after,1);
-  assert.equal(attempt(1932).mastery.after,1);
-  assert.equal(attempt(1972,{focusKey:'freeThrow'}).mastery.after,1);
-  assert.equal(attempt(1972,{focusKey:null}).mastery,null);
-  assert.equal(attempt(1972,{intensity:'normal'}).mastery,null);
-  assert.equal(attempt(1972).mastery.after,2);
+  assert.equal(attempt(1972).masteries.threePoint.after,1);
+  assert.equal(attempt(1770).masteries.threePoint.after,1);
+  assert.equal(attempt(1932).masteries.threePoint.after,1);
+  assert.equal(attempt(1972,{category:'recovery'}).masteries,null);
+  assert.equal(attempt(1972,{intensity:'normal'}).masteries,null);
+  assert.equal(attempt(1972).masteries.threePoint.after,2);
   s=JSON.parse(JSON.stringify(s));s.roster[0].fatigue=0;s.trainingDay++;
   const forecast=previewTraining(s,opts).players[0];
   const control=structuredClone(s);control.roster[0].trainingMastery.threePoint=0;
   const ordinary=previewTraining(control,opts).players[0];
-  assert.deepEqual(forecast.mastery,{before:2,after:3,goal:3,earned:true,bonus:'skill'});
+  assert.deepEqual(forecast.masteries.threePoint,{before:2,after:3,goal:3,earned:true,bonus:'skill'});
   assert.equal(forecast.after.attributes.threePoint,ordinary.after.attributes.threePoint+1);
   assert.equal(s.roster[0].trainingMastery.threePoint,2);
-  assert.equal(attempt(1770).mastery.earned,false);
-  assert.deepEqual(attempt(1972).mastery,forecast.mastery);
-  assert.deepEqual(attempt(1972).mastery,{before:3,after:3,goal:3,earned:false,bonus:null});
-  assert.equal(s.roster[0].trainingMastery.freeThrow,1);
+  assert.equal(attempt(1770).masteries.threePoint.earned,false);
+  assert.deepEqual(attempt(1972).masteries.threePoint,forecast.masteries.threePoint);
+  assert.deepEqual(attempt(1972).masteries.threePoint,{before:3,after:3,goal:3,earned:false,bonus:null});
+  assert.equal(s.roster[0].trainingMastery.freeThrow,undefined);
   const nextVersion={...p,id:p.id+'-next',year:p.year+1};
   delete nextVersion.trainingMastery;
   s.pending=[nextVersion];
   const swapped=command(s,'sign',{action:'replace'});
   const retained=swapped.roster.find(r=>r.identityId===p.identityId);
-  assert.deepEqual(retained.trainingMastery,{threePoint:3,freeThrow:1});
+  assert.deepEqual(retained.trainingMastery,{threePoint:3});
 });
 
 test('Mastery converts to fatigue relief at a skill ceiling and is tracked per team participant',()=>{
   const s=club(),p=s.roster[0];p.potential=99;
-  const opts={id:p.id,category:'shooting',intensity:'high',focusKey:'threePoint'};
+  limitShootingTo(p,'threePoint');
+  const opts={id:p.id,category:'shooting',intensity:'high'};
   p.baseAttributes={...p.attributes};
   const cap=previewTraining(s,opts).players[0].before.caps.threePoint;
   p.attributes.threePoint=cap-1;p.specialization={threePoint:cap-1-p.baseAttributes.threePoint};p.trainingMastery={threePoint:2};
@@ -259,17 +264,17 @@ test('Mastery converts to fatigue relief at a skill ceiling and is tracked per t
   const actual=command(s,'train',opts).lastTraining.players[0];
   const control=command(normal,'train',opts).lastTraining.players[0];
   assert.equal(actual.after.attributes.threePoint,cap);
-  assert.equal(actual.mastery.bonus,'fatigue');
+  assert.equal(actual.masteries.threePoint.bonus,'fatigue');
   assert.equal(actual.after.fatigue,control.after.fatigue-4);
   assert(actual.after.condition>control.after.condition);
   const team=previewTraining(s,{...opts,team:true});
-  assert.equal(team.players[0].mastery.earned,true);
+  assert.equal(team.players[0].masteries.threePoint.earned,true);
   for(const row of team.players.slice(1)){
-    assert.equal(row.mastery.before,0);assert.equal(row.mastery.earned,false);
+    for(const progress of Object.values(row.masteries)){assert.equal(progress.before,0);assert.equal(progress.earned,false);}
   }
   const next=command(s,'train',{...opts,team:true});
   assert.equal(next.roster[0].trainingMastery.threePoint,3);
-  for(const row of next.lastTraining.players.slice(1))assert.equal(row.mastery.after,Number(row.outcome==='success'));
+  for(const row of next.lastTraining.players.slice(1))for(const [key,progress] of Object.entries(row.masteries))assert.equal(progress.after,Number(row.groupDraw.selectedKeys.includes(key)));
 });
 
 test('Every trainable stat has disjoint outcome probabilities across the full ratings scale',()=>{
@@ -277,7 +282,8 @@ test('Every trainable stat has disjoint outcome probabilities across the full ra
   p.baseOvr=p.ovr=60;p.potential=100;
   p.baseAttributes={...p.attributes,threePoint:100};
   p.attributes={...p.baseAttributes};
-  const opts={id:p.id,category:'shooting',focusKey:'threePoint'};
+  limitShootingTo(p,'threePoint');
+  const opts={id:p.id,category:'shooting'};
   const buckets=new Map();
   for(let seed=0;buckets.size<100;seed++){
     const roll=random({rng:seed})*100;
@@ -289,7 +295,7 @@ test('Every trainable stat has disjoint outcome probabilities across the full ra
     let prevNormal=1,prevHigh=1;
     for(let rating=1;rating<=100;rating++){
       p.attributes.threePoint=rating;
-      const chance=intensity=>trainingChance(p,opts.category,intensity,opts.focusKey);
+      const chance=intensity=>trainingChance(p,opts.category,intensity,s);
       const normal=chance('normal'),high=chance('high');
       if(rating===100){
         assert.equal(high,0);assert.equal(normal,0);
@@ -331,7 +337,8 @@ test('Visible session points stay fixed across star levels and elite coaching, w
       const expected=row.growthRule.bonusKeys.includes(key)?4:2;
       assert.equal(row.after.attributes[key]-row.before.attributes[key],expected);
     }
-    const light={...opts,intensity:'low',focusKey:'midrange'};
+    limitShootingTo(p,'midrange');
+    const light={...opts,intensity:'low'};
     for(let n=0;n<2;n++){
       s.trainingDay++;s.rng=1972;
       const trained=command(s,'train',light);s.roster=trained.roster;
@@ -342,7 +349,8 @@ test('Visible session points stay fixed across star levels and elite coaching, w
 test('Prospect thresholds include 85 potential, 75 current rating and ten points of runway',()=>{
   const s=club(),p=s.roster[0];
   p.potential=85;p.baseOvr=p.ovr=75;p.attributes={...p.attributes,threePoint:75};p.baseAttributes={...p.attributes};
-  const opts={id:p.id,category:'shooting',focusKey:'threePoint'};
+  limitShootingTo(p,'threePoint');
+  const opts={id:p.id,category:'shooting'};
   const forecast=()=>previewTraining(s,opts).players[0];
   assert.deepEqual(forecast().growthRule,{base:1,prospectExtra:1,bonusKeys:['threePoint']});
   p.baseOvr=76;assert.deepEqual(forecast().growthRule.bonusKeys,[]);
@@ -359,7 +367,7 @@ test('Prospect thresholds include 85 potential, 75 current rating and ten points
 test('Every target in a group can draw each setback story from the one outcome roll',()=>{
   const s=club(),p=s.roster[0];
   const opts={id:p.id,category:'shooting',intensity:'high'};
-  const keys=['midrange','threePoint','freeThrow'];
+  const keys=previewTraining(s,opts).players[0].groupDraw.eligibleKeys;
   const scenarios=[['mechanics',2,.3],['confidence',3,.75],['strain',4,.95]];
   for(const [index,key] of keys.entries())for(const [kind,points,quantile] of scenarios){
     const midpoint=.98+.02*(index+quantile)/keys.length;
@@ -378,8 +386,8 @@ test('Every target in a group can draw each setback story from the one outcome r
 
 test('A physical setback and a simultaneous medical roll produce just one injury and respect the stat floor',()=>{
   const s=club(),p=s.roster[0];
-  p.attributes.threePoint=2;p.fatigue=65;
-  const opts={id:p.id,category:'shooting',focusKey:'threePoint',intensity:'high'};
+  p.attributes.threePoint=2;p.fatigue=65;limitShootingTo(p,'threePoint');
+  const opts={id:p.id,category:'shooting',intensity:'high'};
   let seed=0;
   for(;;seed++){
     const probe={rng:seed};
@@ -397,4 +405,100 @@ test('A physical setback and a simultaneous medical roll produce just one injury
   next.trainingDay++;
   assert.equal(previewTraining(next,opts).players.length,0);
   assert.equal(previewTraining(next,{id:p.id,category:'recovery'}).players.length,1);
+});
+
+test('A shooting group can improve one skill, any distinct pair, or every available skill',()=>{
+  const s=club(),p=s.roster[0];s.roster=[p];p.potential=99;
+  const opts={id:p.id,category:'shooting',intensity:'normal'};
+  const before=structuredClone(s);
+  const forecast=previewTraining(s,opts).players[0].groupDraw;
+  assert.deepEqual(s,before);
+  assert.deepEqual(forecast.eligibleKeys,['midrange','threePoint','freeThrow']);
+  assert.deepEqual(forecast.distribution,[{count:1,percent:60},{count:2,percent:30},{count:3,percent:10}]);
+  assert(Math.abs(forecast.inclusionChance-.5)<1e-9);
+  assert.deepEqual(forecast.selectedKeys,[]);
+  const widths={1:0,2:0,3:0},hits=Object.fromEntries(forecast.eligibleKeys.map(key=>[key,0]));
+  const combinations=new Set();
+  let successes=0;
+  for(let i=1;i<=2000;i++){
+    s.rng=Math.imul(i,2654435761)>>>0;
+    const after=command(s,'train',opts);
+    const row=after.lastTraining.players[0],selected=row.groupDraw.selectedKeys;
+    if(row.outcome==='failure'){
+      const probe={rng:s.rng};random(probe);
+      assert.equal(after.rng,probe.rng);
+      assert.deepEqual(selected,[]);
+      continue;
+    }
+    successes++;
+    assert.equal(new Set(selected).size,selected.length);
+    widths[selected.length]++;
+    for(const key of selected)hits[key]++;
+    combinations.add([...selected].sort().join('/'));
+    for(const key of forecast.eligibleKeys){
+      assert.equal(row.after.attributes[key]>row.before.attributes[key],selected.includes(key));
+    }
+  }
+  assert.equal(combinations.size,7);
+  for(const {count,percent} of forecast.distribution)assert(Math.abs(widths[count]/successes-percent/100)<.04);
+  for(const hit of Object.values(hits))assert(Math.abs(hit/successes-forecast.inclusionChance)<.04);
+});
+
+test('Group odds merge widths and exclude capped or missing targets',()=>{
+  const s=club(),p=s.roster[0];p.potential=99;
+  p.baseAttributes={...p.attributes};
+  const opts={id:p.id,category:'shooting'};
+  const plan=()=>previewTraining(s,opts).players[0].groupDraw;
+  p.attributes.threePoint=100;
+  assert.deepEqual(plan().eligibleKeys,['midrange','freeThrow']);
+  assert.deepEqual(plan().distribution,[{count:1,percent:60},{count:2,percent:40}]);
+  assert.equal(plan().inclusionChance,.7);
+  delete p.attributes.midrange;
+  assert.deepEqual(plan().eligibleKeys,['freeThrow']);
+  assert.deepEqual(plan().distribution,[{count:1,percent:100}]);
+  assert.equal(plan().inclusionChance,1);
+  s.rng=1972;
+  const probe={rng:s.rng};random(probe);
+  const next=command(s,'train',opts);
+  assert.equal(next.rng,probe.rng,'a certain single target needs no selection draw');
+  assert.deepEqual(next.lastTraining.players[0].groupDraw.selectedKeys,['freeThrow']);
+  assert.equal(next.roster[0].attributes.midrange,undefined);
+  assert.equal(next.roster[0].attributes.threePoint,100);
+  p.attributes.freeThrow=100;
+  assert.equal(previewTraining(s,opts).players.length,0);
+});
+
+test('Automatic high-workload mastery follows the awarded subset and combines fatigue relief only once',()=>{
+  const s=club(),p=s.roster[0],opts={id:p.id,category:'shooting',intensity:'high'};
+  p.potential=99;
+  const keys=specialistDrills.shooting;
+  p.baseAttributes={...p.attributes};
+  const caps=previewTraining(s,opts).players[0].before.caps;
+  p.specialization={};
+  p.trainingMastery=Object.fromEntries(keys.map(key=>[key,2]));
+  for(const key of keys){
+    p.attributes[key]=caps[key]-1;
+    p.specialization[key]=p.attributes[key]-p.baseAttributes[key];
+  }
+  const forecast=previewTraining(s,opts).players[0];
+  assert.deepEqual(forecast.groupDraw.selectedKeys,[]);
+  assert.deepEqual(p.trainingMastery,Object.fromEntries(keys.map(key=>[key,2])));
+  const seedWith=(all)=>{
+    for(let seed=0;;seed++){
+      const probe={rng:seed};
+      if(random(probe)<forecast.chance && (all?random(probe)>=.90:random(probe)<.60))return seed;
+    }
+  };
+  for(const all of [false,true]){
+    s.rng=seedWith(all);
+    const result=command(s,'train',opts),row=result.lastTraining.players[0];
+    assert.equal(row.groupDraw.selectedKeys.length,all?3:1);
+    assert.equal(row.after.fatigue-row.before.fatigue,13);
+    for(const key of keys){
+      const awarded=row.groupDraw.selectedKeys.includes(key);
+      assert.deepEqual(row.masteries[key],{before:2,after:awarded?3:2,goal:3,earned:awarded,bonus:awarded?'fatigue':null});
+      assert.equal(result.roster[0].trainingMastery[key],awarded?3:2);
+    }
+    assert.deepEqual(row,command(JSON.parse(JSON.stringify(s)),'train',opts).lastTraining.players[0]);
+  }
 });

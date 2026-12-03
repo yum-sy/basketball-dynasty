@@ -51,7 +51,6 @@
 .playerRatingGrid {display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:7px 14px;margin:.4rem 0}
 .playerRatingGrid>div {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:2px 4px;font-size:.85rem}
 .playerRatingGrid .ratingMeter {grid-column:1/-1}
-.trainingBoard .field:has(#trainingFocus) {grid-column:1/-1;display:grid;grid-template-columns:minmax(104px,.88fr) minmax(0,1.35fr);align-items:center;gap:4px}
 .trainingCompare {white-space:normal}
 @media(max-width:700px){
  .game-page:has(>.trainingBoard){display:flex;flex-direction:column}
@@ -76,3 +75,5 @@
 .trainingGroup .trainingGrowthRule>div {margin:4px 0;font-weight:normal;line-height:1.35}
 .trainingGroup .trainingGrowthRule p {margin-top:4px}
 .trainingOdds .trainingLoss {overflow-wrap:anywhere}
+
+.trainingCompare .skillMastery {display:block;font-size:10px;line-height:1.15;color:inherit}
