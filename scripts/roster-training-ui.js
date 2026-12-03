@@ -78,8 +78,11 @@ try {
     for(const category of ["handling","shooting","playmaking","defense","rebounding","physical"])assert(options.includes(category));
     assert(!options.includes("general"));
     assert(await page.locator(".trainingCompare .ratingMeter").count()>=1);
-    for(const intensity of ['low','normal','high']){
+    assert.deepEqual(await page.locator('#intensity option').evaluateAll(opts=>opts.map(o=>o.value)),['normal','high']);
+    for(const intensity of ['normal','high']){
       await page.selectOption('#intensity',intensity);
+      assert(await page.locator('.pointMark.gain').count()>0);
+      assert.equal(await page.locator('.pointMark.loss').count()>0,intensity==='high');
       assert(await page.locator('.outcomeCue.flat').isVisible());
       assert.equal(await page.locator('.outcomeCue.setback').count(),Number(intensity==='high'));
       assert.doesNotMatch(await page.locator('.trainingBoard').textContent(),/\d+\s*%/);

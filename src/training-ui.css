@@ -86,3 +86,8 @@
 .outcomeCue i{font: bold 12px/16px monospace;width:16px;text-align:center;background:#396854;color:#fff}
 .outcomeCue.flat{color:#594d37}.outcomeCue.flat i{background:#6b604e}
 .outcomeCue.setback{font-weight:bold;color:#883d26}.outcomeCue.setback i{background:#913e25}
+.ratingMeter .pointMark{inset:auto;top:0;height:100%;width:2px;transform:translateX(-100%);z-index:3}
+.ratingMeter .pointMark.now{background:#163c34}
+.ratingMeter .pointMark.gain,.ratingLegend .gainKey{background:#2179a2;outline:1px solid #fff;z-index:4}
+.ratingMeter .pointMark.loss,.ratingLegend .lossKey{background:repeating-linear-gradient(135deg,#8f3528 0 2px,#ffc594 2px 4px)}
+.trainingBoard .ratingLegend{gap:2px 7px}

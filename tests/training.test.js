@@ -111,7 +111,7 @@ test('Development odds decline with high ratings, little room, fatigue and inten
   const elite={...p,ovr:98,potential:99,fatigue:0};
   assert(trainingChance(young,'general')>trainingChance(elite,'general'));
   assert(trainingChance(elite,'general')>=.50 && trainingChance(elite,'general')<=.53);
-  assert(trainingChance(young,'general','low')>trainingChance(young,'general','high'));
+  assert(trainingChance(young,'general','normal')>trainingChance(young,'general','high'));
   assert(trainingChance({...young,fatigue:60},'general')<trainingChance(young,'general'));
 });
 
@@ -155,7 +155,7 @@ test('A high workload mechanics setback costs two target points, keeps ceilings 
   saved.trainingDay++;saved.rng=1972;
   const rehearse=command(saved,'train',{...opts,category:'physical'});
   assert.equal(rehearse.roster[0].attributes.threePoint,row.after.attributes.threePoint);
-  for(const intensity of ['low','normal']){
+  for(const intensity of ['normal']){
     const attempt=command(s,'train',{...opts,intensity}).lastTraining.players[0];
     assert.equal(attempt.criticalChance,0);
     assert.equal(attempt.outcome,'failure');
@@ -304,7 +304,6 @@ test('Every trainable stat has disjoint outcome probabilities across the full ra
         continue;
       }
       assert(normal>=.5 && normal<=.95 && high<=.5 && high>=.08);
-      assert(chance('low')>=normal);
       assert(high<=prevHigh && normal<=prevNormal);
       prevHigh=high;prevNormal=normal;
       const row=previewTraining(s,{...opts,intensity:'high'}).players[0];
@@ -340,12 +339,7 @@ test('Visible session points stay fixed across star levels and elite coaching, w
       assert.equal(row.after.attributes[key]-row.before.attributes[key],expected);
     }
     limitShootingTo(p,'midrange');
-    const light={...opts,intensity:'low'};
-    for(let n=0;n<2;n++){
-      s.trainingDay++;s.rng=1972;
-      const trained=command(s,'train',light);s.roster=trained.roster;
-    }
-    assert.equal(s.roster[0].attributes.midrange,row.before.attributes.midrange+1);
+    assert.throws(()=>command(s,'train',{...opts,intensity:'low'}));
   }
 });
 test('Prospect thresholds include 85 potential, 75 current rating and ten points of runway',()=>{
