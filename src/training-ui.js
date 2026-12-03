@@ -126,16 +126,19 @@ export function renderTraining(state,{h,num,select,field,btn,panel}){
     const losses=eligible && row.criticalChance>0 && a>1
       ? [...new Set(events.map(e=>Math.max(1,a-e.points)))].sort((x,y)=>x-y):[];
     const gains=eligible?(group.milestoneRatings?.[skill]??[b]).filter(n=>n>a):[];
-    const meter=showCaps && Number.isFinite(cap)?ratingMeter(result?b:a,cap,previewSkill?{gains,losses}:null):'';
+    const meter=showCaps && Number.isFinite(cap)?ratingMeter(result?b:a,cap,previewSkill?{gains,losses}:null,result?a:null):'';
     const targets=previewSkill?[...losses,a,...gains]:null;
     const meterRow=meter?'<tr class="skillTrack"><td colspan="5">'+meter+'</td></tr>':'';
     const range=variable && delta>0;
     const forecast=targets?targets.map(num).join(' / '):range?num(a)+'–'+num(b):num(b);
     const progress=mastery?'<small class="skillMastery">'+text('숙련 ','Mastery ')+num(result?mastery.after:mastery.before)+'/'+num(mastery.goal??goal)+'</small>':'';
-    return '<tr><th scope="row">'+h(label)+progress+'</th><td>'+num(a)+'</td><td>'+(row?forecast:'—')+'</td><td class="'+(change==='—'?'':(lowerBetter?delta<0:delta>0)?'trainBenefit':'trainCost')+'">'+(targets?targets.map(n=>n>a?'+'+num(n-a):num(n-a)).join(' / '):range?'0…'+change:change)+'</td>'+
+    const related=result && group?.additionalKeys?.includes(skill)?'<small class="relatedGain">'+text('동반 성장','Related gain')+'</small>':'';
+    return '<tr><th scope="row">'+h(label)+related+progress+'</th><td>'+num(a)+'</td><td>'+(row?forecast:'—')+'</td><td class="'+(change==='—'?'':(lowerBetter?delta<0:delta>0)?'trainBenefit':'trainCost')+'">'+(targets?targets.map(n=>n>a?'+'+num(n-a):num(n-a)).join(' / '):range?'0…'+change:change)+'</td>'+
       (showCaps?'<td class="trainingCap">'+(Number.isFinite(cap)?num(cap):'')+'</td>':'')+'</tr>'+meterRow;
   };
   const ratingKeys=result && group && row.outcome==='success'?[...group.selectedKeys,...(group.additionalKeys??[])]:
+    result && row?.outcome==='criticalFailure' && lost?[lost]:
+    result && row?.outcome==='failure' && group?Object.keys(before.attributes).filter(k=>specialistDrills[category]?.includes(k)):
     group && !result?trainingRatings(athlete,category):row?Object.keys(before.attributes):trainingRatings(athlete,category);
   const showCaps=statDrill && (Number.isFinite(potential)||ratingKeys.some(key=>Number.isFinite(capFor(key))));
   const overall=comparison(text('종합','OVR'),before.ovr,after.ovr,false,potential,variableGrowth);
