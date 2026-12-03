@@ -1,8 +1,10 @@
 import {getLanguage,localize} from './i18n.js';
+import {trainingBalance} from '../data/training-balance.js';
 import {attrNames} from './ko.js';
-import {previewTraining} from './game.js';
+import {previewTraining,rules} from './game.js';
 import {trainingRatings,trainingRestriction} from './training.js';
 import {trainingPotential,attributeCeiling} from './training-caps.js';
+import {ratingMeter,ratingLegend} from './rating-meter.js';
 import './training-ui.css';
 
 const text=(ko,en)=>getLanguage()==='ko'?ko:en;
@@ -13,9 +15,10 @@ const types={
 const loads={low:['낮게','Low'],normal:['보통','Normal'],high:['높게','High']};
 const reasons={complete:['오늘 훈련 완료','Trained today'],injured:['부상 · 회복 훈련 가능','Injured · recovery only'],tired:['피로 누적 · 회복 훈련 가능','Fatigued · recovery only'],capped:['이 훈련의 성장 한계에 도달했습니다.','Growth cap reached for this drill.']};
 const labels=choices=>Object.fromEntries(Object.entries(choices).map(([k,v])=>[k,text(...v)]));
-const draft={category:'general',intensity:'normal',trainingScope:'individual',trainingPlayer:'',trainingResultPlayer:'',showReport:false};
+const draft={category:'general',intensity:'normal',trainingFocus:'',trainingScope:'individual',trainingPlayer:'',trainingResultPlayer:'',showReport:false};
 
 export function updateTraining(field,value){
+  if(field==='category' && draft.category!==value)draft.trainingFocus='';
   if(field==='trainingPlan')draft.showReport=false;
   else if(field==='trainingReport')draft.showReport=true;
   else if(Object.hasOwn(draft,field))draft[field]=value;
@@ -32,50 +35,102 @@ export function renderTraining(state,{h,num,select,field,btn,panel}){
   if(!state.roster.length && !result)return panel(text('선수 훈련','Training'),'<p>'+text('영입한 선수를 선택해 훈련할 수 있습니다.','Recruit a player to start training.')+'</p>','trainingBoard');
   const athlete=state.roster.find(p=>p.id===draft.trainingPlayer)??state.roster[0];
   if(athlete)draft.trainingPlayer=athlete.id;
-  const report=result?latest:previewTraining(state,{category:draft.category,intensity:draft.intensity,id:athlete.id,team});
+  const report=result?latest:previewTraining(state,{category:draft.category,intensity:draft.intensity,focusKey:draft.trainingFocus||null,id:athlete.id,team});
   const row=result?(report.players.find(p=>p.id===draft.trainingResultPlayer)??report.players[0]):report.players.find(p=>p.id===athlete.id);
   const category=report.category, recovery=category==='recovery';
   const tabs=latest?.players?.length?'<div class="trainingTabs">'+
     btn('trainingPlan',text('훈련 계획','Plan'),'',`aria-pressed="${!result}"`)+btn('trainingReport',text('최근 결과','Last result'),'',`aria-pressed="${!!result}"`)+'</div>':'';
   let controls='';
   if(result){
-    controls='<div class="trainingReceipt"><strong>'+text(...types[category])+'</strong> · '+
+    controls='<div class="trainingReceipt"><strong>'+text(...types[category])+(report.focusKey?' · '+h(localize(attrNames[report.focusKey])):'')+'</strong> · '+
       (recovery?'':text(...loads[report.intensity])+' · ')+text('완료 '+report.players.length+'명',report.players.length+' completed')+'</div>'+
       playerSelect(text('훈련한 선수','Trained player'),'trainingResultPlayer',report.players,row.id);
   }else{
+    const focusChoices=rules.training[category];
+    const focusControl=focusChoices?field(text('집중 능력','Target skill'),'trainingFocus',
+      select(['',...focusChoices],draft.trainingFocus,{'':text('분야 전체','All skills in drill'),...Object.fromEntries(focusChoices.map(key=>[key,localize(attrNames[key])]))})): '';
     controls='<div class="trainingSelectors">'+
       field(text('대상','Scope'),'trainingScope',select(['individual','team'],draft.trainingScope,{individual:text('개인','Individual'),team:text('선수단','Team')}))+
       playerSelect(team?text('선수별 예상','Player preview'):text('선수','Player'),'trainingPlayer',state.roster,athlete.id)+
       field(text('훈련 종류','Drill'),'category',select(Object.keys(types),category,labels(types)))+
-      (recovery?'':field(text('훈련 강도','Intensity'),'intensity',select(Object.keys(loads),draft.intensity,labels(loads))))+'</div>';
+      (recovery?'':field(text('훈련 강도','Intensity'),'intensity',select(Object.keys(loads),draft.intensity,labels(loads))))+focusControl+'</div>';
   }
   const before=row?.before??athlete,after=row?.after??before;
   const statDrill=!recovery && category!=='tactics';
-  const restriction=result?'':trainingRestriction(athlete,state,category);
+  const restriction=result?'':trainingRestriction(athlete,state,category,draft.trainingFocus||null);
   // Reported caps and odds describe this session, even after a player changes teams.
   const potential=before.potential??(!result?trainingPotential(athlete):undefined);
   const capFor=key=>before.caps?.[key]??(!result?attributeCeiling(athlete,key):undefined);
   const chance=row?.chance;
   const hasChance=Number.isFinite(chance);
-  const outcomeLabel={success:text('성장 성공','Growth succeeded'),failure:text('성장 실패','Growth failed')};
+  const outcomeLabel={success:text('성장 성공','Growth succeeded'),failure:text('성장 실패 · 능력치 ±0','Failed · no rating change'),criticalFailure:text('훈련 대실패','Critical setback')};
   const outcome=result && Object.hasOwn(outcomeLabel,row?.outcome)?outcomeLabel[row.outcome]:'';
   const capCaption=Number.isFinite(potential)?'<span>'+text('종합 한계','OVR cap')+' <b>'+num(potential)+'</b></span>':'';
   const chanceCaption=hasChance?'<span>'+text('성공률','Success chance')+' <b>'+num(chance*100)+'%</b></span>':'';
-  const status=capCaption || chanceCaption || outcome?
+  const lost=row?.lossKey;
+  const setback=row?.setback;
+  const setbacks={
+    mechanics:text('자세 교정','Mechanics setback'),
+    confidence:category==='shooting'?text('슈팅 감각 난조','Shooting slump'):text('감각 난조','Loss of touch'),
+    strain:text('경미한 부상','Minor strain')
+  };
+  const lossCaption=result && row?.outcome==='criticalFailure' && Number.isFinite(before.attributes?.[lost]) && Number.isFinite(after.attributes?.[lost])
+    ? '<b class="trainingLoss">'+(setback?h(setbacks[setback.kind]??'')+' · ':'')+
+      h(localize(attrNames[lost]??lost))+' '+num(before.attributes[lost])+' → '+num(after.attributes[lost])+
+      ' (−'+num(before.attributes[lost]-after.attributes[lost])+')'+
+      (setback?.kind==='strain'?' · '+text('치료 '+num(after.injuryDays)+'일',num(after.injuryDays)+' recovery days'):'')+'</b>':'';
+  const highFocus=report.intensity==='high' && report.focusKey;
+  const banked=highFocus && !result?Math.min(trainingBalance.masteryGoal,Math.max(0,athlete.trainingMastery?.[report.focusKey]??0)):0;
+  const mastery=highFocus?(row?.mastery??(!result?{before:banked,after:banked,goal:trainingBalance.masteryGoal}:null)):null;
+  let badge='';
+  if(mastery){
+    const count=result?mastery.after:mastery.before;
+    const target=h(localize(attrNames[report.focusKey]??report.focusKey));
+    const bonus=mastery.bonus==='skill'?target+' +1':text('피로 −4','fatigue −4');
+    let detail='';
+    if(result && mastery.earned)detail=text('숙련 달성','Skill mastered')+' · '+bonus;
+    else if(count>=mastery.goal)detail=text('숙련 보상 획득 완료','Mastery reward claimed');
+    else if(!result && mastery.earned)detail=text('이번 성공 시','On success')+' · '+bonus+(mastery.bonus==='fatigue'?' ('+text('실제 +','net +')+num(row.after.fatigue-row.before.fatigue)+')':'');
+    else detail=text('3회 보상 · 능력치 +1 또는 피로 −4','At 3 · skill +1 or fatigue −4');
+    badge='<p class="trainingMastery" data-count="'+num(count)+'" data-earned="'+(result && mastery.earned?'true':'false')+'"><b>'+
+      text('누적 성공','Successes')+' '+num(count)+'/'+num(mastery.goal)+'</b> · '+detail+'</p>';
+  }
+  const events=trainingBalance.critical.outcomes;
+  const losses=events.map(event=>event.points);
+  const lossRange=num(Math.min(...losses))+'–'+num(Math.max(...losses));
+  const compareLoads=!result && hasChance && draft.intensity==='high';
+  let status=capCaption || chanceCaption || outcome?
     '<div class="trainingOdds" data-outcome="'+h(row?.outcome??'')+'">'+
-    (outcome?'<strong role="status">'+outcome+'</strong>':'')+chanceCaption+capCaption+'</div>':'';
+    (outcome?'<strong role="status">'+outcome+'</strong>':'')+lossCaption+chanceCaption+capCaption+'</div>':'';
+  if(compareLoads){
+    const options={category,id:athlete.id,focusKey:draft.trainingFocus||null};
+    const normal=previewTraining(state,{...options,intensity:'normal'}).players[0];
+    const line=(level,r)=>{
+      const deltas=Object.entries(r.before.attributes).map(([key,v])=>r.after.attributes[key]-v);
+      const maxGain=Math.max(0,...(deltas.length?deltas:[r.after.ovr-r.before.ovr]));
+      const fatigue=r.after.fatigue-r.before.fatigue;
+      const rebate=r.mastery?.earned && r.mastery.bonus==='fatigue';
+      const cost='+'+num(fatigue+(rebate?4:0));
+      return '<tr><th scope="row">'+text(...loads[level])+'</th><td>'+num(100*r.chance)+'%</td><td>+'+num(maxGain)+'</td><td>'+cost+'</td><td class="'+(level==='high'?'trainingCriticalRisk':'')+'">'+num(100*r.criticalChance)+'%</td></tr>';
+    };
+    status='<div class="trainingOdds loadComparison" data-outcome="preview"><table aria-label="'+text('훈련 강도 비교','Training intensity comparison')+'"><thead><tr><th>'+text('강도','Load')+'</th><th>'+text('성공률','Success')+'</th><th>'+text('성공 시 최대 상승','Max skill gain')+'</th><th>'+text('피로','Fatigue')+'</th><th>'+text('대실패','Setback')+'</th></tr></thead><tbody>'+line('normal',normal)+line('high',row)+'</tbody></table></div>';
+  }
   const comparison=(label,a,b,lowerBetter=false,cap)=>{
     const delta=b-a;
     const change=!row || Math.abs(delta)<.005?'—':(delta>0?'+':'')+num(delta);
+    const meter=showCaps && Number.isFinite(cap)?ratingMeter(result?b:a,cap):'';
+    const meterRow=meter?'<tr class="skillTrack"><td colspan="5">'+meter+'</td></tr>':'';
     return '<tr><th scope="row">'+h(label)+'</th><td>'+num(a)+'</td><td>'+(row?num(b):'—')+'</td><td class="'+(change==='—'?'':(lowerBetter?delta<0:delta>0)?'trainBenefit':'trainCost')+'">'+change+'</td>'+
-      (showCaps?'<td class="trainingCap">'+(Number.isFinite(cap)?num(cap):'')+'</td>':'')+'</tr>';
+      (showCaps?'<td class="trainingCap">'+(Number.isFinite(cap)?num(cap):'')+'</td>':'')+'</tr>'+meterRow;
   };
-  const ratingKeys=row?Object.keys(before.attributes):trainingRatings(athlete,category);
+  const ratingKeys=row?Object.keys(before.attributes):trainingRatings(athlete,category,draft.trainingFocus||null);
   const showCaps=statDrill && (Number.isFinite(potential)||ratingKeys.some(key=>Number.isFinite(capFor(key))));
-  const growth=[comparison(text('종합','OVR'),before.ovr,after.ovr,false,potential)];
+  const overall=comparison(text('종합','OVR'),before.ovr,after.ovr,false,potential);
+  const growth=report.focusKey?[]:[overall];
   for(const key of ratingKeys){
     if(Number.isFinite(before.attributes?.[key]))growth.push(comparison(localize(attrNames[key]),before.attributes[key],after.attributes[key],false,capFor(key)));
   }
+  if(report.focusKey)growth.push(overall);
   if(row){
     if(category==='general')growth.push(comparison(text('누적 성장','Growth'),before.growth,after.growth));
     if(Number.isFinite(before.specialization))growth.push(comparison(text('분야 평균 성장','Avg. skill growth'),before.specialization,after.specialization));
@@ -91,25 +146,64 @@ export function renderTraining(state,{h,num,select,field,btn,panel}){
     if(Number.isFinite(before.injuryDays) && (before.injuryDays>0 || after.injuryDays>0))load.push(comparison(text('남은 치료일','Recovery days'),before.injuryDays,after.injuryDays,true));
     if(Number.isFinite(before.durability) && before.durability!==after.durability)load.push(comparison(text('잔여 내구도','Durability reserve'),before.durability,after.durability));
   }
+  const rule=row?.growthRule;
+  let breakdown='';
+  if(rule && (!result || row.outcome==='success')){
+    const key=report.focusKey??(category==='general'?'ovr':null);
+    const parts=[text('기본 +','Base +')+num(rule.base)];
+    if(rule.bonusKeys.length){
+      const targets=key?'':rule.bonusKeys.map(k=>h(localize(attrNames[k]??k))).join(', ')+' ';
+      parts.push(targets+text('유망주 +','prospect +')+num(rule.prospectExtra));
+    }
+    if(row.mastery?.bonus==='skill')parts.push(text('숙련 +1','mastery +1'));
+    const delta=key==='ovr'?after.ovr-before.ovr:key?after.attributes[key]-before.attributes[key]:null;
+    const targetCap=key==='ovr'?potential:key?capFor(key):null;
+    const endRating=key==='ovr'?after.ovr:key?after.attributes[key]:null;
+    if(key && endRating===targetCap && delta<rule.base+(rule.bonusKeys.includes(key)?rule.prospectExtra:0)){
+      parts.push(text('한계 적용','at cap'));
+    }
+    if(rule.base%1!==0)parts.push(text('분수 성장 누적','fractional progress carries'));
+    const prefix=result?text('실제','Actual'):text('성공 시','On success');
+    const headline=delta===null?prefix:prefix+' +'+num(delta);
+    const brief='<b>'+headline+'</b> · '+parts.join(' · ');
+    if(result)breakdown='<span class="trainingGrowthRule">'+brief+'</span>';
+    else{
+      const {minPotential,maxRating,minRoom}=trainingBalance.prospect;
+      const criteria=text(`잠재력 ${minPotential} 이상, 대상 수치 ${maxRating} 이하, 남은 성장 여지 ${minRoom} 이상이면 유망주 보너스를 받습니다.`,
+        `The prospect bonus requires potential of ${minPotential}+, a target rating of ${maxRating} or less and at least ${minRoom} points of room.`);
+      const severity=compareLoads && row.criticalChance>0?events.map(event=>
+        h(setbacks[event.kind])+' '+num(event.share*100)+'% (−'+num(event.points)+')').join(' · '):'';
+      const details=criteria+(severity?'<p>'+text('대실패 발생 시 ','When a setback occurs, ')+severity+
+        '. '+text('능력치 최저 1.','Ratings stop at 1.')+'</p>':'');
+      breakdown='<details class="trainingGrowthRule"><summary>'+brief+'</summary><div>'+details+'</div></details>';
+    }
+  }
   const section=label=>'<tr class="trainingGroup"><th colspan="'+(showCaps?5:4)+'">'+label+'</th></tr>';
   const split=hasChance && !result;
   const table='<table class="trainingCompare"><thead><tr><th>'+text('항목','Metric')+'</th><th>'+text('훈련 전','Before')+'</th><th>'+
     (result?text('훈련 후','After'):text('예상','Forecast'))+'</th><th>'+text('변화','Change')+'</th>'+(showCaps?'<th>'+text('한계','Cap')+'</th>':'')+'</tr></thead><tbody>'+
-    (split?section(text('성공 시 성장','Growth on success')):'')+growth.join('')+
+    (breakdown?section(breakdown):split?section(text('성공 시 성장','Growth on success')):'')+growth.join('')+
     (split?section(text('시도 시 부담','Workload per attempt')):'')+load.join('')+'</tbody></table>';
   let notes='',actions='';
   if(!result){
     const count=report.players.length;
     if(restriction)notes+='<p>'+text(...reasons[restriction])+'</p>';
-    if(!recovery && draft.intensity==='high' && report.players.some(r=>r.after.fatigue>55))notes+='<p>'+text('훈련 후 피로가 55를 넘는 선수는 경미한 부상을 입을 수 있습니다.','Players finishing above 55 fatigue risk a minor injury.')+'</p>';
-    if(statDrill && count){
-      const fatigue=row?num(row.after.fatigue-row.before.fatigue):null;
+    const injuryRisk=!recovery && draft.intensity==='high' && report.players.some(r=>r.after.fatigue+(r.mastery?.bonus==='fatigue'?4:0)>55);
+    if(compareLoads && row.criticalChance>0){
+      const danger=[];
+      if(row.criticalChance*100>trainingBalance.critical.restedPercent)danger.push(text('피로로 대실패율 상승','Fatigue raises setback risk'));
+      if(injuryRisk)danger.push(text('훈련 부하로 피로 55 초과 · 부상 위험','injury risk above 55 fatigue'));
+      if(danger.length)notes+='<p>'+danger.join(' · ')+'</p>';
+      notes+='<p class="trainingAttemptCost">'+text('1회 소모 · 실패 0 · 대실패 −'+lossRange+' / 부상 가능','1 session · Fail 0 · Setback −'+lossRange+' / injury risk')+'</p>';
+    }else if(injuryRisk)notes+='<p>'+text('경미한 부상 위험','Risk of a minor injury.')+'</p>';
+    if(statDrill && count && !(compareLoads && row.criticalChance>0)){
+      const fatigue=row && !compareLoads?num(row.after.fatigue-row.before.fatigue):null;
       notes+='<p class="trainingAttemptCost">'+(fatigue===null?'':text('피로 +','Fatigue +')+fatigue+' · ')+
-        text('성공·실패 모두 훈련 기회 1회 소모','One session is spent whether growth succeeds or fails.')+'</p>';
-    }else if(count)notes+='<p>'+text('참가 선수마다 다음 경기까지 훈련 기회 1회 사용','Uses one session per participant until the next game')+'</p>';
+        text('성공·실패 모두 훈련 기회 1회 소모','Each attempt spends one session.')+'</p>';
+    }else if(count && !statDrill)notes+='<p>'+text('참가 선수마다 다음 경기까지 훈련 기회 1회 사용','Uses one session per participant until the next game')+'</p>';
     if(state.match)notes+='<p>'+text('경기 종료 후 훈련할 수 있습니다.','Training opens after the game.')+'</p>';
     actions=btn(team?'teamtrain':'train',team?text('팀 훈련','Train team')+' · '+count+'/'+state.roster.length:text('개인 훈련','Train player'),'primary',
       'data-id="'+h(athlete.id)+'" '+(!count || state.match || state.phase==='ended'?'disabled':''));
   }
-  return panel(text('선수 훈련','Training'),tabs+controls+status+'<div class="trainingReadout">'+table+'</div><div class="trainingFoot">'+notes+actions+'</div>','trainingBoard');
+  return panel(text('선수 훈련','Training'),tabs+controls+status+badge+(showCaps?ratingLegend():'')+'<div class="trainingReadout">'+table+'</div><div class="trainingFoot">'+notes+actions+'</div>','trainingBoard');
 }

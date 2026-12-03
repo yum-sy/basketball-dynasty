@@ -29,6 +29,8 @@ try {
       const {save}=await import("/src/storage.js");
       const s=createGame("career","BOS",412);
       s.roster=assemble(s,s.team);
+      // A saved two-success total exercises the milestone and its failure path.
+      for(const player of s.roster)player.trainingMastery={threePoint:2};
       // Exercise both ends of the saved random stream through the real training button.
       s.rng=language==="ko"?1972:1969;
       await save(s);
@@ -37,6 +39,11 @@ try {
     await page.reload();
     await page.locator(".rosterPlayer").first().waitFor();
     assert.equal(await page.locator(".rosterPlayer").count(),12);
+    await page.locator(".rosterPlayer").first().click();
+    await page.locator("details:has(.playerRatingGrid) > summary").click();
+    assert(await page.locator(".playerRatingGrid .ratingMeter").count()>=24);
+    await assertFits();
+    await page.locator(".dialoghead button").click();
     for(const mode of ["overall","balanced","tactical"]){
       await action("autoLineupEdit").click();
       await page.selectOption("#autoLineupMode",mode);
@@ -56,6 +63,12 @@ try {
     await assertFits();
     assert.match(await page.locator('.trainingOdds[data-outcome="preview"]').innerText(),/\d+%/);
     assert.equal(await page.locator(".trainingCap").evaluateAll(cells=>cells.filter(el=>el.textContent.trim()).length),4);
+    await page.locator("#trainingFocus").selectOption("threePoint");
+    assert(await page.locator(".trainingCompare .ratingMeter").count()>=1);
+    const odds=await page.locator(".loadComparison tbody tr").evaluateAll(rows=>rows.map(r=>parseFloat(r.cells[1].textContent)));
+    assert(odds.length===2 && odds[0]>=50 && odds[1]<=50 && odds[1]>0);
+    assert.match(await page.locator(".trainingCriticalRisk").innerText(),/2\s*%/);
+    assert.equal(await page.locator(".trainingMastery").getAttribute("data-count"),"2");
     const before=await saved();
     const id=await page.locator("#trainingPlayer").inputValue();
     await action("train").click();
@@ -66,11 +79,20 @@ try {
     assert(player(after).fatigue>player(before).fatigue);
     const receipt=after.lastTraining.players.find(p=>p.id===id);
     assert(receipt.chance>0 && receipt.chance<1);
-    assert.equal(receipt.outcome,lang==="ko"?"success":"failure");
+    assert.equal(receipt.outcome,lang==="ko"?"success":"criticalFailure");
     assert(await page.locator(`.trainingOdds[data-outcome="${receipt.outcome}"]`).isVisible());
-    if(receipt.outcome==="failure"){
-      assert.deepEqual(player(after).attributes,player(before).attributes);
-      assert.equal(player(after).ovr,player(before).ovr);
+    assert.equal(after.lastTraining.focusKey,"threePoint");
+    assert.equal(await page.locator(".trainingMastery").getAttribute("data-earned"),String(lang==="ko"));
+    assert.equal(receipt.mastery.before,2);
+    assert.equal(receipt.mastery.earned,lang==="ko");
+    assert.equal(player(after).trainingMastery.threePoint,lang==="ko"?3:2);
+    if(receipt.outcome==="criticalFailure"){
+      assert.equal(receipt.lossKey,"threePoint");
+      assert.equal(receipt.setback.kind,"strain");
+      assert.equal(receipt.setback.amount,4);
+      assert.equal(player(after).attributes.threePoint,player(before).attributes.threePoint-4);
+      assert(player(after).health.daysRemaining>0);
+      assert(await page.locator(".trainingLoss").isVisible());
     }
     await assertFits();
     await page.reload();
