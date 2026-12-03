@@ -81,3 +81,8 @@
 .drillGuide dt{font-weight:bold;color:#294e40}
 .drillGuide dd{margin:0;text-wrap:pretty}
 @media(max-width:700px){.trainingBoard:has(.drillGuide) .trainingReadout{min-height:36px}}
+.trainingOdds.outcomeCues{justify-content:flex-start;gap:3px 7px;padding:3px 0}
+.outcomeCue{display:inline-flex;align-items:center;gap:3px;color:#304a3c;font-size:12px}
+.outcomeCue i{font: bold 12px/16px monospace;width:16px;text-align:center;background:#396854;color:#fff}
+.outcomeCue.flat{color:#594d37}.outcomeCue.flat i{background:#6b604e}
+.outcomeCue.setback{font-weight:bold;color:#883d26}.outcomeCue.setback i{background:#913e25}
