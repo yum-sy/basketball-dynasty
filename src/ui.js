@@ -9,6 +9,7 @@ import {renderTraining,updateTraining,completedTraining} from "./training-ui.js"
 import {watchLabels,watchDescriptions,planClip,moment,progressAt,timeAt,matchKey} from "./watch-playback.js";
 import {getLanguage,setLanguage,localize,translateTree} from "./i18n.js";
 import { playerNameMatches } from "./game-locale.js";
+import {releaseCost} from "./rules.js";
 import { currentTax, fanMetrics } from "./finance.js";
 import {
   modeName,
@@ -742,13 +743,13 @@ function emergencyEditor() {
 function releaseEditor(id) {
   const p = state.roster.find((v) => v.id === id);
   if (!p) return;
-  const amount = p.salary * p.years * 0.5;
+  const amount = releaseCost(p);
   modal(
     "선수 방출 확인",
     "<p><b>" +
       h(p.name) +
       "</b> 선수를 선수단에서 방출합니다.</p>" +
-      list("잔여 계약 보상금", num(amount) + " M") +
+      list(rosterText("방출 시 구단 지출","Club release expense"), "−"+num(amount) + " M") +
       list("방출 후 운영 자금", num(state.money - amount) + " M") +
       '<div class="actions space">' +
       btn("release", "방출 확정", "danger", 'data-id="' + h(id) + '"') +
@@ -1493,31 +1494,41 @@ function pendingMachine(tray) {
   );
 }
 
+function swapSummary(incoming,outgoing,index){
+  if(!incoming || !outgoing)return '';
+  const score=p=>num(p.ovr)+(isCareer()?' / '+num(p.potential??p.attributes?.potential):'');
+  return '<span>'+scoutingText('종합','OVR')+(isCareer()?scoutingText(' / 잠재력',' / POT'):'')+' · '+score(outgoing)+' → <b>'+score(incoming)+'</b></span>'+
+    btn('scoutCompare',scoutingText('능력 비교','Compare skills'),'compact','data-index="'+index+'"')+
+    (isCareer()?'<small>'+scoutingText('방출 시 구단 지출','Club release expense')+' −'+num(releaseCost(outgoing))+' M · '+scoutingText('잔액','Cash after')+' '+num(state.money-releaseCost(outgoing))+' M</small>':'');
+}
+function showSwapComparison(incoming,outgoing){
+  if(!incoming || !outgoing)return;
+  const row=(label,a,b)=>'<tr><th>'+h(label)+'</th><td>'+h(a)+'</td><td>'+h(b)+'</td></tr>';
+  const metrics=[row(scoutingText('포지션','Position'),localize(outgoing.pos),localize(incoming.pos)),
+    row(scoutingText('종합','OVR'),num(outgoing.ovr),num(incoming.ovr))];
+  if(isCareer())metrics.push(row(scoutingText('잠재력','Potential'),num(outgoing.potential),num(incoming.potential)));
+  for(const key of data.attributes.filter(k=>k!=='potential')){
+    const pair=p=>num(p.attributes?.[key])+(isCareer()?' / '+num(attributeCeiling(p,key)):'');
+    metrics.push(row(localize(attrNames[key]),pair(outgoing),pair(incoming)));
+  }
+  modal(scoutingText('능력 비교','Compare skills'),'<table class="swapTable"><thead><tr><th>'+scoutingText(isCareer()?'현재 / 한계':'능력치',isCareer()?'Current / cap':'Rating')+'</th>'+
+    [ [outgoing,scoutingText('방출','Outgoing')],[incoming,scoutingText('영입','Incoming')] ].map(([p,label])=>'<th>'+label+'<br>'+h(localize(p.name))+'</th>').join('')+'</tr></thead><tbody>'+metrics.join('')+'</tbody></table>');
+}
 function results(tray) {
   const i = tray.slots.indexOf(tray.selected),
     p = state.pending[i];
   const owned = state.roster.find((v) => v.identityId === p.identityId);
-  const releaseOptions = state.roster
-    .map((r) => {
-      const cost = isCareer()
-        ? " · " +
-          scoutingText("보상금", "Release cost") +
-          " " +
-          localize(num(r.salary * r.years * 0.5) + " M")
-        : "";
-      return (
-        '<option value="' +
-        h(r.id) +
-        '">' +
-        h(localize(r.name) + " · " + localize(r.pos) + cost) +
-        "</option>"
-      );
-    })
-    .join("");
+  const releaseOptions=select(state.roster.map(r=>r.id),state.roster[0]?.id,Object.fromEntries(
+    state.roster.map(r=>[r.id,localize(r.name)+' · '+localize(r.pos)+' · '+num(r.ovr)])));
   const grade=capsuleGrade(p), gradeLabel=scoutingText(...capsuleGrades[grade]);
   const ratings=p.attributes??{};
   const best=keys=>keys.filter(k=>Number.isFinite(ratings[k])).sort((a,b)=>ratings[b]-ratings[a]);
   const strengths=best(data.attributes.slice(0,20)).slice(0,2);
+  const awards=[...new Set([...(p.legendary?['hof']:[]),...(p.awards??[])])];
+  const priority=['hof','mvp','finalsMVP','dpoy','allNBA','allStar'];
+  const rank=k=>priority.includes(k)?priority.indexOf(k):priority.length;
+  awards.sort((a,b)=>rank(a)-rank(b));
+  const tags=[...awards.slice(0,2).map(k=>'<span class="scoutHonor">'+h(localize(k))+'</span>'),...strengths.map(k=>'<span>'+h(localize(attrNames[k]))+'</span>')];
   const stats=representativeRatings(p,Object.entries(ratings));
   const detailRating=key=>playerSkillRow(p,key,ratings[key]);
   const details='<details class="scoutDetails"><summary>'+
@@ -1543,7 +1554,7 @@ function results(tray) {
         ' · '+scoutingText('연봉 ','Annual salary ')+num(salaryFor(p.ovr))+' M</div>'
       : "") +
     (!owned && state.roster.length >= 12
-      ? field("영입 시 방출할 선수", "release" + i, releaseOptions)
+      ? field("영입 시 방출할 선수", "release" + i, releaseOptions)+'<div class="swapSummary" data-swap-summary>'+swapSummary(p,state.roster[0],i)+'</div>'
       : "") +
     (!isCareer()
       ? field("교환 성장 대상", "target" + i, playerOptions())
@@ -1592,7 +1603,7 @@ function results(tray) {
     "</small><strong>" +
     num(p.ovr) +
     "</strong></div></div>" +
-    (strengths.length?'<div class="scoutStrength"><b>'+scoutingText('강점','Strengths')+'</b> '+strengths.map(k=>h(localize(attrNames[k]))).join(' · ')+'</div>':'')+
+    (tags.length?'<div class="scoutStrength">'+tags.join('')+'</div>':'')+
     '<div class="scoutHeading"><span>' +
     '<i class="gradeSwatch" aria-hidden="true"></i>' + h(gradeLabel) +
     "</span><b>" +
@@ -2057,6 +2068,11 @@ async function click(a) {
     }
     return;
   }
+  if(act==="scoutCompare"){
+    const i=Number(a.dataset.index);
+    showSwapComparison(state.pending[i],state.roster.find(p=>p.id===read("release"+i)));
+    return;
+  }
   if (act === "releaseEdit") {
     releaseEditor(id);
     return;
@@ -2264,12 +2280,18 @@ $("settings").onclick = settings;
 document.addEventListener("change", async (e) => {
   const el = e.target;
   try {
+    if(page==="gacha" && /^release\d+$/.test(el.id)){
+      const i=Number(el.id.slice(7));
+      document.querySelector('[data-swap-summary]').innerHTML=swapSummary(state.pending[i],state.roster.find(p=>p.id===el.value),i);
+      return;
+    }
     if(el.name==="language"){
       const controls=[...$("main").querySelectorAll("input[id],select[id]")].map(node=>({id:node.id,value:node.value,checked:node.checked}));
       const expanded=[...$("main").querySelectorAll("details")].map(node=>node.open);
       setLanguage(el.value);oddsCache=null;
       render();
       for(const draft of controls){const node=$(draft.id);if(node){node.value=draft.value;if(node.type==="checkbox")node.checked=draft.checked;}}
+      $("main").querySelector('.scoutDecision select[id^="release"]')?.dispatchEvent(new Event("change",{bubbles:true}));
       $("main").querySelectorAll("details").forEach((node,i)=>node.open=!!expanded[i]);
       settings();translateTree(document.documentElement);document.querySelector('[name="language"]:checked').focus();return;
     }
