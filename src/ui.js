@@ -2029,8 +2029,8 @@ async function click(a) {
       toast("매치업을 설정했습니다.");
     return;
   }
-  if (act === "trainingPlan" || act === "trainingReport") {
-    updateTraining(act);
+  if (act === "trainingPlan" || act === "trainingReport" || act === "trainingResultPlayer") {
+    updateTraining(act,a.dataset.id);
     render();
     return;
   }

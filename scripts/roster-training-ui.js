@@ -137,6 +137,26 @@ try {
     assert.equal(teamReport.players.length,11);
     assert(teamReport.players.every(p=>p.id!==id));
     await assertFits();
+    await page.evaluate(async()=>{
+      const store=await import('/src/storage.js');
+      const s=await store.load('career');
+      s.trainingDay++;
+      await store.save(s);
+    });
+    await page.reload();
+    await page.selectOption('#trainingScope','team');
+    await page.selectOption('#category','shooting');
+    await action('teamtrain').click();
+    const list=page.locator('.teamOutcomeList');
+    await list.waitFor();
+    const summary=(await saved()).lastTraining;
+    const visible=summary.players.filter(r=>r.outcome==='criticalFailure' || Object.keys(r.after.attributes).some(k=>r.after.attributes[k]>r.before.attributes[k]) || r.after.ovr>r.before.ovr);
+    assert.equal(await list.locator('button').count(),visible.length);
+    await list.locator('button').first().click();
+    assert(await page.locator('.trainingReadout .ratingMeter').count()>0);
+    await action('trainingReport').click();
+    await list.waitFor();
+    await assertFits();
     await context.close();
   }
   console.log("Korean and English phone: three lineup presets, manual roles and individual training verified.");
