@@ -72,7 +72,11 @@ try {
     await page.selectOption("#intensity","high");
     await assertFits();
     assert.doesNotMatch(await page.locator(".trainingBoard").textContent(),/\d+\s*%/);
-    assert.equal(await page.locator(".trainingCap").evaluateAll(cells=>cells.filter(el=>el.textContent.trim()).length),4);
+    assert.equal(await page.locator(".trainingReadout .inspectRating").count(),4);
+    const rating=page.locator(".trainingReadout .inspectRating").first();
+    await rating.locator("summary").click();
+    assert.match(await rating.locator(".inspectValues").innerText(),/\d/);
+    await rating.locator("summary").click();
     assert.equal(await page.locator("#trainingFocus").count(),0);
     const options=await page.locator("#category option").evaluateAll(nodes=>nodes.map(n=>n.value));
     for(const category of ["handling","shooting","playmaking","defense","rebounding","physical"])assert(options.includes(category));
