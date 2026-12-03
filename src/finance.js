@@ -12,6 +12,23 @@ export function gameCostChange(s,annualChange){
   const before=gamePayroll(s,annual),after=gamePayroll(s,annual+annualChange);
   return after.salary+after.tax-before.salary-before.tax;
 }
+export function recruitmentBudget(s,annualChange){
+  const perGame=gameCostChange(s,annualChange);
+  let min=0,max=0;
+  if(s.phase==='regular')min=max=Math.max(0,29-s.games);
+  if(s.phase==='playoffs'){
+    const {round,series}=s.playoffs;
+    const matchup=series.find(x=>x.a===s.team || x.b===s.team);
+    if(matchup){
+      const target=round===4?3:2;
+      const opponentWins=matchup.a===s.team?matchup.bw:matchup.aw;
+      min=round===4?target-Math.max(matchup.aw,matchup.bw):target-opponentWins;
+      max=2*target-1-matchup.aw-matchup.bw;
+      for(let next=round+1;next<=4;next++)max+=next===4?5:3;
+    }
+  }
+  return {perGame,min,max,shortTotal:perGame*min,longTotal:perGame*max};
+}
 export function fanMetrics(s){
   return {
     market:s.fanbase??economy.baseMarket,
