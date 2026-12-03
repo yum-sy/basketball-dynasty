@@ -12,7 +12,7 @@ const types={
   general:['종합 훈련','General'],scoring:['마무리','Finishing'],shooting:['득점 · 슈팅','Scoring · shooting'],handling:['핸들링 · 돌파','Handling · drives'],playmaking:['플레이메이킹','Playmaking'],
   defense:['수비','Defense'],rebounding:['골밑 · 리바운드','Paint · rebounding'],physical:['체력 · 운동능력','Athletic conditioning'],tactics:['전술 숙련','Tactics'],recovery:['회복','Recovery']
 };
-const loads={low:['낮게','Low'],normal:['보통','Normal'],high:['높게','High']};
+const loads={low:['낮게','Low'],normal:['일반','Normal'],high:['고강도','High']};
 const reasons={complete:['오늘 훈련 완료','Trained today'],injured:['부상 · 회복 훈련 가능','Injured · recovery only'],tired:['피로 누적 · 회복 훈련 가능','Fatigued · recovery only'],capped:['이 훈련의 성장 한계에 도달했습니다.','Growth cap reached for this drill.']};
 const labels=choices=>Object.fromEntries(Object.entries(choices).map(([k,v])=>[k,text(...v)]));
 const draft={category:'shooting',intensity:'normal',trainingScope:'individual',trainingPlayer:'',trainingResultPlayer:'',showReport:false};
@@ -51,7 +51,7 @@ export function renderTraining(state,{h,num,select,field,btn,panel}){
       field(text('대상','Scope'),'trainingScope',select(['individual','team'],draft.trainingScope,{individual:text('개인','Individual'),team:text('선수단','Team')}))+
       playerSelect(team?text('선수별 예상','Player preview'):text('선수','Player'),'trainingPlayer',state.roster,athlete.id)+
       field(text('훈련 종류','Drill'),'category',categoryOptions)+
-      (recovery?'':field(text('훈련 강도','Intensity'),'intensity',select(Object.keys(loads),draft.intensity,labels(loads))))+'</div>';
+      (recovery?'':field(text('훈련 강도','Intensity'),'intensity',select(["normal","high"],draft.intensity,labels(loads))))+'</div>';
   }
   let drillGuide='';
   if(!result && Object.hasOwn(specialistDrills,category)){
@@ -118,15 +118,21 @@ export function renderTraining(state,{h,num,select,field,btn,panel}){
   }
   const group=row?.groupDraw;
   const variableGrowth=group && !result && group.inclusionChance<1;
-  const comparison=(label,a,b,lowerBetter=false,cap,variable=false,mastery=null)=>{
+  const comparison=(label,a,b,lowerBetter=false,cap,variable=false,mastery=null,skill=null)=>{
     const delta=b-a;
     const change=!row || Math.abs(delta)<.005?'—':(delta>0?'+':'')+num(delta);
-    const meter=showCaps && Number.isFinite(cap)?ratingMeter(result?b:a,cap):'';
+    const previewSkill=!result && group && skill;
+    const eligible=previewSkill && group.eligibleKeys.includes(skill);
+    const losses=eligible && row.criticalChance>0 && a>1
+      ? [...new Set(events.map(e=>Math.max(1,a-e.points)))].sort((x,y)=>x-y):[];
+    const gains=eligible?(group.milestoneRatings?.[skill]??[b]).filter(n=>n>a):[];
+    const meter=showCaps && Number.isFinite(cap)?ratingMeter(result?b:a,cap,previewSkill?{gains,losses}:null):'';
+    const targets=previewSkill?[...losses,a,...gains]:null;
     const meterRow=meter?'<tr class="skillTrack"><td colspan="5">'+meter+'</td></tr>':'';
     const range=variable && delta>0;
-    const forecast=range?num(a)+'–'+num(b):num(b);
+    const forecast=targets?targets.map(num).join(' / '):range?num(a)+'–'+num(b):num(b);
     const progress=mastery?'<small class="skillMastery">'+text('숙련 ','Mastery ')+num(result?mastery.after:mastery.before)+'/'+num(mastery.goal??goal)+'</small>':'';
-    return '<tr><th scope="row">'+h(label)+progress+'</th><td>'+num(a)+'</td><td>'+(row?forecast:'—')+'</td><td class="'+(change==='—'?'':(lowerBetter?delta<0:delta>0)?'trainBenefit':'trainCost')+'">'+(range?'0…'+change:change)+'</td>'+
+    return '<tr><th scope="row">'+h(label)+progress+'</th><td>'+num(a)+'</td><td>'+(row?forecast:'—')+'</td><td class="'+(change==='—'?'':(lowerBetter?delta<0:delta>0)?'trainBenefit':'trainCost')+'">'+(targets?targets.map(n=>n>a?'+'+num(n-a):num(n-a)).join(' / '):range?'0…'+change:change)+'</td>'+
       (showCaps?'<td class="trainingCap">'+(Number.isFinite(cap)?num(cap):'')+'</td>':'')+'</tr>'+meterRow;
   };
   const ratingKeys=result && group && row.outcome==='success'?[...group.selectedKeys,...(group.additionalKeys??[])]:
@@ -136,7 +142,7 @@ export function renderTraining(state,{h,num,select,field,btn,panel}){
   const skillsFirst=group || report.focusKey;
   const growth=skillsFirst?[]:[overall];
   for(const key of ratingKeys){
-    if(Number.isFinite(before.attributes?.[key]))growth.push(comparison(localize(attrNames[key]),before.attributes[key],after.attributes[key],false,capFor(key),variableGrowth,masteries?.[key]??(report.focusKey===key?row?.mastery:null)));
+    if(Number.isFinite(before.attributes?.[key]))growth.push(comparison(localize(attrNames[key]),before.attributes[key],after.attributes[key],false,capFor(key),variableGrowth,masteries?.[key]??(report.focusKey===key?row?.mastery:null),key));
   }
   if(skillsFirst)growth.push(overall);
   if(row){
@@ -219,5 +225,5 @@ export function renderTraining(state,{h,num,select,field,btn,panel}){
     actions=btn(team?'teamtrain':'train',team?text('팀 훈련','Train team')+' · '+count+'/'+state.roster.length:text('개인 훈련','Train player'),'primary',
       'data-id="'+h(athlete.id)+'" '+(!count || state.match || state.phase==='ended'?'disabled':''));
   }
-  return panel(text('선수 훈련','Training'),tabs+controls+drillGuide+status+badge+(showCaps?ratingLegend():'')+'<div class="trainingReadout">'+table+'</div><div class="trainingFoot">'+notes+actions+'</div>','trainingBoard');
+  return panel(text('선수 훈련','Training'),tabs+controls+drillGuide+status+badge+(showCaps?ratingLegend(!result && !!group,compareLoads && row.criticalChance>0):'')+'<div class="trainingReadout">'+table+'</div><div class="trainingFoot">'+notes+actions+'</div>','trainingBoard');
 }

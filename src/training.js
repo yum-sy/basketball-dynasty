@@ -34,7 +34,7 @@ export function trainingChance(p,category,intensity='normal',state){
   }
   const fresh=95-early-.65*developing-.30*advanced;
   const normal=50+(Math.max(50,fresh)-50)*headroom*(1-fatigue/180);
-  return Math.round(clamp(normal+development+(intensity==='low'?4:0),balance.chance.normalMin,intensity==='low'?balance.chance.lowMax:balance.chance.normalMax))/100;
+  return Math.round(clamp(normal+development,balance.chance.normalMin,balance.chance.normalMax))/100;
 }
 function groupPlan(p,keys){
   const eligibleKeys=keys.filter(key=>Number.isFinite(p.attributes?.[key]) && trainingRoom(p,[key])>0);
@@ -105,6 +105,35 @@ function skillMastery(p,key,selected){
   }
   return {before,after,goal:masteryGoal,earned,bonus};
 }
+// Near the overall ceiling, other gains can turn a third-success bonus into
+// fatigue relief. Evaluate the legal draws on copies, without advancing RNG.
+function milestoneForecast(p,plan,category,extras,points){
+  const keys=plan.eligibleKeys;
+  const nearing=keys.filter(key=>p.trainingMastery?.[key]===balance.masteryGoal-1);
+  if(!nearing.length)return {};
+  const values=Object.fromEntries(nearing.map(key=>[key,new Set()]));
+  const widths=new Set(plan.distribution.map(entry=>entry.count));
+  const related=extras.filter(key=>balance.related[category].includes(key));
+  const common=extras.filter(key=>balance.common.includes(key));
+  for(let mask=1;mask<2**keys.length;mask++){
+    const selected=keys.filter((_,i)=>mask & (1<<i));
+    if(!widths.has(selected.length) || !selected.some(key=>values[key]))continue;
+    for(const first of [null,...related])for(const second of [null,...common]){
+      if(first && first===second)continue;
+      const copy={...p,specialization:{...p.specialization},trainingMastery:{...p.trainingMastery}};
+      const budgets=Object.fromEntries(selected.map(key=>[key,points.base+(points.bonusKeys.includes(key)?points.prospectExtra:0)]));
+      if(first)budgets[first]=1;
+      if(second)budgets[second]=1;
+      applySkillPoints(copy,budgets);
+      for(const key of selected){
+        if(!values[key])continue;
+        skillMastery(copy,key,true);
+        values[key].add(copy.attributes[key]);
+      }
+    }
+  }
+  return Object.fromEntries(nearing.map(key=>[key,[...values[key]].sort((a,b)=>a-b)]));
+}
 function snapshot(p,keys,s,category){
   return {
     potential:trainingPotential(p),caps:Object.fromEntries(keys.map(key=>[key,attributeCeiling(p,key)])),
@@ -137,6 +166,7 @@ export function trainingSession(s,{team=false,id,category='general',intensity='n
     const intenseDrill=chance!==null && intensity==='high';
     const criticalChance=intenseDrill && lossTargets.length
       ? Math.round(balance.critical.restedPercent+clamp(p.fatigue??0,0,balance.maxFatigue)*balance.critical.extraPercentPerFatigue)/100 : 0;
+    if(preview && intenseDrill && groupDraw)groupDraw.milestoneRatings=milestoneForecast(p,groupDraw,category,extras,points);
     let outcome='complete',lossKey=null,masteries=null,setback=null;
     if(chance!==null){
       outcome='preview';
