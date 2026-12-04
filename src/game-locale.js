@@ -160,6 +160,7 @@ const messages = {
   '잘못된 확률표입니다.':'The probability table is invalid.',
   '이 단계에 필요한 역사적 플레이오프 결과가 없습니다.':'Historical playoff results are missing for this floor.',
   '타워 단계가 유효하지 않습니다.':'Invalid tower floor.',
+  '부상 중인 선수를 선택하세요.':'Choose an injured player.',
   '경미한 부상에서만 출전을 선택할 수 있습니다.':'Only a minor injury allows a player to opt into playing.',
   '세이브 형식을 확인해 주세요.':'Check the save file format.',
   '선수단 또는 시즌 기록이 손상되었습니다.':'The roster or season record is corrupted.',

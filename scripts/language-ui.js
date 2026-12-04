@@ -142,6 +142,7 @@ try {
     }
     await audit("final "+mode);
     await nav("records");
+    await act("modes");
     await act("title");
   }
   // A finished season, a pinned player event and an injured reserve exercise
@@ -213,6 +214,56 @@ try {
   await page.locator("#inheritId").waitFor();
   await page.selectOption("#inheritId",{index:1});
   await audit("tower inheritance preview");
+
+  await settings();
+  await language("ko");
+  await language("en");
+  await close();
+  assert.match(await page.locator("#inheritNote").textContent(),/Retirement risk/);
+  await act("inherit");
+  await page.waitForURL("**/#legendary/home");
+  await page.locator("#toast").filter({hasText:/retired|joins your new run/}).waitFor();
+  await audit("inheritance result");
+
+  // Exercise an explicit motion choice on a device that requests less animation.
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await settings();
+  await page.locator("#reduced").uncheck();
+  await close();
+  await page.reload();
+  await settings();
+  assert.equal(await page.locator("#reduced").isChecked(),false);
+  await close();
+  await nav("records");
+  await settings();
+  await page.goBack();
+  await page.waitForURL("**/#legendary/home");
+  assert.equal(await page.locator("#modal").isVisible(),false);
+
+  // A club at the end of its two-year crisis can view the books and restart.
+  await page.evaluate(async()=>{
+    const {createGame}=await import("/src/game.js");
+    const {save}=await import("/src/storage.js");
+    const current=createGame("career","BOS",12);
+    current.day=725;current.crisisDay=0;current.money=-100;
+    await save(current);
+  });
+  await page.goto(server.resolvedUrls.local[0]+"#career/home");
+  await page.reload();
+  await page.getByRole("heading",{name:/5 days to bankruptcy/}).waitFor();
+  await audit("financial crisis deadline");
+  await nav("club");
+  await page.getByText(/0 \/ 90 days/).waitFor();
+  await nav("home");
+  await act("openmatch");
+  await act("skip");
+  await nav("home");
+  await page.getByText(/went bankrupt/).waitFor();
+  await audit("bankruptcy ending");
+  await act("newsetup",'[data-mode="career"]');
+  await act("start");
+  await page.locator('[data-act="openmatch"]').waitFor();
+  await audit("new career after bankruptcy");
 
   if(process.env.BD_LONG_CAREER_FILE){
     const bytes=await readFile(process.env.BD_LONG_CAREER_FILE);

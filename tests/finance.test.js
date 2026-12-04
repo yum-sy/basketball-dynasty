@@ -59,3 +59,57 @@ test('scouting budget scales unrounded tax-inclusive changes by remaining games'
   s.phase='offseason';
   assert.equal(recruitmentBudget(s,10).longTotal,0);
 });
+
+test('playoff ticket receipts follow seed and game number in each series',async()=>{
+  const {setOpponent}=await import('../src/league.js');
+  const s=createGame('career','ATL',8);
+  s.phase='playoffs';
+  for(const round of [1,4])for(const higher of [true,false]){
+    s.table.ATL.w=higher?25:18;s.table.BOS.w=higher?18:25;
+    const series={a:'BOS',b:'ATL',aw:0,bw:0};
+    s.playoffs={round,series:[series]};
+    const venues=round===4?[true,true,false,false,true]:[true,false,true];
+    for(const [i,topHome] of venues.entries()){
+      series.aw=Math.floor(i/2);series.bw=i-series.aw;
+      setOpponent(s);
+      assert.equal(s.opponent,'BOS');
+      assert.equal(s.home,higher===topHome);
+      const tickets=s.finance?.tickets??0;
+      bookGame(s,true,true);
+      assert.equal(s.finance.tickets>tickets,s.home);
+    }
+  }
+});
+
+test('all franchises get fourteen or fifteen home gates in a full regular season',()=>{
+  const s=createGame('career','ATL',88);
+  for(const team of Object.keys(s.table)){
+    const count=s.calendar.filter(round=>round.some(([home])=>home===team)).length;
+    assert([14,15].includes(count),team+' has '+count+' home games');
+  }
+});
+
+test('recruitment spends the payroll floor allowance before adding cash costs',()=>{
+  const s=createGame('career','ATL',12);
+  s.roster=[{salary:90,ovr:75}];
+  assert.equal(gameCostChange(s,10),0);
+  assert.equal(gameCostChange(s,20),5/29);
+  bookGame(s,false);
+  assert.equal(s.finance.minimum,-15/29);
+  assert.equal(s.finance.operations,-15/29);
+});
+
+test('opening-season opponents keep their franchise roster and contracts for a playoff rematch',()=>{
+  const first=command(createGame('career','ATL',77),'startMatch');
+  const team=first.opponent;
+  const roster=first.aiRosters[team];
+  assert(roster.every(p=>p.team===team));
+  assert.deepEqual(first.match.sides[1].map(p=>p.id),roster.map(p=>p.id));
+  const checkpoint=JSON.parse(JSON.stringify(first));
+  checkpoint.phase='playoffs';
+  checkpoint.match=null;
+  checkpoint.playoffs={round:1,series:[{a:'ATL',b:team,aw:0,bw:0}]};
+  const rematch=command(checkpoint,'startMatch');
+  assert.equal(rematch.serial,checkpoint.serial);
+  assert.deepEqual(rematch.match.sides[1].map(p=>[p.id,p.salary]),roster.map(p=>[p.id,p.salary]));
+});

@@ -68,3 +68,16 @@ test('Releases clear saved role IDs and newly signed players fill only vacancies
   assert(s.rotationPlan.sixth && s.rotationPlan.sixth!==plan.sixth);
   for(const slot of rotationSlots.filter(slot=>slot!=='sixth'))assert.equal(s.rotationPlan[slot],plan[slot]);
 });
+
+test('a healthy reserve replaces a zero-minute starter, including at tipoff',()=>{
+  let s=command(createGame('legendary','BOS',318),'autoLineup',{mode:'balanced'});
+  const id=s.rotationPlan['starter-PG'];
+  s=command(s,'rotation',{id,minutes:0});
+  const automatic=command(s,'autoLineup',{mode:'overall'});
+  assert(!rotationSlots.slice(0,5).some(slot=>automatic.rotationPlan[slot]===id));
+  const finished=command(s,'skip').lastMatch;
+  assert(!finished.starters[0].includes(id));
+  assert.equal(finished.box[0][id].seconds,0);
+  s.roster=s.roster.slice(0,5);
+  assert(command(s,'step').match.active[0].includes(id));
+});

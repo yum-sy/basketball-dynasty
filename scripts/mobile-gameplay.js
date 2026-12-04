@@ -30,6 +30,11 @@ try {
     await act("choose").click(); await act("start").click();
     await page.locator(".fixture").waitFor();
     await controlFits('[data-act="openmatch"]');
+    await controlFits(".emergencyContract");
+    assert.match(await page.locator(".emergencyContract").textContent(),lang==="ko"?/125만 달러/:/1\.25 M/);
+    await page.locator('nav a[href$="/match"]').click();
+    assert.match(await page.locator(".emergencyContract").textContent(),lang==="ko"?/125만 달러/:/1\.25 M/);
+    await page.locator('nav a[href$="/home"]').click();
     await act("openmatch").click();
     await page.waitForFunction(()=>document.querySelector(".score strong")?.textContent && document.querySelector(".score strong").textContent!=="12:00");
     await controlFits("#quickOffense"); await controlFits("#quickDefense");

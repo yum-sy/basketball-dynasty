@@ -44,7 +44,7 @@ export function assemble(s,team,desiredYear=s.season,target=66){
     const pos=positions[i%5];
     const p=candidates.find(p=>p.pos===pos&&!used.has(p.identityId))??(i>=5?candidates.find(p=>!used.has(p.identityId)):null);
     if(p){roster.push(snapshot(p,s));used.add(p.identityId);}
-    else roster.push(generated(s,pos,clamp(Math.round(target+(random(s)-.5)*14-(i>=5?6:0)),40,95)));
+    else roster.push({...generated(s,pos,clamp(Math.round(target+(random(s)-.5)*14-(i>=5?6:0)),40,95)),team});
   }
   return roster;
 }
@@ -53,7 +53,7 @@ export function calendar(s){
   const ring=[s.team,...rest],rounds=[];
   for(let r=0;r<ring.length-1;r++){
     const pairs=[];
-    for(let j=0;j<ring.length/2;j++){const pair=[ring[j],ring[ring.length-1-j]];pairs.push((r+j+s.season)%2?pair:pair.reverse());}
+    for(let j=0;j<ring.length/2;j++){const pair=[ring[j],ring[ring.length-1-j]];pairs.push(((j===0?r:j)+s.season)%2?pair:pair.reverse());}
     rounds.push(pairs);ring.splice(1,0,ring.pop());
   }
   return rounds;
@@ -100,7 +100,15 @@ export function setOpponent(s){
   if(['ended','offseason'].includes(s.phase)){s.opponent=null;return;}
   if(s.phase==='playoffs'){
     const series=s.playoffs.series.find(x=>x.a===s.team||x.b===s.team);
-    s.opponent=series?.a===s.team?series.b:series?.a;return;
+    s.opponent=series?.a===s.team?series.b:series?.a;
+    if(series){
+      const rank=ranking(s);
+      const hasHomeCourt=rank.indexOf(s.team)<rank.indexOf(s.opponent);
+      const game=series.aw+series.bw+1;
+      const topSeedHome=s.playoffs.round===4?[1,2,5].includes(game):game!==2;
+      s.home=hasHomeCourt===topSeedHome;
+    }
+    return;
   }
   if(s.mode==='career'){
     const pair=s.calendar[s.round]?.find(p=>p.includes(s.team));

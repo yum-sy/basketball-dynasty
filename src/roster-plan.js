@@ -55,10 +55,11 @@ export function autoAssignments(s,mode){
   const rating=(p,pos)=>mode==='tactical'?tacticalRating(p,pos,s.tactics):p.ovr;
   const live=s.match?.sides[0];
   const eligible=p=>available(live?.find(v=>v.id===p.id)??p) && (s.match?.box[0]?.[p.id]?.pf??0)<6;
-  const score=(p,pos)=>Number(eligible(p))*10000+rating(p,pos)+fit(p,pos)*(mode==='overall'?.0001:mode==='balanced'?150:5);
+  const priority=p=>eligible(p)?(p.minutes===0?1:2):0;
+  const score=(p,pos)=>priority(p)*10000+rating(p,pos)+fit(p,pos)*(mode==='overall'?.0001:mode==='balanced'?150:5);
   const plan=assignUnit(s.roster,starters,score);
   const rest=s.roster.filter(p=>!Object.values(plan).includes(p.id));
-  rest.sort((a,b)=>Number(eligible(b))-Number(eligible(a)) || rating(b,b.pos)-rating(a,a.pos));
+  rest.sort((a,b)=>priority(b)-priority(a) || rating(b,b.pos)-rating(a,a.pos));
   if(rest.length)plan.sixth=rest.shift().id;
   Object.assign(plan,assignUnit(rest,backups,score));
   const reserve=rest.find(p=>!Object.values(plan).includes(p.id));

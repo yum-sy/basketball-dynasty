@@ -41,7 +41,10 @@ test('draw transaction, signing, duplicate improvement and preserved age',()=>{
   s.pending=[players.find(x=>x.identityId===p.identityId)];
   s=command(s,'sign',{action:'star'});assert.equal(s.roster[0].stars,2);
   s.pending=[players.find(x=>x.identityId===p.identityId&&x.id!==p.id)];
-  s.roster[0].age=39;s.roster[0].injury=3;s=command(s,'sign',{action:'replace'});
+  s.roster[0].age=39;s.roster[0].injury=3;
+  s.tactics.focusId=s.roster[0].id;s.tactics.matchups={rival:s.roster[0].id};
+  s=command(s,'sign',{action:'replace'});
+  assert.equal(s.tactics.focusId,s.roster[0].id);assert.equal(s.tactics.matchups.rival,s.roster[0].id);
   assert.equal(s.roster[0].age,39);assert.equal(s.roster[0].injury,3);assert.equal(s.roster[0].years,p.years);
 });
 test('82 games then elimination or clear, tower recruitment and no money',()=>{

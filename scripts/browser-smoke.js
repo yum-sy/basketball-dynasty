@@ -57,8 +57,8 @@ try {
     await pass.click();
     await page.waitForFunction(n=>Number(document.querySelector(".recruitDesk")?.dataset.remaining ?? 0)===n,9-i);
   }
-  await act('title').click();
-  await act('enterClub').click();
+  await act('modes').click();
+  await page.locator('.modeSelection').waitFor();
   await page.locator('[data-act="choose"][data-mode="legendary"]').click();
   await act('start').click();
   await act('openmatch').click();

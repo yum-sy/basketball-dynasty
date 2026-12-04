@@ -20,9 +20,16 @@ function validMatch(m) {
   if (!m || !Number.isInteger(m.quarter) || m.quarter < 1 || !Number.isInteger(m.clock) ||
       !Array.isArray(m.score) || m.score.length !== 2 || !m.score.every(Number.isFinite) ||
       !Array.isArray(m.sides) || m.sides.length !== 2 || !Array.isArray(m.box) || m.box.length !== 2 ||
-      !Array.isArray(m.events) || !Array.isArray(m.periods) || !Array.isArray(m.active)) return false;
-  return (/** @type {any[]} */ (m.sides)).every((side,k) => Array.isArray(side) && side.length >= 5 && side.filter(p=>!p?.temporary).length <= 12 &&
-    side.every(p => (validSeason(p) || (p?.temporary === true && /^reserve-[01]-[0-9]+$/.test(p.id) && Number.isFinite(p.ovr))) && m.box[k]?.[p.id] && Number.isFinite(m.box[k][p.id].seconds)));
+      !Array.isArray(m.events) || !Array.isArray(m.periods) || !Array.isArray(m.active) || m.active.length !== 2) return false;
+  return (/** @type {any[]} */ (m.sides)).every((side,k) => {
+    if (!Array.isArray(side) || side.length < 5 || side.filter(p=>!p?.temporary).length > 12) return false;
+    const ids = new Set(side.map(p=>p?.id));
+    const lineup = m.active[k];
+    if (ids.size !== side.length || !Array.isArray(lineup) ||
+        !(lineup.length === 5 || (!m.events.length && m.dead && lineup.length === 0)) ||
+        new Set(lineup).size !== lineup.length || !lineup.every((/** @type {any} */ id)=>ids.has(id))) return false;
+    return side.every(p => (validSeason(p) || (p?.temporary === true && /^reserve-[01]-[0-9]+$/.test(p.id) && Number.isFinite(p.ovr))) && m.box[k]?.[p.id] && Number.isFinite(m.box[k][p.id].seconds));
+  });
 }
 
 /** @param {unknown} input */

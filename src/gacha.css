@@ -296,21 +296,19 @@
     0 30%
   );
 }
-@media (prefers-reduced-motion: no-preference) {
-  body:not(.reduced) .unseal .shellStage {
-    display: block;
-    animation: scoutShell 0.68s steps(1, end) both;
-  }
-  body:not(.reduced) .unseal .capTop {
-    animation: scoutCapTop 0.65s steps(8, end) both;
-  }
-  body:not(.reduced) .unseal .capBottom {
-    animation: scoutCapBottom 0.65s steps(8, end) both;
-  }
-  body:not(.reduced) .unseal .scoutPaper {
-    animation: scoutUnfold 0.77s steps(11, end) both;
-  }
-}
+ body:not(.reduced) .unseal .shellStage {
+   display: block;
+   animation: scoutShell 0.68s steps(1, end) both;
+ }
+ body:not(.reduced) .unseal .capTop {
+   animation: scoutCapTop 0.65s steps(8, end) both;
+ }
+ body:not(.reduced) .unseal .capBottom {
+   animation: scoutCapBottom 0.65s steps(8, end) both;
+ }
+ body:not(.reduced) .unseal .scoutPaper {
+   animation: scoutUnfold 0.77s steps(11, end) both;
+ }
 @keyframes scoutShell {
   0%,
   97% {

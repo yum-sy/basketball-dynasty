@@ -203,7 +203,6 @@ body:not(.in-game):has(.entrance) main{margin:0 auto 10px;width:min(1120px,96vw)
  .entryArt{grid-row:1}
  .entryClub,.entryLinks{font-size:11px}.entryStart{margin:0}.entryChoices .mode{min-height:29px}
 }
-@media(prefers-reduced-motion:reduce){.entrance.turning,.entrance.turning .entryLever .crankArm{animation:none}}
 body.reduced .entrance.turning,body.reduced .entrance.turning .entryLever .crankArm{animation:none}
 
 @media(max-width:700px){
@@ -316,11 +315,9 @@ body:not(.in-game):has(.entrance) main{position:relative;align-content:center;ma
 .entryPile,.entryEgg{position:absolute;pointer-events:none}
 .entryPile{inset:0;background:url('/capsule-cover.webp') center/100% 100%;clip-path:ellipse(13.7% 19.5% at 50% 37%);opacity:0}
 .entryEgg{left:48%;top:82%;width:4%;aspect-ratio:1;border-radius:50%;background:linear-gradient(#ffe7b0 44%,#21383c 45% 54%,#ed8c3e 55%);border:2px solid #253a37;opacity:0}
-@media(prefers-reduced-motion:no-preference){
- body:not(.reduced) .entrance.turning{animation:gateExit 1.13s both}
- body:not(.reduced) .turning .entryPile{animation:pileShake .45s .16s}
- body:not(.reduced) .turning .entryEgg{animation:gateDrop .52s .51s both}
-}
+body:not(.reduced) .entrance.turning{animation:gateExit 1.13s both}
+body:not(.reduced) .turning .entryPile{animation:pileShake .45s .16s}
+body:not(.reduced) .turning .entryEgg{animation:gateDrop .52s .51s both}
 @keyframes pileShake{0%,100%{opacity:0}15%,65%{opacity:1;transform:translateX(.4%) rotate(.6deg)}40%,85%{opacity:1;transform:translateX(-.4%) rotate(-.6deg)}}
 @keyframes gateDrop{0%{opacity:0;transform:translateY(-40%) scale(.4)}25%{opacity:1}70%{transform:translateY(85%) rotate(70deg)}100%{opacity:1;transform:translateY(62%) rotate(85deg)}}
 @keyframes gateExit{0%,88%{opacity:1}100%{opacity:0}}
@@ -336,3 +333,6 @@ body:not(.in-game):has(.entrance) main{position:relative;align-content:center;ma
 .formReport p,.formReport .actions{padding:4px 8px}
 .formReport p{font-weight:bold;color:var(--ink)}
 .formReport .actions>*{flex:1;text-align:center}
+.offseasonDesk{display:grid;gap:6px;padding:6px}
+.renewDesk{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px;align-items:end}
+.renewDesk .field{margin:0}

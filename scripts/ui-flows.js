@@ -143,9 +143,8 @@ try {
   await nav("records");
   await nav("achievements");
   await page.reload();
-  await click("title");
-
-  await click("enterClub");
+  await click("modes");
+  await page.locator(".modeSelection").waitFor();
   await click("choose", "[data-mode=legendary]");
   await click("start");
   await nav("roster");

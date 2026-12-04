@@ -29,3 +29,12 @@ test('match-only replacements survive a real save export and resume',()=>{
   const restored=importSave(exportSave(s));
   assert.deepEqual(command(restored,'skip'),command(s,'skip'));
 });
+
+test('imports reject corrupted on-court IDs before replacing the current slot',()=>{
+  const state=command(createGame('career','BOS',3),'step');
+  const file={game:'basketball-dynasty',profile:profileName,schemaVersion:0,state};
+  state.match.active[0][0]='missing-player';
+  assert.throws(()=>importSave(JSON.stringify(file)),/손상/);
+  state.match.active[0][0]=state.match.active[0][1];
+  assert.throws(()=>importSave(JSON.stringify(file)),/손상/);
+});

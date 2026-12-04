@@ -56,3 +56,54 @@ test('two distinct rotating offers persist; special tickets deliver the advertis
   }
   for(const key of ['growth','recover','teamPractice','tactics','primeDraw','rookieDraw','filterDraw'])assert(seen.has(key));
 });
+
+test('final tower save resumes through the last reward, recruitment and inheritance',async()=>{
+  const {createGame,command}=await import('../src/game.js');
+  const {exportSave,importSave}=await import('../src/storage.js');
+  const {setOpponent}=await import('../src/league.js');
+  const checkpoint=s=>importSave(exportSave(s));
+  for(const clear of [true,false]){
+    const initial=createGame('legendary','CHI',64);
+    initial.phase='tower';initial.floor=15;
+    setOpponent(initial);
+    let s=command(initial,'startMatch');
+    // A final-possession fixture exercises both endings through the real settlement.
+    s.match.quarter=4;s.match.clock=1;s.match.score=clear?[100,90]:[90,100];
+    s=command(checkpoint(s),'skip');
+    assert.equal(s.reason,clear?'clear':'towerLoss');
+    assert.equal(s.phase,'ended');
+    assert.throws(()=>command(s,'inherit'));
+    s=command(checkpoint(s),'reward',{choice:'draw'});
+    assert.throws(()=>command(s,'inherit'));
+    s=command(checkpoint(s),'sign',{action:'pass'});
+    const carry=s.roster.find(p=>p.pos==='C');
+    carry.age=19;
+    // The next retirement roll exceeds the young player's minimum retirement risk.
+    s.rng=64;
+    const next=checkpoint(command(checkpoint(s),'inherit',{id:carry.id}));
+    assert.equal(next.roster[0].id,carry.id);
+    assert.equal(next.roster[0].age,clear?26:21);
+    assert.equal(new Set(next.roster.map(p=>p.pos)).size,5);
+    const former=new Set(s.roster.map(p=>p.identityId));
+    assert.equal(next.roster.filter(p=>former.has(p.identityId)).length,1);
+    assert.deepEqual(next.seasons.at(-1).inheritance,{name:carry.name,retired:false});
+    assert.equal(command(next,'startMatch').match.quarter,1);
+    carry.age=48;
+    const retired=command(s,'inherit',{id:carry.id});
+    assert.deepEqual(retired.seasons.at(-1).inheritance,{name:carry.name,retired:true});
+    assert(!retired.roster.some(p=>former.has(p.identityId)));
+    assert.equal(retired.roster.length,12);
+  }
+});
+
+test('the injury reward only treats an injured player and selects one by default',async()=>{
+  const {createGame,command}=await import('../src/game.js');
+  const s=createGame('legendary','ATL',9);
+  s.reward={won:true,offers:['heal','growth'],category:'defense'};
+  const injured=s.roster[4];
+  injured.injury=3;
+  assert.throws(()=>command(s,'reward',{choice:'heal',id:s.roster[0].id}));
+  const healed=command(s,'reward',{choice:'heal'});
+  assert.equal(healed.roster[4].injury,0);
+  assert.equal(healed.reward,null);
+});

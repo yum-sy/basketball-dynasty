@@ -95,9 +95,7 @@
 .ratingMeter.lossResult .ratingFill{border-right:2px solid #923a28}
 .ratingMeter.lossResult .ratingRoom{background:linear-gradient(to right,transparent var(--rating),#b96147 var(--rating) var(--before),transparent var(--before)),linear-gradient(#adc9b3,#adc9b3);background-size:100cqw 100%}
 .ratingMeter.lossResult{container-type:inline-size}
-@media(prefers-reduced-motion:no-preference){
- body:not(.reduced) .ratingMeter:is(.gainResult,.lossResult) .ratingFill{animation:trainingRatingChange .85s cubic-bezier(.25,.7,.3,1) both}
-}
+body:not(.reduced) .ratingMeter:is(.gainResult,.lossResult) .ratingFill{animation:trainingRatingChange .85s cubic-bezier(.25,.7,.3,1) both}
 @keyframes trainingRatingChange{from{width:var(--before)}to{width:var(--rating)}}
 .trainingCompare .relatedGain{display:block;color:#25614d;font-size:11px;line-height:1.15}
 .teamOutcomeList{min-height:0;overflow:auto;overscroll-behavior:contain}

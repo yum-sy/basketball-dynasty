@@ -104,7 +104,10 @@ export function openMatch(s, opponents) {
 function rotation(m, k) {
   const rows = m.box[k],
     side = m.sides[k];
-  const pool = side.filter((p) => available(p) && rows[p.id].pf < 6);
+  const eligible = side.filter((p) => available(p) && rows[p.id].pf < 6);
+  const pool = eligible.filter(p => p.minutes !== 0);
+  // A rested player can cover a short-handed five before a hardship reserve is needed.
+  if (pool.length < 5) pool.push(...eligible.filter(p => p.minutes === 0).slice(0,5-pool.length));
   // Match-only hardship players have no contract, recruitment or development value.
   while (pool.length < 5) {
     const pos = positions.find((pos) => !pool.some((p) => p.pos === pos)) ?? positions[pool.length];

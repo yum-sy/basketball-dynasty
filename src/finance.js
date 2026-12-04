@@ -5,12 +5,12 @@ export function currentTax(s,payroll){
   return luxuryTax(payroll)*multiplier;
 }
 export function gamePayroll(s,annual=s.roster.reduce((sum,p)=>sum+p.salary,0)){
-  return {salary:annual/29,tax:currentTax(s,annual)/29};
+  return {salary:annual/29,tax:currentTax(s,annual)/29,minimum:Math.max(0,economy.minimumPayroll-annual)/29};
 }
 export function gameCostChange(s,annualChange){
   const annual=s.roster.reduce((sum,p)=>sum+p.salary,0);
   const before=gamePayroll(s,annual),after=gamePayroll(s,annual+annualChange);
-  return after.salary+after.tax-before.salary-before.tax;
+  return (Math.max(annual+annualChange,economy.minimumPayroll)-Math.max(annual,economy.minimumPayroll))/29+after.tax-before.tax;
 }
 export function recruitmentBudget(s,annualChange){
   const perGame=gameCostChange(s,annualChange);
@@ -37,13 +37,19 @@ export function fanMetrics(s){
     stars:s.roster.reduce((v,p)=>v+Number(p.ovr>=85||p.legendary),0)
   };
 }
+function receipts(fans,stadium,home,crisis=false){
+  return {
+    tickets:home?economy.ticketFloor+economy.ticketFacility*stadium+economy.ticketMarket*fans.market+economy.ticketSatisfaction*fans.satisfaction:0,
+    merchandise:economy.merchandise+economy.merchMarket*fans.market+economy.merchStar*fans.stars,
+    broadcast:economy.broadcast,
+    sponsor:economy.sponsor+economy.sponsorPrestige*fans.prestige+(crisis?economy.crisisSponsor:0)
+  };
+}
 export function bookGame(s,won,playoffs=false){
   const fans=fanMetrics(s),charges=gamePayroll(s);
   const cash={
-    tickets:s.home?economy.ticketFloor+economy.ticketFacility*s.buildings.stadium+economy.ticketMarket*fans.market+economy.ticketSatisfaction*fans.satisfaction:0,
-    merchandise:economy.merchandise+economy.merchMarket*fans.market+economy.merchStar*fans.stars,
-    broadcast:economy.broadcast,
-    sponsor:economy.sponsor+economy.sponsorPrestige*fans.prestige+(s.money<0&&Object.values(s.coachProfiles??{}).includes('crisis')?economy.crisisSponsor:0),
+    ...receipts(fans,s.buildings.stadium,s.home,s.money<0&&Object.values(s.coachProfiles??{}).includes('crisis')),
+    minimum:-charges.minimum,operations:-economy.annualOperations/29,
     performance:playoffs?(won?3:1):won?economy.winBonus:0,
     salary:playoffs?0:-charges.salary,tax:playoffs?0:-charges.tax,
     postseason:playoffs?-(charges.salary+charges.tax):0
@@ -68,12 +74,20 @@ export function planClub(s,team,prior){
   s.aiAccounts??={};
   const teamRow=s.table[team],wins=teamRow?.w??14;
   const cost=prior.reduce((n,p)=>n+(p.salary??0),0);
-  const opening=s.aiAccounts[team]?.cash??80;
-  const receipts=113+2.45*wins+prior.filter(p=>p.ovr>=85||p.legendary).length*3;
-  const cash=clamp(opening+receipts-cost-luxuryTax(cost),-200,400);
+  const previous=s.aiAccounts[team];
+  const opening=previous?.cash??rules.openingMoney;
+  const market=clamp((previous?.market??economy.baseMarket)+wins*.34-(29-wins)*.14,5,100);
+  const satisfaction=clamp((previous?.satisfaction??economy.startFans)+wins*2-(29-wins),0,100);
+  const fans={market,satisfaction,stars:prior.filter(p=>p.ovr>=85||p.legendary).length,
+    prestige:Math.min(12,s.seasons.filter(year=>year.champion===team).length)};
+  const revenue=receipts(fans,1,true);
+  const homeGames=s.calendar.filter(round=>round.some(([home])=>home===team)).length;
+  const income=homeGames*revenue.tickets+29*(revenue.merchandise+revenue.broadcast+revenue.sponsor)+wins*economy.winBonus;
+  const tax=currentTax({taxStreak:previous?.taxStreak??0},cost);
+  const cash=opening+income-Math.max(economy.minimumPayroll,cost)-tax-economy.annualOperations;
   const youth=prior.filter(p=>p.age<=24).length;
   const strategy=cash<0?'recovery':wins>=19?'contender':wins<=10?youth>=4?'youth':'rebuilding':'competitive';
   const budget=rules.cap*economy.budgets[strategy];
-  s.aiAccounts[team]={cash,strategy,budget,wins};
+  s.aiAccounts[team]={cash,strategy,budget,wins,market,satisfaction,taxStreak:cost>rules.cap?(previous?.taxStreak??0)+1:0};
   return s.aiAccounts[team];
 }
