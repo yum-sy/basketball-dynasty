@@ -317,7 +317,7 @@ function art(root){
 function homeTitle() {
   const ko = getLanguage() === "ko";
   return `<section class="hero entrance"><div class="heroCopy entryCopy"><h1>${ko?'바스켓볼<br><em>다이너스티</em>':'Basketball<br><em>Dynasty</em>'}</h1></div>
-    <button class="entryArt entryGate" type="button" data-act="enterClub"><span class="machineStage"><img src="${import.meta.env.BASE_URL}capsule-cover.webp" alt=""><span class="entryLever"><canvas class="crankArm" aria-hidden="true"></canvas></span></span><span class="gateLabel">${ko?'레버 돌려 입장':'Turn to enter'}</span></button></section>`;
+    <button class="entryArt entryGate" type="button" data-act="enterClub" aria-label="${ko?'레버 돌려 입장':'Turn to enter'}"><span class="machineStage"><img src="${import.meta.env.BASE_URL}capsule-cover.webp" alt=""><span class="entryPile" aria-hidden="true"></span><span class="entryEgg" aria-hidden="true"></span><span class="entryLever"><canvas class="crankArm" aria-hidden="true"></canvas></span></span></button></section><small class="entryCredit">© 2026 Basketball Dynasty</small>`;
 }
 function modeSelection() {
   const cards = ["career","legendary"].map(mode => {
@@ -414,7 +414,7 @@ function dashboard() {
 
   const standard = !pending() && !state.reward && !["offseason","ended"].includes(state.phase);
   const season = isCareer() ? seasonLabel(state.season) : "도전 시즌";
-  const gameCard = standard ? `<div class="fixture-info"><span class="fixture-round">${h(fixture())}</span><div class="fixture-teams"><small>${rosterText("상대","Opponent")}</small><b>${h(teamLabel(state.match?.opponent ?? state.opponent))}</b></div><div class="fixture-actions">${btn("openmatch",state.match?"경기 이어보기":"경기 시작 →","primary",'data-autoplay="true"')}${link("tactics","전술 설정")}</div>${scoutInfo()}</div><canvas class="fixture-art" data-arena="preview" aria-label="다음 경기 코트"></canvas>` : matchPanel();
+  const gameCard = standard ? `<div class="fixture-info"><span class="fixture-round">${h(fixture())}</span><div class="fixture-teams"><small>${rosterText("상대","Opponent")}</small><b>${h(teamLabel(state.match?.opponent ?? state.opponent))}</b></div><div class="fixture-actions">${btn("openmatch",state.match?"경기 이어보기":"경기 시작 →","primary",'data-autoplay="true"')}${link("tactics","전술 설정")}${isCareer() && state.roster.length<12 ? link("gacha",rosterText("선수 영입","Recruit")+" · "+state.roster.length+"/12") : ""}</div>${scoutInfo()}</div><canvas class="fixture-art" data-arena="preview" aria-label="다음 경기 코트"></canvas>` : matchPanel();
   return `<div class="office"><section class="fixture ${standard?"regular-fixture":"panel"}"><h2>다음 경기</h2>${gameCard}</section><div class="office-stats">${metric("전적",state.wins+"승 "+state.losses+"패")}${metric("순위",ranking(state).indexOf(state.team)+1+" / 30")}${metric("진행 경기",state.games+" / "+cap)}</div><section class="office-notes"><h2>구단 현황</h2><div class="office-ledger">${list("시즌",season)}${isCareer()?list("운영 자금",num(state.money)+" M"):list("타워",num(state.floor??0)+" / 15")}${list("선수단",state.roster.length+"명")}${list("부상 선수",state.roster.filter(p=>p.injury>0).length+"명")}${themeNote}</div></section>${isCareer()?eventPanel():""}</div>`;
 
 }
@@ -1626,8 +1626,6 @@ function results(tray) {
   const i = tray.slots.indexOf(tray.selected),
     p = state.pending[i];
   const owned = state.roster.find((v) => v.identityId === p.identityId);
-  const releaseOptions=select(state.roster.map(r=>r.id),state.roster[0]?.id,Object.fromEntries(
-    state.roster.map(r=>[r.id,localize(r.name)+' · '+localize(r.pos)+' · '+num(r.ovr)])));
   const grade=capsuleGrade(p), gradeLabel=scoutingText(...capsuleGrades[grade]);
   const ratings=p.attributes??{};
   const best=keys=>keys.filter(k=>Number.isFinite(ratings[k])).sort((a,b)=>ratings[b]-ratings[a]);
@@ -1661,18 +1659,12 @@ function results(tray) {
       ? '<div class="recruitContract"><b>'+scoutingText('첫 계약','Initial contract')+'</b> '+scoutingText(initialContractYears(p.version)+'년',initialContractYears(p.version)+' yr')+
         ' · '+scoutingText('연봉 ','Annual salary ')+num(salaryFor(p.ovr))+' M</div>'+(state.roster.length<12?budgetPreview(salaryFor(p.ovr)):'')
       : "") +
-    (!owned && state.roster.length >= 12
-      ? field(scoutingText("교체할 선수","Player to swap"), "release" + i, releaseOptions)+'<div class="swapSummary" data-swap-summary>'+swapSummary(p,state.roster[0],i)+'</div>'
-      : "") +
-    (!isCareer()
-      ? field("교환 성장 대상", "target" + i, playerOptions())
-      : "") +
     '<div class="scoutActions">' +
     actions
       .map(([choice, label], n) =>
         btn(
-          "sign",
-          label,
+          choice==="exchange" || (choice==="sign" && state.roster.length>=12) ? "chooseRecruitTarget" : "sign",
+          choice==="sign" && state.roster.length>=12 ? scoutingText("교체 영입","Swap player") : label,
           n === 0 ? "primary" : "",
           'data-index="' +
             i +
@@ -1982,8 +1974,8 @@ async function click(a) {
       cover.classList.add("turning");
       playSound("lever");
       if(!reduced && !matchMedia("(prefers-reduced-motion: reduce)").matches)
-        await new Promise(resolve=>setTimeout(resolve,650));
-      go("modes");
+        await new Promise(resolve=>setTimeout(resolve,1130));
+      if(cover.isConnected) go("modes");
 
     }catch(error){cover.classList.remove("turning");throw error;}
     finally{busy=false;}
@@ -2293,6 +2285,32 @@ async function click(a) {
   }
   if (act === "reveal") {
     openCapsule(Number(a.dataset.index));
+    return;
+  }
+  if (act === "chooseRecruitTarget") {
+    const index = Number(a.dataset.index);
+    const incoming = state.pending[index];
+    if (!incoming) return;
+    const swap = choice === "sign";
+    const actions = a.closest(".scoutActions");
+    actions.hidden = true;
+    const label = swap ? scoutingText("교체할 선수","Player to swap") : scoutingText("성장할 선수","Player to develop");
+    actions.insertAdjacentHTML("afterend", '<div class="recruitTarget">'+
+      field(label,(swap?"release":"target")+index,playerOptions())+
+      (swap ? '<div class="swapSummary" data-swap-summary>'+swapSummary(incoming,state.roster[0],index)+'</div>' : '')+
+      '<div class="actions">'+btn("cancelRecruit",scoutingText("뒤로","Back"))+
+      btn("sign",swap?scoutingText("교체 확정","Confirm swap"):scoutingText("성장 교환 확정","Confirm exchange"),"primary",'data-choice="'+choice+'" data-index="'+index+'"')+'</div></div>');
+    translateTree(actions.nextElementSibling);
+    actions.nextElementSibling.querySelector("select").focus({preventScroll:true});
+    return;
+  }
+  if (act === "cancelRecruit") {
+    const target = a.closest(".recruitTarget");
+    const actions = target.previousElementSibling;
+    const swap = !!target.querySelector("[data-swap-summary]");
+    target.remove();
+    actions.hidden = false;
+    actions.querySelector('[data-choice="'+(swap?"sign":"exchange")+'"]').focus();
     return;
   }
   if (act === "sign") {

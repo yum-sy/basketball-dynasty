@@ -77,6 +77,7 @@ try {
     });
     await page.reload();
     const release=page.locator('.scoutDecision select[id^="release"]');
+    await act("chooseRecruitTarget").click();
     await release.waitFor();
     assert(await page.locator('.scoutHonor').count()>0);
     await release.selectOption({index:1});

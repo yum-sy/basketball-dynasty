@@ -216,7 +216,7 @@ body.reduced .entrance.turning,body.reduced .entrance.turning .entryLever .crank
 }
 .machineStage{position:relative;aspect-ratio:3/2}
 @media(max-width:700px){
- .entryArt .machineStage{height:100%;width:auto;position:absolute;left:50%;transform:translateX(-50%)}
+ .entryArt .machineStage{height:100%;width:auto;position:absolute;top:0;left:50%;transform:translateX(-50%)}
  .entryArt .machineStage img{width:100%;height:100%;object-fit:fill}
 }
 
@@ -232,7 +232,7 @@ body:not(.in-game)>header{display:flex;justify-content:space-between;padding-inl
  body:not(.in-game):has(.entrance) main{width:min(96vw,900px)}
  .hero.entrance{grid-template-columns:minmax(190px,.8fr) minmax(0,1.2fr)}
  .entrance .entryArt{grid-column:2;grid-row:1;aspect-ratio:auto;height:min(72dvh,350px);overflow:hidden}
- .entryArt .machineStage{height:100%;width:auto;position:absolute;left:50%;transform:translateX(-50%)}
+ .entryArt .machineStage{height:100%;width:auto;position:absolute;top:0;left:50%;transform:translateX(-50%)}
  .entrance .entryCopy{grid-column:1;grid-row:1;padding:10px;gap:4px}
  .entrance .entryCopy h1{font-size:clamp(21px,4vw,34px)}
 }
@@ -241,7 +241,9 @@ body:has(.entrance)>header{display:none}
 .entryGate,.entryGate:hover,.entryGate:active:not(:disabled){display:block;padding:0;border:0;border-radius:0;background:#182f35;box-shadow:none;transform:none}
 .entryGate:focus-visible{outline:3px solid #ffca72;outline-offset:-3px}
 .entryGate .machineStage{display:block}
-.gateLabel{position:absolute;bottom:6px;right:6px;background:#172e33;color:#ffe4a8;border:1px solid #b2ae86;padding:6px 9px;line-height:1.2}
+.entryCredit{position:absolute;bottom:max(5px,env(safe-area-inset-bottom));left:0;right:0;text-align:center;font-size:10px;color:#abbdb7;pointer-events:none}
+body:not(.in-game):has(.entrance) main{position:relative;align-content:center;margin-block:0;padding-block:20px}
+
 .modeSelection{width:min(540px,94vw);margin:clamp(12px,9vh,72px) auto}
 .modeGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:12px 0}
 .modeCard{display:grid;gap:6px;text-align:left;padding:14px;background:#254643;color:#fff1cf}
@@ -292,4 +294,33 @@ body:has(.entrance)>header{display:none}
  .game-page .live-match .score{min-height:0;margin:0;padding:2px 4px}
  .game-page .live-match .score>div:nth-child(2){display:flex;gap:5px;padding:1px 5px}
  .game-page .live-match .score b{font-size:22px}
+}
+
+/* The image, crank and outlet use the same uncropped coordinate system. */
+.entrance .entryGate{height:auto;aspect-ratio:3/2;max-height:none;width:100%;overflow:hidden}
+.entrance .entryGate .machineStage{display:block;position:relative;left:auto;transform:none;width:100%;height:auto;aspect-ratio:3/2}
+.entrance .entryGate img{width:100%;height:auto}
+@media(max-width:700px) and (orientation:portrait){
+ .entrance .entryGate{aspect-ratio:1.12}
+ .entrance .entryGate .machineStage{height:100%;width:auto;position:absolute;top:0;left:50%;transform:translateX(-50%)}
+ .entrance .entryGate img{height:100%;width:auto;max-width:none}
+}
+.entryPile,.entryEgg{position:absolute;pointer-events:none}
+.entryPile{inset:0;background:url('/capsule-cover.webp') center/100% 100%;clip-path:ellipse(13.7% 19.5% at 50% 37%);opacity:0}
+.entryEgg{left:48%;top:82%;width:4%;aspect-ratio:1;border-radius:50%;background:linear-gradient(#ffe7b0 44%,#21383c 45% 54%,#ed8c3e 55%);border:2px solid #253a37;opacity:0}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.reduced) .entrance.turning{animation:gateExit 1.13s both}
+ body:not(.reduced) .turning .entryPile{animation:pileShake .45s .16s}
+ body:not(.reduced) .turning .entryEgg{animation:gateDrop .52s .51s both}
+}
+@keyframes pileShake{0%,100%{opacity:0}15%,65%{opacity:1;transform:translateX(.4%) rotate(.6deg)}40%,85%{opacity:1;transform:translateX(-.4%) rotate(-.6deg)}}
+@keyframes gateDrop{0%{opacity:0;transform:translateY(-40%) scale(.4)}25%{opacity:1}70%{transform:translateY(85%) rotate(70deg)}100%{opacity:1;transform:translateY(62%) rotate(85deg)}}
+@keyframes gateExit{0%,88%{opacity:1}100%{opacity:0}}
+.scoutActions[hidden]{display:none}
+.recruitTarget .actions{display:flex;gap:4px}
+.recruitTarget .actions button{flex:1}
+@media(min-width:850px){.office .regular-fixture{min-height:clamp(220px,31vh,350px);grid-template-columns:1fr 43%}.regular-fixture .fixture-info{align-self:center}}
+@media(orientation:portrait) and (max-width:900px){
+ .game-page .live-match .metrics .metric{padding:0 2px;display:flex;align-items:center;justify-content:center;gap:2px;flex-wrap:wrap;line-height:1.15}
+ .game-page .live-match .metrics{margin:0}
 }
