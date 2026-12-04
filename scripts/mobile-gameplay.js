@@ -21,7 +21,7 @@ try {
       assert(visible,lang+" phone should show "+selector+" without scrolling");
     };
     await page.goto(server.resolvedUrls.local[0]);
-    await page.locator(".hero").waitFor();
+    await page.locator(".entryGate").click();
     if (lang === "en") {
       await page.locator("#settings").click();
       await page.locator('[name=language][value=en]').check();

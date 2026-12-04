@@ -53,6 +53,7 @@ try {
   );
   await page.setViewportSize(startingViewport);
 
+  await click("enterClub");
   await click("choose", "[data-mode=career]");
   await click("start");
   await nav("gacha");
@@ -144,6 +145,7 @@ try {
   await page.reload();
   await click("title");
 
+  await click("enterClub");
   await click("choose", "[data-mode=legendary]");
   await click("start");
   await nav("roster");
@@ -164,13 +166,16 @@ try {
   await page.setViewportSize(startingViewport);
   await nav("match");
   await click("openmatch");
-  assert.equal(await page.locator("#quickDefense, [data-act=timeout]").count(), 0);
+  await page.locator("#quickDefense").waitFor();
+  assert.equal(await page.locator("#quickDefense, [data-act=timeout]").count(), 2);
   await click("skip");
+  await page.locator(".legendResult").waitFor();
+  assert.equal(await page.locator(".rewardCard").count(),3);
   await click("reward", "[data-choice=draw]");
   await page.locator(".scoutSheet").waitFor();
   assert.equal(await page.locator(".traySlot").count(),1);
   await click("sign", "[data-choice=exchange]");
-  await nav("home");
+  await page.locator(".office").waitFor();
   for (const width of [360, 768, 1180]) {
     await page.setViewportSize({ width, height: 820 });
     assert(

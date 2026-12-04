@@ -78,7 +78,7 @@ const list = (label, value) =>
 const link = (page, label) =>
   `<a class="button" href="#${state.mode}/${page}">${h(label)}</a>`;
 const pending = () => state?.pending?.length || 0;
-let playOnArrival = false, enterOfficeOnArrival=false;
+let playOnArrival = false;
 let state = null,
   saves = {},
   page = "home",
@@ -218,6 +218,13 @@ function frameCourts(time){
   if(!reduced || watching)scheduleCourts();
 }
 function scheduleCourts(){if(frameId===null&&!document.hidden)frameId=requestAnimationFrame(frameCourts);}
+const courtResize = new ResizeObserver(entries => {
+  for (const {target} of entries) {
+    const view = courts.get(target);
+    if (view) view.dirty = true;
+  }
+  scheduleCourts();
+});
 const courtObserver=new IntersectionObserver(entries=>{
   for(const {target,isIntersecting} of entries){
     const view=courts.get(target);if(view){view.visible=isIntersecting;view.dirty=true;}
@@ -285,10 +292,11 @@ function broadcastCall(event,progress,previous){
 }
 function art(root){
   root.querySelectorAll(".crankArm").forEach(capsuleDial);
-  for(const canvas of courts.keys())if(!canvas.isConnected){courtObserver.unobserve(canvas);courts.delete(canvas);}
+  for(const canvas of courts.keys())if(!canvas.isConnected){courtObserver.unobserve(canvas);courtResize.unobserve(canvas);courts.delete(canvas);}
   root.querySelectorAll("canvas[data-arena]").forEach(canvas=>{
     const view={visible:true,dirty:true,painted:-Infinity,camera:{}};
     courts.set(canvas,view);courtObserver.observe(canvas);
+    if(canvas.dataset.arena==="match")courtResize.observe(canvas);
     const live=canvas.dataset.arena==="match",active=live && clip?.before===state && !!clip;
     const progress=active?progressAt(clip,clipTime):1;
     arena(canvas,active?clip.court:live?state?.match:null,progress,
@@ -306,26 +314,17 @@ function art(root){
     .querySelectorAll("canvas[data-machine]")
     .forEach((c) => capsuleMachine(c, !!pending()));
 }
-function entryMode(){
-  try{
-    const last=localStorage.getItem("bd-last-club-mode");
-    if(saves[last])return last;
-  }catch{}
-  return saves.career || !saves.legendary?"career":"legendary";
-}
 function homeTitle() {
-  const cards=["career","legendary"].map(mode=>
-    btn("choose",modeName[mode],"mode",'data-mode="'+mode+'"')).join("");
-  const saved = Object.values(saves).filter(Boolean);
-  const mode=entryMode();
-  const club=saves[mode];
-  const ko=getLanguage()==="ko";
-  return `<section class="hero entrance"><div class="heroCopy entryCopy"><h1>${ko?'바스켓볼<br><em>다이너스티</em>':'Basketball<br><em>Dynasty</em>'}</h1>
-    <div class="entryClub"><b>${h(teamLabel(club?.team??data.teams[0]))}</b> · ${h(modeName[mode])}</div>
-    ${btn('enterClub',ko?(club?'레버 돌려 이어하기':'레버 돌려 시작'):(club?'Turn to resume':'Turn to start'),'entryStart primary')}
-    <div class="entryChoices">${cards}</div>
-    <div class="entryLinks">${btn('allrecords','시즌 기록 보기','compact')}${saved.filter(other=>other.mode!==mode).map(other=>btn('continue',h(teamLabel(other.team))+' · '+(ko?'이어하기':'Resume'),'compact','data-mode="'+other.mode+'"')).join('')}</div>
-    </div><div class="entryArt"><div class="machineStage"><img src="${import.meta.env.BASE_URL}capsule-cover.webp" alt="${ko?'농구공 모양 머신 속에 담긴 선수 캡슐':'Player capsules inside a basketball-shaped machine'}"><button type="button" class="entryLever" data-act="enterClub" aria-label="${ko?'레버 돌리기':'Turn the lever'}"><canvas class="crankArm" aria-hidden="true"></canvas></button></div></div></section>`;
+  const ko = getLanguage() === "ko";
+  return `<section class="hero entrance"><div class="heroCopy entryCopy"><h1>${ko?'바스켓볼<br><em>다이너스티</em>':'Basketball<br><em>Dynasty</em>'}</h1></div>
+    <button class="entryArt entryGate" type="button" data-act="enterClub"><span class="machineStage"><img src="${import.meta.env.BASE_URL}capsule-cover.webp" alt=""><span class="entryLever"><canvas class="crankArm" aria-hidden="true"></canvas></span></span><span class="gateLabel">${ko?'레버 돌려 입장':'Turn to enter'}</span></button></section>`;
+}
+function modeSelection() {
+  const cards = ["career","legendary"].map(mode => {
+    const club = saves[mode];
+    return `<button type="button" class="modeCard" data-act="choose" data-mode="${mode}"><b>${h(modeName[mode])}</b><small>${club ? h(teamLabel(club.team))+" · "+rosterText("이어하기","Resume") : rosterText("새 게임","New game")}</small></button>`;
+  }).join("");
+  return `<section class="panel modeSelection"><h1>${rosterText("모드 선택","Select mode")}</h1><div class="modeGrid">${cards}</div><div class="actions">${btn("title",rosterText("대문으로","Title screen"),"compact")}${btn("allrecords","시즌 기록 보기","compact")}</div></section>`;
 }
 function choose(m) {
   const s = saves[m];
@@ -355,13 +354,7 @@ function route() {
   restorePlayback();
   if(state){try{localStorage.setItem("bd-last-club-mode",state.mode);}catch{}}
   render();
-  if(enterOfficeOnArrival && state){
-    enterOfficeOnArrival=false;
-    const office=$("main").querySelector(".game-page");
-    if(!reduced && !matchMedia("(prefers-reduced-motion: reduce)").matches)
-      office.animate([{opacity:0,transform:"translateY(5px)"},{opacity:1,transform:"none"}],{duration:240,easing:"ease-out"});
-    $("main").focus({preventScroll:true});
-  }
+  if (!state && m === "modes") $("main").focus({preventScroll:true});
   if (playOnArrival && state?.match && page === "match") {
     playOnArrival = false;
     watching = true;
@@ -379,7 +372,7 @@ function render() {
   main.dataset.mode = state?.mode ?? "";
   if (!state) {
     $("checkUpdate").textContent = rosterText("↻ 최신 버전 확인","↻ Check for updates");
-    $("main").innerHTML = homeTitle();
+    $("main").innerHTML = location.hash === "#modes" ? modeSelection() : homeTitle();
     translateTree($("main"));
     art($("main"));
     return;
@@ -412,6 +405,7 @@ function render() {
   art($("main"));
 }
 function dashboard() {
+  if (!isCareer() && state.reward) return rewardPanel();
   const cap = isCareer() ? 29 : 82;
   const theme = specialOptions(state);
   const themeNote = theme
@@ -506,7 +500,22 @@ function rewardPanel() {
     legend: "명예의 전당 집중 ×20",
     mvp: "MVP 집중 ×30",
   };
-  return `<div class="panel pending"><h3>${r.won ? "승리 보상" : "경기 보상"}</h3><p><span>${h(teamLabel(r.team))}</span> <span>${h(boostLabels[r.boost] ?? "")}</span></p>${r.won ? field(r.tower ? "치료 대상" : "성장 대상", "rewardId", playerOptions()) + (!r.tower ? field("성장 분야", "rewardCategory", select(["general", "scoring", "shooting", "playmaking", "defense", "rebounding", "physical"], "general", { general: "종합", scoring: "득점", shooting: "슈팅", playmaking: "플레이메이킹", defense: "수비", rebounding: "리바운드", physical: "신체" })) : "") : ""}<div class="actions space">${!r.tower ? btn("reward", "상대 구단 영입", "primary", 'data-choice="draw"') + btn("prob", "실제 확률 보기") : ""}${r.won ? (r.tower ? btn("reward", "선수 치료", "", 'data-choice="heal"') + btn("reward", "다음 상대 분석", "", 'data-choice="scout"') + btn("reward", "다음 경기 전술 강화", "", 'data-choice="tactics"') : btn("reward", "선수 강화", "", 'data-choice="growth"')) + btn("reward", "회복 및 치료", "", 'data-choice="recover"') : ""}</div></div>`;
+  const card = (choice, title, detail) => `<button class="rewardCard" data-act="${["growth","heal"].includes(choice)?"rewardSetup":"reward"}" data-choice="${choice}"><b>${h(title)}</b><small>${h(detail)}</small></button>`;
+  const cards = r.tower ? [
+    card("heal",rosterText("선수 치료","Treat player"),rosterText("한 명 집중 회복","Fully restore one player")),
+    card("scout",rosterText("상대 분석","Scout opponent"),rosterText("다음 상대의 핵심 선수","Reveal their key players")),
+    card("tactics",rosterText("전술 강화","Boost tactics"),rosterText("다음 경기 전술 보너스","Boost the next game plan")),
+    card("recover",rosterText("팀 회복","Team recovery"),rosterText("선수단 피로·부상 완화","Reduce fatigue and injuries"))
+  ] : [
+    card("draw",rosterText("선수 가챠","Recruit"),rosterText("상대 구단 선수 1명","Draw one opponent player")),
+    card("growth",rosterText("선수 강화","Develop"),rosterText("선수와 능력 선택","Pick a player and skill")),
+    card("recover",rosterText("팀 회복","Recover"),rosterText("선수단 피로·부상 완화","Reduce fatigue and injuries"))
+  ];
+  return `<section class="legendResult">${legendScore(r.won,r.team)}<h3>${rosterText("보상 하나 선택","Choose one reward")}</h3><div class="rewardGrid">${cards.join("")}</div><details class="resultDetails"><summary>${rosterText("상세 보기","Details")}</summary><div class="actions">${btn("finalHighlights","경기 하이라이트")}${btn("finalStats","박스 스코어")}${!r.tower?btn("prob","실제 확률 보기"):""}</div>${h(boostLabels[r.boost]??"")}</details></section>`;
+}
+function legendScore(won, opponent) {
+  const score = state.lastMatch?.score;
+  return `<header><h2>${won?rosterText("승리","Victory"):rosterText("패배","Defeat")}</h2><strong>${score?h(score.join(" – ")):""}</strong><small>${h(teamLabel(state.team))} · ${h(teamLabel(opponent))}</small></header>`;
 }
 function clockLabel(sec) {
   sec = Math.max(0, Math.round(Number(sec) || 0));
@@ -525,6 +534,11 @@ function possessionPanel(m) {
 }
 function matchScreen() {
   const m = state.match;
+  if (!m && !isCareer() && state.phase === "ended" && state.lastMatch) {
+    const last = state.lastMatch;
+    return `<section class="legendResult">${legendScore(last.score[0]>last.score[1],last.opponent)}${matchPanel()}</section>`;
+  }
+  if (!m && state.reward && !isCareer()) return rewardPanel();
   if (!m)
     return (
       panel("경기 센터", matchPanel()) +
@@ -535,7 +549,7 @@ function matchScreen() {
   const reviewSide = tacticReview.includes(currentClip?.event.side) ? currentClip.event.side : tacticReview[0];
   const reviewKey = reviewSide === 0 ? "offense" : "defense";
   const reviewCue = reviewSide == null ? "" : tacticDescription(state.tactics[reviewKey]);
-  const quickTactics = simple ? "" : `<div class="match-tactics">
+  const quickTactics = `<div class="match-tactics">
     ${field("공격 전술", "quickOffense", select(rules.offense, state.tactics.offense, tacticLabels))}
     ${field("수비 전술", "quickDefense", select(rules.defense, state.tactics.defense, tacticLabels))}
     ${btn("timeout",rosterText("작전타임","Timeout")+" · "+num(m.timeouts[0]),"quickTimeout",m.timeouts[0]>0?"":"disabled")}
@@ -1717,12 +1731,11 @@ function gachaScreen() {
     const tray=currentTray();
     return '<section class="panel recruitDesk" data-remaining="'+pending()+'"><div class="recruitSelection">'+pendingMachine(tray)+'</div>'+results(tray)+'</section>';
   }
+  if (!isCareer() && state.reward) return rewardPanel();
   if (!isCareer())
     return panel(
       "상대 구단 영입",
-      state.reward
-        ? rewardPanel()
-        : "<p>정규시즌 경기 후 상대 구단 선수 영입권을 받을 수 있습니다.</p>",
+      "<p>정규시즌 경기 후 상대 구단 선수 영입권을 받을 수 있습니다.</p>",
     );
   if (machine === "special" && !specialOptions(state)) machine = "general";
   const theme = specialOptions(state);
@@ -1970,13 +1983,8 @@ async function click(a) {
       playSound("lever");
       if(!reduced && !matchMedia("(prefers-reduced-motion: reduce)").matches)
         await new Promise(resolve=>setTimeout(resolve,650));
-      const mode=entryMode();
-      if(!saves[mode]){
-        await commit(createGame(mode,data.teams[0],undefined,"Normal"));
-        filters=[];machine="general";machineTeam=data.teams[0];
-      }
-      enterOfficeOnArrival=true;
-      go(mode+"/home");
+      go("modes");
+
     }catch(error){cover.classList.remove("turning");throw error;}
     finally{busy=false;}
     return;
@@ -2313,7 +2321,8 @@ async function click(a) {
           revealState=null;
         }
       }
-      render();
+      if (!isCareer() && !pending()) go(state.mode+"/home");
+      else render();
       toast("영입 결정을 저장했습니다.");
     }
     return;
@@ -2323,6 +2332,13 @@ async function click(a) {
       close();
       toast("계약을 연장했습니다.");
     }
+    return;
+  }
+  if (act === "rewardSetup" && state.reward) {
+    const growth = choice === "growth";
+    modal(growth?"선수 강화":"선수 치료",field(growth?"성장 대상":"치료 대상","rewardId",playerOptions()) +
+      (growth?field("성장 분야","rewardCategory",select(["general","scoring","shooting","playmaking","defense","rebounding","physical"],"general",{general:"종합",scoring:"득점",shooting:"슈팅",playmaking:"플레이메이킹",defense:"수비",rebounding:"리바운드",physical:"신체"})):"") +
+      btn("reward",growth?"선수 강화":"선수 치료","primary",'data-choice="'+choice+'"'));
     return;
   }
   if (act === "reward") {
@@ -2338,7 +2354,11 @@ async function click(a) {
         setTimeout(() => {
           if (pending() && page === "gacha") animateDraw();
         }, 0);
-      } else toast("보상을 받았습니다.");
+      } else {
+        if ($("modal").open) close();
+        go(state.mode+"/home");
+        toast("보상을 받았습니다.");
+      }
     }
     return;
   }

@@ -203,7 +203,7 @@ function sign(s,o){
 function chooseReward(s,o){
   const reward=s.reward;check(reward,'선택할 보상이 없습니다.');
   if(reward.tower)check(['recover','heal','tactics','scout'].includes(o.choice),'타워 보상을 선택하세요.');
-  else if(!reward.won)check(o.choice==='draw','패배 보상은 상대 구단 영입권입니다.');
+  else check(['draw','growth','recover'].includes(o.choice),'보상 종류를 확인하세요.');
   if(o.choice==='draw'){
     s.pending=draw(opponentOptions(reward),1,()=>random(s));
   }else if(o.choice==='growth'){

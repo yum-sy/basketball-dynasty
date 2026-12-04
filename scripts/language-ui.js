@@ -54,16 +54,20 @@ try {
   await page.goto(server.resolvedUrls.local[0]);
   await page.locator(".hero").waitFor();
   assert.equal(await page.locator("html").getAttribute("lang"),"ko");
+  await page.locator(".entryGate").click();
   await settings();
   await language("en");
   assert.deepEqual(await page.locator(".language-switch label span").allTextContents(),["Korean","English"]);
   await audit("settings");
   await close();
+  await act("title");
+  await page.locator(".entryGate").waitFor();
   await audit("title");
   await page.reload();
   await page.locator(".hero").waitFor();
   await audit("reloaded title");
   for (const mode of ["career","legendary"]) {
+    await page.locator(".entryGate").click();
     await act("choose",`[data-mode=${mode}]`);
     await audit("setup "+mode);
     await act("start");
@@ -129,6 +133,7 @@ try {
       await close();
     }
     await act("skip");
+    if(mode==="legendary") await page.locator(".resultDetails summary").click();
     await page.locator('[data-act="finalHighlights"]').waitFor();
     for (const action of ["finalHighlights","finalStats"]) {
       await act(action);

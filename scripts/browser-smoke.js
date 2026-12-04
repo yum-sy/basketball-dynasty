@@ -29,16 +29,18 @@ try {
   assert(bundle.some(url=>url.endsWith('capsule-cover.webp')));
   await context.setOffline(true);
   await page.reload({waitUntil:'networkidle'});
-  await page.waitForFunction(()=>document.querySelector('main')?.innerText.trim().length>40);
-  const content=await page.locator('main').innerText();
-  assert(content.length>40);
+  await page.locator(".entryGate").waitFor();
+  assert(await page.locator(".entryCopy h1").innerText());
   for(const width of [360,768,1180]){
     await page.setViewportSize({width,height:820});
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'layout overflow '+width);
   }
   const act=(name)=>page.locator('[data-act="'+name+'"]').first();
   await page.locator(".entryArt img").evaluate(img=>img.decode());
-  await page.locator(".entryLever").click();
+  assert.equal(await page.locator("button:visible").count(),1);
+  await page.locator(".entryGate").click();
+  await act("choose").click();
+  await act("start").click();
   await page.locator(".office").waitFor();
   assert.equal(await page.locator("body>header").isVisible(),false);
   assert(await page.locator(".club-strip #settings").isVisible());
@@ -56,6 +58,7 @@ try {
     await page.waitForFunction(n=>Number(document.querySelector(".recruitDesk")?.dataset.remaining ?? 0)===n,9-i);
   }
   await act('title').click();
+  await act('enterClub').click();
   await page.locator('[data-act="choose"][data-mode="legendary"]').click();
   await act('start').click();
   await act('openmatch').click();

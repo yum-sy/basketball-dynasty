@@ -29,6 +29,7 @@ try{
   let page=await ctx.newPage();
   await page.goto(origin);
   await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+  await page.locator(".entryGate").click();
   await page.locator('[data-act="choose"][data-mode="legendary"]').click();
   await page.locator('[data-act="start"]').click();
   await page.locator('[data-act="openmatch"]').click();
@@ -42,11 +43,12 @@ try{
     await title.goto(origin);
     for(const [width,height] of [[360,640],[640,360],[1180,820]]){
       await title.setViewportSize({width,height});
-      for(const selector of ["#checkUpdate",".entryLever",".entryStart"]){
+      for(const selector of [".entryGate",".entryLever"]){
         const rect=await title.locator(selector).boundingBox();
         assert(rect && rect.x>=0 && rect.y>=0 && rect.y+rect.height<=height && rect.x+rect.width<=width,selector+" at "+width+"x"+height);
       }
     }
+    await title.locator(".entryGate").click();
     await title.locator("#checkUpdate").click();
     await title.locator("#toast").filter({hasText:/최신|up to date/i}).waitFor();
     release=next;

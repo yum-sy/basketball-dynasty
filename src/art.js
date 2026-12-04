@@ -204,7 +204,7 @@ const viewWidth = 480;
 const viewHeight = 220;
 // Keep game controls in place while filling the existing canvas with a closer shot.
 const broadcastZoom = 1.2;
-const shotWidth = viewWidth / broadcastZoom;
+
 const shotHeight = viewHeight / broadcastZoom;
 const cameraStates = new WeakMap();
 const standColors = ["#40576b", "#995d5a", "#b38156", "#688792", "#5b716b", "#a6a2a0", "#686780", "#804f5c"];
@@ -335,7 +335,12 @@ const demoPlayers = [
 const demoFrame = {players:demoPlayers,ball:{x:.605,y:.49,z:.068},phase:"set"};
 
 export function arena(canvas, match = null, progress = 1, options = {}) {
-  if (canvas.width !== viewWidth) canvas.width = viewWidth;
+  const live = canvas.dataset?.arena === "match";
+  const width = live && canvas.clientHeight ? Math.max(1, Math.min(
+    Math.round(arenaWidth * broadcastZoom), Math.round(viewHeight * canvas.clientWidth / canvas.clientHeight)
+  )) : viewWidth;
+  const shotWidth = width / broadcastZoom;
+  if (canvas.width !== width) canvas.width = width;
   if (canvas.height !== viewHeight) canvas.height = viewHeight;
   const c = canvas.getContext("2d");
   c.imageSmoothingEnabled = false;
@@ -373,7 +378,7 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
   const offset = Math.round(camera.x);
   const ballHeight = ballPoint[1]-frame.ball.z*200;
   const top = Math.round(Math.max(0,Math.min(viewHeight-shotHeight,ballHeight-10)));
-  c.drawImage(background(),offset,top,shotWidth,shotHeight,0,0,viewWidth,viewHeight);
+  c.drawImage(background(),offset,top,shotWidth,shotHeight,0,0,width,viewHeight);
   c.save();
   c.scale(broadcastZoom,broadcastZoom);
   c.translate(-offset,-top);
