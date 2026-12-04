@@ -1,3 +1,4 @@
+import {legendOdds,legendaryPool} from './legend-rosters.js';
 import profile from './profile.js';
 import {clubNames} from '../data/original-names.js';
 import {generateHistory} from '../data/original-history.js';
@@ -102,7 +103,7 @@ export function seasonDetailsFor(seasonId) {
 const f=(id,label,cost,matches)=>({id,label,cost,matches});
 export const filterCatalog=[
   ...positions.map(p=>f(p,p,balance.cost.position,s=>s.pos===p||s.secondaryPositions?.includes(p))),
-  ...Object.keys(styleTests).map(k=>f('style-'+k,labels[k],balance.cost.style,s=>s.styles.includes(k))),
+  ...Object.keys(styleTests).map(k=>f('style-'+k,labels[k],balance.cost.style,s=>s.styles.includes(k)||styleTests[k](s.attributes))),
   f('young','23세 이하',balance.cost.age,s=>s.age!=null&&s.age<=23),
   f('tall','205cm 이상',balance.cost.physical,s=>s.height>=205),
   ...['threePoint','passing','block'].map((k,i)=>f('attr-'+k,['3점 80+','패스 80+','블록 80+'][i],balance.cost.attribute,s=>s.attributes[k]>=80)),
@@ -135,8 +136,24 @@ function boostMatches(s,kind,options) {
     default: return false;
   }
 }
-export function opponentOptions(reward) {
-  return {machine:'opponent',team:reward.team,boost:reward.boost,year:reward.year,round:reward.round};
+// Preserve the regular draw's grade weighting when choosing a theme. The anchor
+// guarantees an eligible card but is never saved or awarded as the draw result.
+export function rollRecruitFilters(reward,rng){
+  const anchor=sampler(preview(opponentOptions(reward)))(rng);
+  const matching=filterCatalog.filter(filter=>filter.matches(anchor));
+  const countRoll=rng();
+  const count=countRoll<.25?1:countRoll<.75?2:3;
+  const chosen=[];
+  while(chosen.length<count && matching.length){
+    const i=Math.floor(rng()*matching.length);
+    chosen.push(matching.splice(i,1)[0].id);
+  }
+  return chosen;
+}
+export function opponentOptions(reward,choice="draw") {
+  // Older saves can reference fictional seasons. Redeem those tickets from the real franchise archive.
+  const exact=reward.won && legendaryPool(reward.team).some(p=>p.year===reward.year);
+  return {machine:'opponent',team:reward.team,realRoster:true,year:exact?reward.year:null,requiredFilters:choice==='filterDraw'?reward.ticketFilters:undefined,version:({primeDraw:'PRIME',rookieDraw:'ROOKIE'})[choice]};
 }
 export function opponentBoost({team,year,pool=players},rng) {
   const local=pool.filter(s=>s.team===team);
@@ -148,6 +165,13 @@ export function opponentBoost({team,year,pool=players},rng) {
 }
 export function preview(options={}) {
   const {machine,filters}=settings(options);
+  if(machine==='opponent' && options.realRoster){
+    const required=(options.requiredFilters??[]).map(id=>{
+      if(!filterById.has(id))throw Error('필터 구성을 확인하세요.');
+      return filterById.get(id);
+    });
+    return legendOdds(options.team,options.year,options.version,required);
+  }
   if(machine==='special'&&!options.pool) throw new Error('스페셜 테마 선수 풀이 필요합니다.');
   const progress=machine==='opponent' && Number.isInteger(options.round)
     ? Math.min(1,Math.max(0,(options.round-1)/81)) : null;

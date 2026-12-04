@@ -193,20 +193,23 @@ try {
       let s=createGame("legendary","BOS",seed);
       s.games=82;s.phase="tower";s.floor=14;
       s=command(s,"skip");
-      if(s.reward?.tower){await save(s);return true;}
+      if(s.floor===15 && s.phase==="tower" && s.reward){await save(s);return true;}
     }
     return false;
   });
   assert(tower);
   await page.goto(server.resolvedUrls.local[0]+"#legendary/match");
   await page.reload();
-  await page.locator('[data-act=reward][data-choice=scout]').waitFor();
+  await page.locator('.rewardCard').first().waitFor();
   await audit("tower floor reward");
-  await act("reward","[data-choice=scout]");
+  await act("reward","[data-choice=draw]");
+  await act("sign","[data-choice=pass]");
   await page.locator('[data-act=openmatch]').waitFor();
-  await audit("tower scouting report");
+  await audit("tower training reward");
   await act("openmatch");
   await act("skip");
+  await act("reward","[data-choice=draw]");
+  await act("sign","[data-choice=pass]");
   await page.locator("#inheritId").waitFor();
   await page.selectOption("#inheritId",{index:1});
   await audit("tower inheritance preview");

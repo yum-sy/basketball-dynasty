@@ -1,5 +1,6 @@
+import {legendaryPool,legendarySeasons} from './legend-rosters.js';
 import {freshHealth} from './health.js';
-import {attributes,franchiseSeasons,players,teams} from './data.js';
+import {attributes,players,teams} from './data.js';
 import {towerCandidates} from './tower.js';
 import {clamp,positions,random,rules,salaryFor,shuffle} from './rules.js';
 export const east=['ATL','BOS','BKN','CHA','CHI','CLE','DET','IND','MIA','MIL','NYK','ORL','PHI','TOR','WAS'];
@@ -33,7 +34,7 @@ export function generated(s,pos,ovr,emergency=false) {
   return {...snapshot({id,identityId:id,name,team:s.team,pos,ovr,version:'ROOKIE',year:s.season,age:emergency?24:19,potential,attributes:ratings,height,weight,styles:[inside?'rebounder':'playmaker'],awards:[],secondaryPositions:[],legendary:false,passive:null,baseWeight:Math.exp(-(ovr-60)/19),provenance:'GENERATED'},s),emergency};
 }
 export function assemble(s,team,desiredYear=s.season,target=66){
-  const pool=poolFor(team);
+  const pool=s.mode==="legendary"?legendaryPool(team):poolFor(team);
   const byYear=new Map();
   for(const p of pool){const list=byYear.get(p.year)??[];list.push(p);byYear.set(p.year,list);}
   const key=[...byYear.keys()].sort((a,b)=>Math.abs(a-desiredYear)-Math.abs(b-desiredYear))[0];
@@ -105,7 +106,7 @@ export function setOpponent(s){
     const pair=s.calendar[s.round]?.find(p=>p.includes(s.team));
     s.opponent=pair?.find(t=>t!==s.team);s.home=pair?.[0]===s.team;
   }else{
-    const records=franchiseSeasons.filter(row=>teamSet.has(row.team)&&row.team!==s.team&&row.team!==s.opponent&&row.wins+row.losses>0);
+    const records=legendarySeasons.filter(row=>teamSet.has(row.team)&&row.team!==s.team&&row.team!==s.opponent&&row.wins+row.losses>0);
     if(records.length){
       let eligible;
       if(s.phase==='regular'){
@@ -117,7 +118,7 @@ export function setOpponent(s){
         const closest=Math.min(...records.map(distance));
         eligible=records.filter(row=>distance(row)===closest);
       }else{
-        const tier=towerCandidates(franchiseSeasons,s.floor).filter(row=>teamSet.has(row.team));
+        const tier=towerCandidates(legendarySeasons,s.floor).filter(row=>teamSet.has(row.team));
         const different=tier.filter(row=>row.team!==s.opponent);
         const otherSeason=tier.filter(row=>row.team!==s.opponent||row.year!==s.opponentYear);
         eligible=different.length?different:otherSeason.length?otherSeason:tier;

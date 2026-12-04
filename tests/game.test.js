@@ -44,16 +44,16 @@ test('draw transaction, signing, duplicate improvement and preserved age',()=>{
   s.roster[0].age=39;s.roster[0].injury=3;s=command(s,'sign',{action:'replace'});
   assert.equal(s.roster[0].age,39);assert.equal(s.roster[0].injury,3);assert.equal(s.roster[0].years,p.years);
 });
-test('82 games then elimination or clear, no tower recruitment or money',()=>{
+test('82 games then elimination or clear, tower recruitment and no money',()=>{
   let s=createGame('legendary','ATL',125);
   assert.ok(!('coins' in s));assert.throws(()=>command(s,'draw'));
   for(let i=0;i<82;i++){
     s=command(s,'skip');
-    if(s.reward.won)s=command(s,'reward',{choice:'growth'});
+    if(s.reward.won&&s.reward.offers.includes('growth'))s=command(s,'reward',{choice:'growth'});
     else{const rival=s.reward.team;s=command(s,'reward',{choice:'draw'});assert.equal(s.pending[0].team,rival);s=command(s,'sign',{action:'pass'});}
   }
   assert.equal(s.phase,'tower');assert.ok(s.floor>=1&&s.floor<=4);
-  while(s.phase==='tower'){s=command(s,'skip');if(s.reward){assert.throws(()=>command(s,'reward',{choice:'draw'}));s=command(s,'reward',{choice:'recover'});}}
+  while(s.phase==='tower'){s=command(s,'skip');const reward=s.reward;s=command(s,'reward',{choice:'draw'});assert.equal(s.pending[0].team,reward.team);if(reward.won)assert.equal(s.pending[0].year,reward.year);s=command(s,'sign',{action:'pass'});}
   const next=command(s,'inherit',{id:s.roster[0].id});
   assert.equal(new Set(next.roster.map(p=>p.identityId)).size,12);assert.equal(next.seasons.length,1);
 });
@@ -103,4 +103,21 @@ test('drawing and passing never raise cash, and release and recruitment follow t
   assert.equal(after.roster.length,12);
   assert(!after.roster.some(p=>p.id===outgoing.id));
   assert(after.roster.some(p=>p.identityId===incoming.identityId));
+});
+
+test('legendary training offers survive reload and apply their stated award once',()=>{
+  const played=command(createGame('legendary','BOS',21),'skip');
+  const restored=JSON.parse(JSON.stringify(played));
+  assert.deepEqual(restored.reward,played.reward);
+  const categories=['general','shooting'];
+  for(const won of [false,true])for(const category of categories){
+    const s={...restored,reward:{...restored.reward,won,category,offers:['growth','recover']}};
+    const p=s.roster[0];
+    assert.throws(()=>command(s,'reward',{choice:'tactics'}));
+    const next=command(s,'reward',{choice:'growth',id:p.id});
+    const amount=(category==='general'?1:3)*(won?2:1);
+    assert.equal(next.roster[0].attributes.threePoint,p.attributes.threePoint+amount);
+    assert.equal(next.roster[0].attributes.strength,p.attributes.strength+(category==='general'?amount:0));
+    assert.throws(()=>command(next,'reward',{choice:'growth'}));
+  }
 });

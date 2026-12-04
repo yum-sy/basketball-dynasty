@@ -37,7 +37,7 @@ for(let i=0;i<runs;i++){
       report.matches++;report.homePoints+=home;report.awayPoints+=away;
       if(s.event&&s.phase!=='ended')s=command(s,'event',{choice:'pass'});
       if(s.reward){
-        const choice=s.reward.tower?'recover':s.reward.won&&strategy!==1?'growth':'draw';
+        const choice=s.reward.offers.includes('growth')&&s.reward.won&&strategy!==1?'growth':'draw';
         const target=strategy===0?s.roster[0]:[...s.roster.slice(0,5)].sort((a,b)=>a.ovr-b.ovr)[0];
         s=command(s,'reward',{choice,id:target.id});
         if(s.pending.length){
