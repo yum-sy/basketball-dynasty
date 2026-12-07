@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createGame,command} from '../src/game.js';
 import {instructedAccuracy} from '../src/match.js';
+import {exportSave,importSave} from '../src/storage.js';
 
 const start=()=>command(createGame('legendary','BOS',917),'startMatch');
 
@@ -87,4 +88,65 @@ test('recovery support changes postgame fatigue while preserving the player card
   }
   assert(fatigue[0]<fatigue[1] && fatigue[1]<fatigue[2]);
   assert.equal(fatigue[2],fatigue[3]);
+});
+
+test('a sideline call plays the selected set once, survives a save and leaves the game plan alone',()=>{
+  const base=start(), {ball}=base.match;
+  const options=['Five Out','Full Court Press'];
+  const original=structuredClone(base.tactics);
+  let s=command(base,'callPlay',{side:0,tactic:'Isolation'});
+  for(const side of [0,1])s=command(s,'callPlay',{side,tactic:options[side]});
+  assert.equal(s.rng,base.rng);
+  assert.equal(s.familiarity,base.familiarity);
+  assert.equal(base.match.playCalls,undefined);
+  const live=command(s,'step');
+  const restored=command(importSave(exportSave(s)),'step');
+  assert.deepEqual(live.match.last,restored.match.last);
+  assert.equal(live.rng,restored.rng);
+  assert.deepEqual(live.tactics,original);
+  const event=live.match.last;
+  assert.equal(event.court.playCall,options[ball]);
+  assert.equal(event.court[ball===0?'offense':'defense'],options[ball]);
+  assert.equal(live.match.playCalls[ball],null);
+  assert.equal(live.match.playCalls[1-ball],options[1-ball]);
+  s=live;
+  while(s.match.ball!==ball)s=command(s,'step');
+  const next=command(s,'step').match.last;
+  assert.equal(next.court.playCall,undefined);
+  assert.equal(next.court[ball===0?'offense':'defense'],original[ball===0?'offense':'defense']);
+  assert.throws(()=>command(s,'callPlay',{side:1,tactic:'Five Out'}));
+  assert.throws(()=>command(s,'callPlay',{side:2,tactic:'Five Out'}));
+});
+
+test('a turnover exhausts a called play but preserves timeout preparation for the first shot',()=>{
+  let s=command(createGame('legendary','BOS',9),'startMatch');
+  const side=s.match.ball;
+  s=command(s,'timeout');
+  s=command(s,'callPlay',{side,tactic:'Full Court Press'});
+  s=command(s,'step');
+  assert.equal(s.match.last.type,'steal');
+  assert.equal(s.match.last.court.playCall,'Full Court Press');
+  assert.equal(s.match.last.court.instruction,undefined);
+  assert.equal(s.match.playCalls[side],null);
+  assert.equal(s.match.instructions[side],2);
+  do { s=command(s,'step'); } while(s.match.instructions[side]!==0);
+  assert.equal(s.match.last.side,side);
+  assert.equal(s.match.last.court.playCall,undefined);
+  assert.equal(s.match.last.court.instruction,2);
+});
+
+test('reaffirming the base play leaves odds and RNG identical to watching',()=>{
+  for(const side of [0,1]){
+    const s=start();
+    s.match.ball=side;
+    const tactic=side===0?s.tactics.offense:s.tactics.defense;
+    const manual=command(command(s,'callPlay',{side,tactic}),'step');
+    const watched=command(s,'step');
+    const actual=structuredClone(manual.match.last);
+    assert.equal(actual.court.playCall,tactic);
+    delete actual.court.playCall;
+    assert.equal(actual.court.instruction,undefined);
+    assert.deepEqual(actual,watched.match.last);
+    assert.equal(manual.rng,watched.rng);
+  }
 });

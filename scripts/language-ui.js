@@ -135,7 +135,7 @@ try {
     if(mode==="career") await act("step");
     else await page.locator(".score").waitFor();
     await audit("live "+mode);
-    for (const action of ["matchStats", "matchPlayers", ...(mode === "career" ? ["watchOptions", "matchCoaching"] : [])]) {
+    for (const action of ["matchStats", "matchPlayers", "watchOptions", "matchCoaching", "benchCall", "timeout"]) {
       await act(action);
       await audit(action+" "+mode);
       await close();

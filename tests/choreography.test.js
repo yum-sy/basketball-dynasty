@@ -126,3 +126,11 @@ test('returning inbounder collects a stationary ball, steps out and plants until
     assert.ok(Math.abs(a.handOffset-b.handOffset)<1e-4,'hand displacement at '+cut);
   }
 });
+
+test('scouted three-two closeout sends perimeter defenders out and holds the back line',()=>{
+  const court={active,offense:'Five Out',defense:'3-2 Zone'};
+  const zone=courtFrame({...event,court},.48).players.filter(p=>p.side===1);
+  const close=courtFrame({...event,court:{...court,closeOut:true}},.48).players.filter(p=>p.side===1);
+  assert.deepEqual(zone.slice(3),close.slice(3));
+  for(let i=0;i<3;i++)assert(Math.hypot(zone[i].x-close[i].x,zone[i].y-close[i].y)>.01);
+});

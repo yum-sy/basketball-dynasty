@@ -135,7 +135,13 @@ try {
   await click("matchup");
   await dismiss();
   await click("timeout");
-  await click("play");
+  const huddle=page.locator('dialog[open] canvas[data-arena="timeout"]');
+  await huddle.waitFor();
+  assert(await huddle.evaluate(canvas=>canvas.width>0 && canvas.height>0 && canvas.clientHeight>=80));
+  await click("callSide",'[data-side="1"]');
+  await huddle.waitFor();
+  await click("resumeCourt");
+  await huddle.waitFor({state:"hidden"});
   await page.getByRole("button", { name: "Ⅱ 일시정지" }).click();
   await click("skip");
   await click("finalHighlights");

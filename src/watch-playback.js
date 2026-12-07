@@ -2,13 +2,17 @@ import {command,rules} from "./game.js";
 
 export const watchLabels={FAST:"빠른 진행",SMART:"하이라이트",CLUTCH:"클러치 관전"};
 export const watchDescriptions={
-  FAST:"빠르게 경기 흐름을 봅니다.",
-  SMART:"주요 장면과 직전 플레이를 이어 봅니다.",
-  CLUTCH:"1~3쿼터 마지막 30초, 4쿼터·연장 마지막 1분을 봅니다. 1~3쿼터 1분 전, 4쿼터·연장 2분 전에 10점 차 이내면 그때부터 슈퍼 클러치로 봅니다."
+  FAST:"여러 포제션을 건너뛰며 점수 흐름을 봅니다. 지시한 플레이는 자세히 봅니다.",
+  SMART:"덩크·블록·역전과 선수 기록 달성 순간을 앞뒤 플레이와 함께 봅니다.",
+  CLUTCH:"1~3쿼터 마지막 30초, 4쿼터·연장 마지막 1분은 전 포제션 중계. 10점 차 이내 접전은 각각 1분·2분부터 봅니다."
 };
 
 export function isClutch(event){
   return event.clock<=(event.quarter<=3?30:60);
+}
+export function clutchBenchWindow(event){
+  return event.quarter>=4 && event.clock>0 && event.clock<=60 &&
+    Math.abs(event.score[0]-event.score[1])<=3;
 }
 // Recover the score at the boundary from the first play that reaches it.
 // A basket exactly on the boundary counts; one finishing later does not.
@@ -21,56 +25,98 @@ export function superClutch(event,history){
   if(crossing.clock<threshold)score[crossing.side]-=crossing.points;
   return Math.abs(score[0]-score[1])<=10;
 }
-export function isHighlight(event){
-  const before=[...event.score];
-  before[event.side]-=event.points;
-  const margin=score=>Math.sign(score[0]-score[1]);
-  return event.type==="block" || event.type==="steal" || event.type==="offReb" ||
-    event.points>=3 || event.shotType==="dunk" && event.points>0 ||
-    isClutch(event) && event.points>0 && margin(before)!==margin(event.score) ||
-    event.clock===0;
+const highlightNames={
+  tripleDouble:["트리플더블","Triple-double"],doubleDouble:["더블더블","Double-double"],
+  dunk:["덩크","Dunk"],three:["3점슛","Three-pointer"],block:["블록","Block"],
+  steal:["결정적 스틸","Key steal"],goAhead:["역전","Lead change"],tie:["동점","Game tied"],
+  secondChance:["세컨드 찬스","Second chance"]
+};
+const careerStats={pts:["득점","points"],reb:["리바운드","rebounds"],ast:["어시스트","assists"],
+  blk:["블록","blocks"],stl:["스틸","steals"]};
+export function highlightLabel(highlight,language){
+  const en=language==="en",index=en?1:0;
+  if(highlight.kind==="careerMilestone"){
+    const stat=careerStats[highlight.stat]?.[index]??"";
+    const total=Number(highlight.value).toLocaleString(en?"en-US":"ko-KR");
+    return en?`${total} career ${stat}`:`통산 ${total}${stat}`;
+  }
+  return highlightNames[highlight.kind]?.[index]??"";
 }
-// Prefer a linked basketball action to an isolated basket in the same preview.
+// Scores describe the end of the possession. Free-throw points alone cannot turn
+// a missed three or dunk into a made field goal.
+const recordRanks={careerMilestone:100,tripleDouble:98,doubleDouble:92};
+export function highlightDetails(event,next){
+  const choices=(event.highlights??[]).filter(item=>Object.hasOwn(recordRanks,item.kind))
+    .map(item=>({...item,priority:recordRanks[item.kind]}));
+  const k=event.side,margin=event.score[k]-event.score[1-k],before=margin-event.points;
+  const late=event.quarter>=4 && event.clock<=120 && Math.abs(margin)<=5;
+  const linked=next?.quarter===event.quarter;
+  const madeField=event.type==="make" || event.type==="free" && event.court?.andOne;
+  const add=(kind,priority,defense=false)=>{
+    choices.push({kind,priority,side:defense?1-k:k,playerId:defense?event.defenderId:event.playerId,
+      name:defense?event.defenderName:event.name});
+  };
+  if(event.points>0 && before<0){
+    if(margin>0)add("goAhead",late?90:68);
+    if(margin===0)add("tie",late?88:66);
+  }
+  if(event.type==="block")add("block",late?83:65,true);
+  if(event.type==="steal" && (late || linked && next.side!==k && next.points>0))
+    add("steal",late?84:70,true);
+  if(madeField && event.shotType==="dunk")add("dunk",late?81:72);
+  if(madeField && event.shotType==="threePoint")add("three",late?79:54);
+  if(event.type==="offReb" && linked && next.side===k && next.points>0){
+    choices.push({kind:"secondChance",priority:50,side:k,playerId:event.rebounderId});
+  }
+  return choices.sort((a,b)=>b.priority-a.priority);
+}
+export function isHighlight(event,next){return highlightDetails(event,next).length>0;}
 export function highlightIndex(events){
-  const linked=events.findIndex((play,i)=>{
-    const next=events[i+1];
-    if(isClutch(play) && isHighlight(play)) return true;
-    if(!next || next.quarter!==play.quarter) return false;
-    const finishesAttack=!!next.shotType || next.type==="free";
-    if(play.type==="offReb") return next.side===play.side && finishesAttack;
-    if(play.type==="steal" || play.type==="block") return finishesAttack &&
-      (next.side!==play.side || play.type==="block" && next.side===play.reboundSide);
-    return false;
-  });
-  return linked>=0?linked:events.findIndex(isHighlight);
+  let best=-1,priority=0;
+  for(let index=0;index<events.length;index++){
+    const candidate=highlightDetails(events[index],events[index+1])[0];
+    // Preserve consecutive record milestones in chronological order.
+    if(candidate && Object.hasOwn(recordRanks,candidate.kind))return index;
+    if(candidate && candidate.priority>priority){best=index;priority=candidate.priority;}
+  }
+  return best;
 }
 function matchAfter(state){return state.match??state.lastMatch;}
 
 // Look ahead without writing or consuming the real game's random state. Only the
 // displayed boundary is committed, allowing a coach to change the next play.
-export function planClip(before,mode,through=0,manual=false,reviewSides=[]){
+export function planClip(before,mode,through=0,manual=false,reviewSides=[],stopAtClutchBench=false){
   const match=before.match;
   const prior=match.events.length;
   const continuous=manual || mode==="SMART" && prior<through ||
     mode==="CLUTCH" && (isClutch(match) || superClutch(match,match.events));
-  const lookahead=continuous || reviewSides.length?1:mode==="FAST"?5:12;
+  const pendingSides=[...new Set([...reviewSides,...[0,1].filter(side=>match.playCalls?.[side])])];
+  const lookahead=continuous || pendingSides.length?(mode==="SMART"?2:1):mode==="FAST"?5:12;
   let next=command(before,"step",{count:lookahead});
   const events=matchAfter(next).events.slice(prior);
   // Never elide a quarter-ending or game-ending play.
-  const horn=events.findIndex(e=>e.clock===0);
-  const span=horn<0?events:events.slice(0,horn+1);
-  let count=span.length, detailed=continuous || reviewSides.includes(span[0].side);
+  const boundary=events.findIndex(e=>e.clock===0 || stopAtClutchBench && clutchBenchWindow(e));
+  const span=boundary<0?events:events.slice(0,boundary+1);
+  let count=continuous || pendingSides.length?1:span.length, detailed=continuous || pendingSides.includes(span[0].side);
+  let beat="";
+  if(mode==="CLUTCH" && continuous)beat="클러치 포제션";
+  if(mode==="SMART" && prior<through)beat=prior+1===through?"후속 플레이":"승부처";
   if(!continuous && mode==="SMART"){
-    const featured=highlightIndex(span);
+    const featured=pendingSides.length?(isHighlight(span[0],span[1])?0:-1):highlightIndex(span);
     if(featured>=0){
       count=Math.max(1,featured);
-      through=prior+(horn<0?featured+2:Math.min(span.length,featured+2));
+      beat=featured===0?"승부처":"직전 플레이";
+      through=prior+featured+2;
       detailed=true;
     }
   }else if(!continuous && mode==="CLUTCH"){
     const index=span.findIndex(e=>isClutch(e) || superClutch(e,matchAfter(next).events));
-    if(index>=0){count=index+1;detailed=true;}
+    if(index>=0){count=index+1;detailed=true;beat="클러치 포제션";}
   }
+  const highlight=mode==="SMART" && detailed && beat!=="직전 플레이"
+    ? highlightDetails(span[count-1],span[count])[0]??null : null;
+  const previousHighlight=mode==="SMART" && beat==="후속 플레이" && match.last?.quarter===span[0].quarter
+    ? highlightDetails(match.last,span[0])[0]??null : null;
   if(count!==events.length)next=command(before,"step",{count});
   const end=matchAfter(next), event=end.events.at(-1);
   const previous=end.events.at(-2);
@@ -82,7 +128,11 @@ export function planClip(before,mode,through=0,manual=false,reviewSides=[]){
   const clockStart=afterMadeBasket(event,previous) ? .19*(event.court?.andOne ? .60 : 1):0;
   const timeline=playTimeline(event,previous,elapsed,detailed);
   const duration=timeline.at(-1).ms;
-  return {before,next,mode,through,clockStart,clockStop,index:prior+count,count,event,superClutch:mode==="CLUTCH" && superClutch(event,end.events),startClock,score,duration,detailed,timeline};
+  if(highlight && Object.hasOwn(recordRanks,highlight.kind))through=Math.max(through,prior+count+1);
+  if(event.clock===0 || stopAtClutchBench && clutchBenchWindow(event))through=Math.min(through,prior+count);
+  if(event.clock===0)beat="쿼터 종료 공격";
+  if(count>1 && !beat)beat="압축 중계";
+  return {before,next,mode,through,beat,highlight,previousHighlight,clockStart,clockStop,index:prior+count,count,event,superClutch:mode==="CLUTCH" && superClutch(event,end.events),startClock,score,duration,detailed,timeline};
 }
 
 function afterMadeBasket(event,previous){

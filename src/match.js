@@ -1,3 +1,4 @@
+import {playerHighlights} from "./player-highlights.js";
 import {autoAssignments,rosterAssignments,roleMinutes} from './roster-plan.js';
 import { available, fitness } from './health.js';
 import { healthBalance } from '../data/health-balance.js';
@@ -244,8 +245,14 @@ export function possession(s, m) {
   const active = m.active.map((ids, i) => ids.map((id) => m.sides[i].find((p) => p.id === id)));
   const atk = active[k],
     def = active[d];
-  const tactics = k === 0 ? s.tactics : s.aiTactics;
-  const defense = (d === 0 ? s.tactics : s.aiTactics).defense;
+  const call = m.playCalls?.[k];
+  const baseTactics = k === 0 ? s.tactics : s.aiTactics;
+  const tactics = call && k === 0 ? {...baseTactics, offense:call} : baseTactics;
+  const baseDefense = (d === 0 ? s.tactics : s.aiTactics).defense;
+  const defense = call && d === 0 ? call : baseDefense;
+  const changedSet = call && call !== (k === 0 ? baseTactics.offense : baseDefense);
+  if(call)m.playCalls[k]=null;
+  let instruction = 0;
   const p = scorer(s, atk, tactics.offense, tactics.focusId);
   const guard =
     (d===1 && s.aiTactics.primaryThreat?scoutedGuard(def,atk,atk.indexOf(p),s.aiTactics.primaryThreat):
@@ -451,7 +458,8 @@ export function possession(s, m) {
         accuracy.max,
       );
       const attempt=!fouled || shooting;
-      const coached=instructedAccuracy(chance,k,m.instructions?.[k]);
+      if(attempt)instruction=Math.max(m.instructions?.[k] ?? 0, changedSet ? 1 : 0);
+      const coached=instructedAccuracy(chance,k,instruction);
       if(attempt && m.instructions)m.instructions[k]=0;
       const made = attempt && random(s) < coached * (shooting ? fouls.andOne : 1);
       if (!fouled || made) {
@@ -557,6 +565,7 @@ export function possession(s, m) {
     quarter: m.quarter,
     clock: m.clock,
     court: { active: m.active, offense: tactics.offense, defense, freeThrows, andOne, elapsed, shotClock: m.shotClock,
+      ...(call ? {playCall:call} : {}), ...(instruction ? {instruction} : {}),
       ...(d===1 && s.aiTactics.closeOut && defense==='3-2 Zone'?{closeOut:true}:{}) },
     side: k,
     playerId: p.id,
@@ -571,6 +580,9 @@ export function possession(s, m) {
     score: [...m.score],
     text: p.name + ' · ' + messages[event] + (point ? ' +' + point : ''),
   };
+  if (event === "steal" || event === "block") m.last.defenderName = guard.name;
+  const highlights = playerHighlights(s,m,m.last);
+  if (highlights.length) m.last.highlights = highlights;
   m.events.push(m.last);
   if (change || m.clock === 0) m.possessions[k]++;
   m.ball = change ? d : k;

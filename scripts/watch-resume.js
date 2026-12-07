@@ -46,8 +46,8 @@ try{
   await page.click('[data-act="step"]');
   await page.waitForFunction(counts,["Five Out",prior+2]);
   await page.click('[data-act="watchOptions"]');
-  await page.selectOption("#watch","FAST");
-  await page.click(".dialoghead button");
+  await page.click('[data-act="watchMode"][data-mode="FAST"]');
+  if(await page.locator("#modal").evaluate(el=>el.open)) await page.click(".dialoghead button");
   await play.click();
   await page.locator("#quickOffense").click();
   await page.keyboard.press("Escape");
@@ -80,6 +80,16 @@ try{
         document.querySelector('[data-act="play"]').innerText.includes("일시정지");
     },{expected,side});
   }
+  await page.click('[data-act="benchCall"]');
+  await page.click('[data-act="callSide"][data-side="0"]');
+  await page.click('[data-act="callPlay"][data-tactic="Run and Gun"]');
+  await page.locator(".instruction-receipt").filter({hasText:"런 앤 건"}).waitFor();
+  const status=await page.evaluate(async()=>{
+    const s=await (await import("/src/storage.js")).load("career");
+    const called=s.match.events.findLast(event=>event.court?.playCall==="Run and Gun");
+    return {regular:s.tactics.offense,actual:called.court.offense,side:called.side,pending:s.match.playCalls[0]};
+  });
+  assert.deepEqual(status,{regular:"Post Up",actual:"Run and Gun",side:0,pending:null});
   assert.deepEqual(errors,[]);
   console.log("Paused clock and cursor survive reload. Live offense and defense changes resume into their first full possession, while explicit pauses stay paused.");
 }finally{await browser?.close();await server.close();}

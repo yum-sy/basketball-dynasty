@@ -573,7 +573,7 @@ export function command(state,type,o={}){
   if(aiRosters)s.aiRosters=type==='nextSeason'?structuredClone(aiRosters):{...aiRosters};
   if(type==='inherit'){check(!s.reward&&!s.pending.length,'이전 경기 또는 영입 결과를 먼저 처리하세요.');return inherit(s,o.id);}
   check(s.phase!=='ended'||(s.mode==='legendary' && ((type==='reward'&&s.reward)||(type==='sign'&&s.pending.length))),'이 도전은 종료되었습니다.');
-  if(s.match)check(['step','skip','tactics','lineup','autoLineup','assignRole','rotation','matchup','timeout'].includes(type),'경기 종료 후 이용하세요.');
+  if(s.match)check(['step','skip','tactics','lineup','autoLineup','assignRole','rotation','matchup','timeout','callPlay'].includes(type),'경기 종료 후 이용하세요.');
   switch(type){
     case 'startMatch':startMatch(s);break;
     case 'skip':
@@ -582,6 +582,14 @@ export function command(state,type,o={}){
       const count=type==='skip'?Infinity:(o.count??1);check(count===Infinity||Number.isInteger(count)&&count>0,'진행 수를 확인하세요.');
       for(let i=0;i<count&&!s.match.done;i++)possession(s,s.match);
       if(s.match.done)settle(s);
+      break;
+    }
+    case 'callPlay':{
+      check(s.match,'경기 중에 사용할 수 있습니다.');
+      const {side,tactic}=o;
+      check((side===0 && rules.offense.includes(tactic)) || (side===1 && rules.defense.includes(tactic)),'전술을 확인하세요.');
+      s.match.playCalls??=[null,null];
+      s.match.playCalls[side]=tactic;
       break;
     }
     case 'timeout':{check(s.match&&s.match.timeouts[0]>0,'남은 타임아웃이 없습니다.');s.match.timeouts[0]--;prepareInstruction(s.match,0,true);prepareInstruction(s.match,1,true);s.match.dead=true;break;}

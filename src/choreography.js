@@ -107,6 +107,16 @@ export function courtFrame(event = {}, progress = 0, previousEvent = null) {
   const screener = passer >= 0 ? shooter : handlerIndex === 4 ? 3 : 4;
   const attack = home.map((_,i)=>offensePoint(play,i,shooter,shot,free,t,handlerIndex,screener));
   const defense = away.map((_,i)=>defensePoint(event.court?.defense,i,guard,shooter,attack,t,free));
+  if (!free && event.court?.closeOut && event.court.defense === '3-2 Zone') {
+    // The three perimeter defenders fan out to their own lanes as the set forms.
+    // Keep the two back-line players at the rim until the shot is contested.
+    for (let i=0;i<3;i++) {
+      const lane = zones['3-2 Zone'][i][1];
+      const wing = attack.reduce((best,p)=>Math.abs(p[1]-lane)<Math.abs(best[1]-lane)?p:best);
+      const reach = interval(t,.27,.47)*(1-interval(t,.53,.68));
+      defense[i] = blend(defense[i],near(wing,.038,0),reach*.85);
+    }
+  }
   if (!free && play === 'Pick and Roll') {
     const screened = passer >= 0 && shooter !== handlerIndex ? (guard+1)%5 : guard;
     const position = [.739,.451];

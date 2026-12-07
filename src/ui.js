@@ -1,3 +1,4 @@
+import {readBenchSignal} from "./bench-signal.js";
 import {economy} from '../data/economy.js';
 import {legendGrade} from './legend-rosters.js';
 import {careerPlayoffResult} from './league.js';
@@ -11,7 +12,7 @@ import "./management-ui.css";
 import {ratingMeter,ratingLegend,inspectRating} from "./rating-meter.js";
 import {attributeCeiling} from "./training-caps.js";
 import {renderTraining,updateTraining,completedTraining} from "./training-ui.js";
-import {watchLabels,watchDescriptions,planClip,moment,progressAt,timeAt,matchKey} from "./watch-playback.js";
+import {highlightDetails,highlightLabel,watchLabels,watchDescriptions,clutchBenchWindow,planClip,moment,progressAt,timeAt,matchKey} from "./watch-playback.js";
 import {getLanguage,setLanguage,localize,translateTree} from "./i18n.js";
 import { playerNameMatches } from "./game-locale.js";
 import { currentTax, fanMetrics, gamePayroll, gameCostChange, recruitmentBudget } from "./finance.js";
@@ -103,7 +104,23 @@ let resumeKey="", checkpointSecond=-1;
 let quickSelection=null, pauseGeneration=0, tacticReview=[];
 const courts=new Map();
 const camera={};
+let sidelineCue=null;
+function startSidelineCue(kind){
+  sidelineCue={kind,start:performance.now()};
+  scheduleCourts();
+}
+function courtCue(canvas,time){
+  if(!sidelineCue)return null;
+  const timeout=sidelineCue.kind==="timeout";
+  if(timeout ? canvas.dataset.arena!=="timeout" : canvas.dataset.arena!=="match")return null;
+  const progress=Math.max(0,Math.min(1,(time-sidelineCue.start)/(timeout?1450:1800)));
+  return {kind:sidelineCue.kind,progress:reduced && timeout?1:progress};
+}
+let autoBench=false;
+const lastBenchPeriod={};
 try {
+  autoBench=localStorage.getItem("bd-auto-bench")==="1";
+  for(const mode of ["career","legendary"])lastBenchPeriod[mode]=localStorage.getItem("bd-bench-period-"+mode);
   const preferred=localStorage.getItem("bd-watch-mode");
   if(Object.hasOwn(watchLabels,preferred))watch=preferred;
 } catch {}
@@ -141,6 +158,17 @@ function modal(title, html) {
   translateTree($("modal"));
   art($("dialogbody"));
 }
+$("modal").addEventListener("close",()=>{
+  if($("modal").open)return;
+  if(sidelineCue?.kind==="timeout")sidelineCue=null;
+  if($("modal").hasAttribute("data-coach-on-close")){
+    $("modal").removeAttribute("data-coach-on-close");
+    if(state?.match && page==="match"){
+      startSidelineCue("instruction");
+      for(const view of courts.values())view.dirty=true;
+    }
+  }
+});
 function close() {
   if ($("modal").open) $("modal").close();
 }
@@ -151,7 +179,7 @@ function rememberPlayback() {
   try{
     sessionStorage.setItem("bd-watch-"+state.mode,JSON.stringify({
       key:matchKey(state),mode:current?.mode??watch,previousThrough:current?.previousThrough??0,
-      position:current?progressAt(current,clipTime):0,index:current?.index??null,reviewSides:tacticReview
+      position:current?progressAt(current,clipTime):0,index:current?.index??null,reviewSides:tacticReview,stopAtBench:current?.stopAtBench??false
     }));
   }catch{}
 }
@@ -176,9 +204,9 @@ function restorePlayback(){
     if(stored?.key!==key || !Object.hasOwn(watchLabels,stored.mode))return;
     tacticReview=[0,1].filter(side=>stored.reviewSides?.includes(side));
     if(stored.index===null)return;
-    const saved=planClip(state,stored.mode,stored.previousThrough,false,tacticReview);
+    const saved=planClip(state,stored.mode,stored.previousThrough,false,reviewSides(),stored.stopAtBench===true);
     if(saved.index!==stored.index)return;
-    clip=saved;clip.previousThrough=stored.previousThrough;clipThrough=clip.through;prepareCourt();
+    clip=saved;clip.stopAtBench=stored.stopAtBench===true;clip.previousThrough=stored.previousThrough;clipThrough=clip.through;prepareCourt();
     if(Number.isFinite(stored.position))clipTime=timeAt(clip,stored.position);
     else{
       // Earlier bookmarks used a linear clock and stored elapsed milliseconds.
@@ -212,22 +240,28 @@ function frameCourts(time){
     const second=Math.floor(clipTime/1000);
     if(second!==checkpointSecond){checkpointSecond=second;rememberPlayback();}
   }
+  if(sidelineCue?.kind==="instruction" && time-sidelineCue.start>=1800){
+    sidelineCue=null;
+    for(const view of courts.values())view.dirty=true;
+  }
   const progress=clip?progressAt(clip,clipTime):1;
   for(const [canvas,view] of courts){
     if(!view.visible)continue;
     const live=canvas.dataset.arena==="match";
     const active=live && clip && clip.before===state;
-    if(!(active && progress===1) && time-view.painted<(active && watching && !reduced?30:160))continue;
+    const cue=courtCue(canvas,time);
+    if(!view.dirty && !(active && progress===1) && time-view.painted<((active && watching || cue) && !reduced?30:160))continue;
     view.painted=time;
     if(active)paintScore(canvas.closest(".live-match"),progress);
     if(!reduced || view.dirty || active && watching){
-      arena(canvas,active?clip.court:live?state?.match:null,active?progress:1,
-        {time,reducedMotion:reduced,camera:live?camera:view.camera});
+      arena(canvas,active?clip.court:live || cue?state?.match:null,active?progress:1,
+        {time,reducedMotion:reduced,camera:live?camera:view.camera,sideline:cue});
       view.dirty=false;
     }
   }
-  if(watching && clip && clipTime>=clip.duration && !writingGame)void finishClip(true);
-  if(!reduced || watching)scheduleCourts();
+  // Let the scorer or record holder register before cutting to the next play.
+  if(watching && clip && clipTime>=clip.duration+(clip.highlight?950:0) && !writingGame)void finishClip(true);
+  if(!reduced || watching || sidelineCue?.kind==="instruction")scheduleCourts();
 }
 function scheduleCourts(){if(frameId===null&&!document.hidden)frameId=requestAnimationFrame(frameCourts);}
 const courtResize = new ResizeObserver(entries => {
@@ -268,7 +302,13 @@ function paintScore(root,progress){
     const remaining=Math.max(0,Math.min(v.clock,shotClock-(clip.startClock-v.clock)));
     write(root.querySelector("[data-shot-clock]"),localize(num(remaining)+"초"));
   }
-  write(root.querySelector(".call"),broadcastCall(clip.event,progress,clip.court.events.at(-2)));
+  const settled=progress>=1 || progress>=.9 && clip.event.type!=="free" &&
+    ["dunk","three","goAhead","tie"].includes(clip.highlight?.kind);
+  const feature=settled?clip.highlight:progress<.36?clip.previousHighlight:null;
+  const beat=feature?highlightLabel(feature,getLanguage()):localize(clip.beat??"");
+  const player=feature && (feature.name??clip.court.sides?.[feature.side]?.find(p=>p.id===feature.playerId)?.name);
+  write(root.querySelector("[data-watch-beat]"),beat);
+  write(root.querySelector("[data-watch-call]"),player?localize(player):broadcastCall(clip.event,progress,clip.court.events.at(-2)));
 }
 function broadcastCall(event,progress,previous){
   if(progress>=1) return localize(event.text);
@@ -311,11 +351,12 @@ function art(root){
   root.querySelectorAll("canvas[data-arena]").forEach(canvas=>{
     const view={visible:true,dirty:true,painted:-Infinity,camera:{}};
     courts.set(canvas,view);courtObserver.observe(canvas);
-    if(canvas.dataset.arena==="match")courtResize.observe(canvas);
+    if(canvas.dataset.arena!=="preview")courtResize.observe(canvas);
     const live=canvas.dataset.arena==="match",active=live && clip?.before===state && !!clip;
     const progress=active?progressAt(clip,clipTime):1;
-    arena(canvas,active?clip.court:live?state?.match:null,progress,
-      {time:performance.now(),reducedMotion:reduced,camera:live?camera:view.camera});
+    const time=performance.now(),cue=courtCue(canvas,time);
+    arena(canvas,active?clip.court:live || cue?state?.match:null,progress,
+      {time,reducedMotion:reduced,camera:live?camera:view.camera,sideline:cue});
     if(active)paintScore(canvas.closest(".live-match"),progress);
     scheduleCourts();
   });
@@ -417,6 +458,8 @@ function setup(m) {
   );
 }
 function route(event) {
+  sidelineCue=null;
+  $("modal").removeAttribute("data-coach-on-close");
   clearTimeout(storyTimer);
   close();
   stop();
@@ -682,6 +725,48 @@ function possessionPanel(m) {
     "</div>"
   );
 }
+function nextSideLabel(side){
+  return side===0?rosterText("다음 공격","Next offense"):rosterText("다음 수비","Next defense");
+}
+function benchPeriodKey(){
+  const m=state.match,first=m.events[0];
+  return [state.team,state.season,state.history.length,m.opponent,first?.clock,first?.playerId,m.quarter].join("|");
+}
+function openCallSheet(side,timeout=false,automatic=false){
+  const m=state.match;
+  if(clutchBenchWindow(m)){
+    const period=benchPeriodKey();
+    lastBenchPeriod[state.mode]=period;
+    try{localStorage.setItem("bd-bench-period-"+state.mode,period);}catch{}
+  }
+  const signal=readBenchSignal(m);
+  const plays=side===0?rules.offense:rules.defense;
+  const sideButton=n=>btn("callSide",nextSideLabel(n),"",`data-side="${n}" data-timeout="${Number(timeout)}" data-automatic="${Number(automatic)}" aria-pressed="${side===n}"`);
+  const base=state.tactics[side===0?"offense":"defense"];
+  const call=tactic=>btn("callPlay",`<strong>${h(localize(tacticLabels[tactic]))}</strong><small>${tactic===base?rosterText("팀 기본 · ","Team base · "):""}${h(tacticDescription(tactic))}</small>`,"",
+    `data-side="${side}" data-tactic="${h(tactic)}" aria-pressed="${m.playCalls?.[side]===tactic}"`);
+  const title=automatic?rosterText("클러치 작전판","Clutch play call"):timeout?rosterText("작전타임","Timeout"):rosterText("한 포제션 지시","Call one possession");
+  const huddle=timeout?`<canvas class="timeout-floor" data-arena="timeout" role="img" aria-label="${rosterText("선수들이 벤치의 감독에게 모입니다","Players gathering around their coach at the bench")}"></canvas>`:"";
+  modal(title,`${huddle}<p class="small">${timeout?rosterText("다음 공격과 수비의 슛에 작전 효과가 두 배로 적용됩니다. 작전을 고르면 경기가 재개됩니다.","Double preparation for the next shots on offense and defense. Pick a play to resume."):rosterText("작전을 고르면 경기를 재개하고 한 번 실행한 뒤 팀 전술로 돌아갑니다.","Pick a play to resume. The team returns to its scheme after one possession.")}</p>
+    ${signal?`<p class="bench-signal">${h(signal[getLanguage()])}</p>`:""}<div class="actions">${sideButton(0)}${sideButton(1)}</div><div class="call-choices">${plays.map(call).join("")}</div>
+    ${timeout || automatic?btn("resumeCourt",rosterText("기존 전술로 재개","Resume with current tactics")):""}`);
+}
+function reviewSides(){
+  return [...new Set([...tacticReview,...[0,1].filter(side=>state.match?.playCalls?.[side] || state.match?.instructions?.[side])])];
+}
+function instructionReceipt(events){
+  const e=events.slice(-3).reverse().find(play=>play.court?.playCall || play.court?.instruction);
+  if(!e)return "";
+  const label=e.court.instruction===2?rosterText("작전타임 효과","Timeout boost"):rosterText("작전 결과","Call result");
+  const sideLabel=e.side===0?rosterText("우리 공격","Our offense"):rosterText("상대 공격","Opponent offense");
+  const tactic=e.court.playCall??(e.side===0?e.court.offense:e.court.defense);
+  return `<span class="instruction-receipt"><b>${label}</b> ${h(localize(tacticLabels[tactic]))} · ${sideLabel} · ${h(localize(e.text))}</span>`;
+}
+function watchMenu(){
+  return '<div class="watch-choices">'+Object.keys(watchLabels).map(mode=>btn("watchMode",
+    `<strong>${h(localize(watchLabels[mode]))}</strong><small>${h(localize(watchDescriptions[mode]))}</small>`,"",
+    `data-mode="${mode}" aria-pressed="${watch===mode}"`)).join("")+`</div><label><input type="checkbox" id="autoBench" ${autoBench?"checked":""}> ${rosterText("클러치 작전판 자동 열기","Open clutch play calls automatically")}</label><p class="small">${rosterText("4쿼터·연장 마지막 1분, 3점 차 이내면 한 번 멈춥니다.","Pause once in the final minute of Q4 or each overtime when the margin is three or less.")}</p>`;
+}
 function matchScreen() {
   const m = state.match;
   if (!m && state.reward && !isCareer()) return rewardPanel();
@@ -695,21 +780,24 @@ function matchScreen() {
       (state.lastMatch ? lastMatch(state.lastMatch) : "")
     );
   const currentClip=clip?.before===state?clip:null;
+  const signal=readBenchSignal(m);
   const simple = !isCareer() && state.phase === "regular";
-  const reviewSide = tacticReview.includes(currentClip?.event.side) ? currentClip.event.side : tacticReview[0];
+  const pendingSides=reviewSides();
+  const reviewSide = pendingSides.includes(currentClip?.event.side) ? currentClip.event.side : pendingSides[0];
   const reviewKey = reviewSide === 0 ? "offense" : "defense";
-  const reviewCue = reviewSide == null ? "" : tacticDescription(state.tactics[reviewKey]);
+  const reviewCue = reviewSide == null ? "" : tacticDescription(m.playCalls?.[reviewSide]??state.tactics[reviewKey]);
+  const receipt=instructionReceipt(m.events);
   const quickTactics = `<div class="match-tactics">
     ${field("공격 전술", "quickOffense", select(rules.offense, state.tactics.offense, tacticLabels))}
     ${field("수비 전술", "quickDefense", select(rules.defense, state.tactics.defense, tacticLabels))}
     ${btn("timeout",rosterText("작전타임","Timeout")+" · "+num(m.timeouts[0]),"quickTimeout",m.timeouts[0]>0?"":"disabled")}
   </div>`;
   return `<section class="live-match" data-watch-mode="${watch}" data-watch-event="${m.events.length}" data-watch-quarter="${m.quarter}" data-watch-clock="${m.clock}" data-watch-progress="1"><div class="score"><div>${h(teamLabel(state.team))}<b>${num(m.score[0])}</b></div><div><small>${periodLabel(m.quarter)}</small><strong>${clockLabel(m.clock)}</strong></div><div>${h(teamLabel(m.opponent ?? state.opponent))}<b>${num(m.score[1])}</b></div></div>
-    <div class="match-floor"><canvas data-arena="match" class="court" aria-label="포제션별 경기 상황"></canvas>${quickTactics}${reviewCue ? `<div class="court-instruction" role="status"><b>${reviewSide === 0 ? rosterText("다음 공격","Next offense") : rosterText("다음 수비","Next defense")}</b> ${h(reviewCue)}</div>` : ""}</div>
-    <div class="call" aria-live="off">${h(m.last?.text ?? "경기 시작을 기다립니다.")}</div>
-    <div class="match-controls">${btn("play", !watching ? "▶ 관전" : "Ⅱ 일시정지", "primary")}${simple ? "" : btn("step", "다음 포제션")}${btn("watchOptions",watchLabels[watch],"watch-mode")}${btn("skip", "결과 보기")}</div>
+    <div class="match-floor"><canvas data-arena="match" class="court" aria-label="포제션별 경기 상황"></canvas>${quickTactics}${reviewCue || receipt?`<div class="court-instruction" role="status">${receipt}${reviewCue?`${receipt?"<br>":""}<b>${nextSideLabel(reviewSide)}</b> ${h(reviewCue)}`:""}</div>`:""}</div>
+    <div class="call" aria-live="off"><small data-watch-beat></small> <span data-watch-call>${h(m.last?.text ?? "경기 시작을 기다립니다.")}</span></div>
+    <div class="match-controls">${btn("play", !watching ? "▶ 관전" : "Ⅱ 일시정지", "primary")}${btn("benchCall",rosterText("작전 지시","Call play")+(signal?`<small class="bench-signal">${rosterText("벤치 보고","Bench note")}</small>`:""),"sideline-call")}${simple ? "" : btn("step", "다음 포제션")}${btn("watchOptions",watchLabels[watch],"watch-mode")}${btn("skip", "결과 보기")}</div>
     ${possessionPanel(currentClip ? {...m,ball:currentClip.event.side}:m)}
-    <div class="match-sheets">${btn("matchStats", "박스 스코어")}${btn("matchPlayers", "라인업")}${simple ? "" : btn("matchCoaching", "감독 전술")}</div></section>`;
+    <div class="match-sheets">${btn("matchStats", "박스 스코어")}${btn("matchPlayers", "라인업")}${btn("matchCoaching", "감독 전술")}</div></section>`;
 
 }
 function boxScore(m) {
@@ -763,26 +851,24 @@ function boxScore(m) {
 }
 function highLights(m) {
   const events = m.events ?? [];
-  const highlights = events
-    .filter(
-      (e) =>
-        e.points >= 3 ||
-        e.type === "block" ||
-        e.type === "steal" ||
-        (e.points > 0 && e.quarter >= 4 && e.clock <= 120),
-    )
-    .slice(-12);
-  return panel(
-    "경기 하이라이트",
-    highlights
-      .map((e) =>
-        list(
-          periodLabel(e.quarter) + " " + clockLabel(e.clock) + " · " + e.text,
-          e.score.join(" – "),
-        ),
-      )
-      .join("") || "<p>아직 주요 장면이 없습니다.</p>",
-  );
+  const highlights = events.map((event,index)=>{
+    const details=highlightDetails(event,events[index+1]);
+    return {event,index,details};
+  }).filter(play=>play.details.length)
+    .sort((a,b)=>b.details[0].priority-a.details[0].priority || b.index-a.index)
+    .slice(0,12).sort((a,b)=>a.index-b.index);
+  return panel("경기 하이라이트",highlights.map(({event,details})=>{
+    const playsByPlayer=new Map();
+    for(const detail of details){
+      const name=detail.name ?? m.sides?.[detail.side]?.find(player=>player.id===detail.playerId)?.name;
+      const player=name?localize(name):"";
+      if(!playsByPlayer.has(player))playsByPlayer.set(player,[]);
+      playsByPlayer.get(player).push(highlightLabel(detail,getLanguage()));
+    }
+    const titles=[...playsByPlayer].map(([name,plays])=>[name,...plays].filter(Boolean).join(" · "));
+    return list(periodLabel(event.quarter)+" "+clockLabel(event.clock)+" · "+titles.join(" / "),
+      event.score.join(" – "));
+  }).join("") || "<p>아직 주요 장면이 없습니다.</p>");
 }
 function liveLineup(m) {
   if (!m.active?.some((line) => line.length)) return "";
@@ -2058,6 +2144,16 @@ async function apply(type, payload = {}, refresh = true, projected = null) {
     const origin=state;
     const next = projected ?? command(origin, type, payload);
     await commit(next,origin);
+    if(type==="matchup" && state===next && next.match &&
+      origin.tactics.matchups?.[payload.opponentId]!==payload.id){
+      if($("modal").open)$("modal").setAttribute("data-coach-on-close","");
+      else startSidelineCue("instruction");
+    }
+    if(type==="tactics" && state===next && next.match && page==="match" &&
+      Object.keys(payload).some(key=>origin.tactics[key]!==next.tactics[key])){
+      startSidelineCue("instruction");
+      if($("modal").open)close();
+    }
     if (refresh) render();
     return true;
   } catch (e) {
@@ -2078,8 +2174,13 @@ function startClip(){
   if(!watching || !state?.match || page!=="match" || $("modal").open || document.hidden){stop();return;}
   if(!clip || clip.before!==state){
     const previous=clipThrough;
+    const stopAtBench=autoBench && lastBenchPeriod[state.mode]!==benchPeriodKey();
+    if(stopAtBench && !reviewSides().length && clutchBenchWindow(state.match)){
+      render();openCallSheet(state.match.ball,false,true);return;
+    }
     try{
-      clip=planClip(state,watch,previous,false,tacticReview);
+      clip=planClip(state,watch,previous,false,reviewSides(),stopAtBench);
+      clip.stopAtBench=stopAtBench;
       clip.previousThrough=previous;clipThrough=clip.through;clipTime=0;checkpointSecond=-1;
       prepareCourt();rememberPlayback();
     }catch(e){stop();clip=null;toast(e.message);render();return;}
@@ -2100,7 +2201,9 @@ async function finishClip(continuePlay=false){
   }
   if(clip===completed)clip=null;
   if(state!==completed.next || page!=="match")return true;
-  tacticReview=tacticReview.filter(side=>side!==completed.event.side);
+  if(completed.event.court?.instruction || completed.event.court?.playCall){
+    tacticReview=tacticReview.filter(side=>side!==completed.event.side);
+  }
   try{sessionStorage.removeItem("bd-watch-"+state.mode);}catch{}
   rememberPlayback();
   if(!state.match){stop();clearPlayback();playSound("buzzer");}
@@ -2125,7 +2228,7 @@ async function click(a) {
     id = a.dataset.id,
     m = a.dataset.mode,
     choice = a.dataset.choice;
-  if (writingGame && ["play","step","skip","timeout","matchCoaching","matchStats","matchPlayers","watchOptions","moreNav"].includes(act)) {
+  if (writingGame && ["play","step","skip","timeout","benchCall","callPlay","watchMode","matchCoaching","matchStats","matchPlayers","watchOptions","moreNav"].includes(act)) {
     const mode = state.mode;
     const played = state.games;
     await waitForGameWrite();
@@ -2254,6 +2357,30 @@ async function click(a) {
     playSound("whistle");
     return;
   }
+  if(act==="watchMode" && Object.hasOwn(watchLabels,m)){
+    if(watch!==m){
+      if(!(await finishClip()))return;
+      clipThrough=0;watch=m;
+      try{localStorage.setItem("bd-watch-mode",watch);}catch{}
+    }
+    close();render();return;
+  }
+  if(act==="benchCall" || act==="timeout"){
+    stop();
+    if(!(await finishClip()) || !state.match)return;
+    if(act==="timeout"){
+      if(!(await apply("timeout")))return;
+      startSidelineCue("timeout");
+      playSound("whistle");
+    }
+    openCallSheet(state.match.ball,act==="timeout");return;
+  }
+  if(act==="callSide" && state.match){openCallSheet(Number(a.dataset.side),a.dataset.timeout==="1",a.dataset.automatic==="1");return;}
+  if(act==="callPlay" && state.match){
+    if(!(await apply("callPlay",{side:Number(a.dataset.side),tactic:a.dataset.tactic},false)))return;
+    startSidelineCue("instruction");close();watching=true;startClip();return;
+  }
+  if(act==="resumeCourt" && state.match){close();watching=true;startClip();return;}
   if (["matchStats", "matchPlayers", "matchCoaching", "watchOptions"].includes(act) && state.match) {
     stop();
     render();
@@ -2262,8 +2389,7 @@ async function click(a) {
     if (act === "matchStats") modal("경기 박스 스코어", boxScore(state.match));
     if (act === "matchPlayers") modal("코트 위 라인업", liveLineup(state.match));
     if (act === "matchCoaching") modal("감독 전술", tacticsScreen());
-    if (act === "watchOptions") modal("관전 방식",field("관전 방식","watch",select(Object.keys(watchLabels),watch,watchLabels))+
-      '<p id="watchDescription">'+h(watchDescriptions[watch])+'</p>');
+    if (act === "watchOptions") modal("관전 방식",watchMenu());
     return;
   }
   if (act === "play") {
@@ -2277,7 +2403,7 @@ async function click(a) {
     }
     return;
   }
-  if (act === "step" || act === "skip" || act === "timeout") {
+  if (act === "step" || act === "skip") {
     watching = false;
     stop();
     const finishingCurrent=!!clip && clip.before===state;
@@ -2285,7 +2411,7 @@ async function click(a) {
     if(act==="step" && finishingCurrent)return;
     if (await apply(act))
       playSound(
-        act === "timeout" ? "whistle" : state.match ? "dribble" : "buzzer",
+        state.match ? "dribble" : "buzzer",
       );
     return;
   }
@@ -2706,6 +2832,11 @@ $("settings").onclick = settings;
 document.addEventListener("change", async (e) => {
   const el = e.target;
   try {
+    if(el.id==="autoBench"){
+      autoBench=el.checked;
+      try{localStorage.setItem("bd-auto-bench",autoBench?"1":"0");}catch{}
+      return;
+    }
     if((el.id==="offense" || el.id==="defense") && el.closest(".playbook")){
       const hint=el.closest(".playbook").querySelector(`[data-play-hint="${el.id}"]`);
       hint.textContent=tacticDescription(el.value);
@@ -2806,14 +2937,6 @@ document.addEventListener("change", async (e) => {
     if(el.id==="lineupPlayer"){lineupEditor(el.value);$("lineupPlayer").focus();return;}
     if(el.id==="lineupRole"){lineupEditor(read("lineupPlayer"),el.value);$("lineupRole").focus();return;}
     if (el.id === "rotId") rotationEditor(el.value);
-    if (el.id === "watch" && Object.hasOwn(watchLabels,el.value)){
-      const selected=el.value;
-      if(!(await finishClip()))return;
-      clipThrough=0;watch=selected;
-      try{localStorage.setItem("bd-watch-mode",watch);}catch{}
-      $("watchDescription").textContent=localize(watchDescriptions[watch]);
-      render();
-    }
     if (el.id === "reduced") {
       motionOverride=true;
       reduced = el.checked;

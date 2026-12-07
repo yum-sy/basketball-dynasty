@@ -24,10 +24,12 @@ test("sideline camera follows the other end after halftime; reduced motion holds
       arena(canvas, { quarter, last:event }, progress, {time,camera,reducedMotion});
       return canvas.pans.at(-1);
     };
-    const right = draw(1, 0, 1, true);
+    draw(1, 0, .14, true);
     const still = [...canvas.fills];
     draw(1, 100, .2, true);
     assert.deepEqual(canvas.fills, still);
+    const right = draw(1, 105, 1, true);
+    assert.notDeepEqual(canvas.fills, still,"The early still must not show the completed shot");
     const earlyPan = draw(3, 120, .9, false);
     const latePan = draw(3, 520, .9, false);
     const left = draw(5, 540, 1, true);
@@ -44,5 +46,29 @@ test("sideline camera follows the other end after halftime; reduced motion holds
   } finally {
     if (original) globalThis.document = original;
     else delete globalThis.document;
+  }
+});
+
+test("timeout walks to a fixed bench, holds the huddle, and a sideline call leaves the court intact",()=>{
+  const original=globalThis.document;
+  globalThis.document={createElement:mockCanvas};
+  try{
+    const match={quarter:1,active:[["p1","p2","p3","p4","p5"],["v1","v2","v3","v4","v5"]]};
+    const draw=(kind,t,reduced=false)=>{
+      const canvas=mockCanvas();
+      canvas.dataset={arena:kind==="timeout"?"timeout":"match"};
+      canvas.clientWidth=360;canvas.clientHeight=kind==="timeout"?100:250;
+      arena(canvas,match,1,{time:100,camera:{},reducedMotion:reduced,sideline:kind && {kind,progress:t}});
+      return canvas;
+    };
+    const start=draw("timeout",0), huddle=draw("timeout",1);
+    assert.notEqual(start.pans[0],huddle.pans[0]);
+    assert.deepEqual(draw("timeout",.1,true).fills,huddle.fills);
+    assert.deepEqual(draw("timeout",.85,true).fills,huddle.fills);
+    const floor=draw(null,1);
+    assert(draw("instruction",.5).fills.length>floor.fills.length);
+    assert.deepEqual(draw("instruction",1).fills,floor.fills);
+  }finally{
+    if(original)globalThis.document=original;else delete globalThis.document;
   }
 });

@@ -29,3 +29,69 @@
 }
 .live-match .score>div:last-child::before{background:#bd514b;box-shadow:inset 0 2px #efb29b}
 .live-match .watch-mode::after{content:"▾";font-size:.8em}
+
+.watch-choices, .call-choices {
+  display:grid;
+  gap:5px;
+  margin-block:6px;
+}
+.call-choices { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.watch-choices button, .call-choices button {
+  position:relative;
+  display:grid;
+  align-content:center;
+  justify-content:stretch;
+  gap:2px;
+  text-align:start;
+  padding:7px 9px;
+  min-height:44px;
+}
+.watch-choices button { padding-inline-start:18px; }
+.watch-choices button::before {
+  content:"";
+  position:absolute;
+  inset:4px auto 4px 4px;
+  width:4px;
+  background:var(--line);
+}
+.watch-choices button[aria-pressed="true"]::before { background:var(--orange); }
+.watch-choices button[aria-pressed="true"], .call-choices button[aria-pressed="true"],
+.actions [data-act="callSide"][aria-pressed="true"] {
+  color:var(--cream);
+  background:var(--green);
+  box-shadow:inset 0 2px #52897a,2px 3px 0 var(--ink);
+}
+.watch-choices small, .call-choices small { font-size:12px; line-height:1.35; font-weight:400; word-break:keep-all; overflow-wrap:anywhere; }
+.live-match .sideline-call {
+  background:var(--orange);
+  box-shadow:inset 0 2px #ffdda2,2px 3px 0 var(--ink);
+}
+.live-match .sideline-call:hover { background:#ffcc82; }
+.live-match [data-watch-beat]:not(:empty), .bench-signal {
+  border-inline-start:3px solid var(--orange);
+  padding-inline:5px;
+}
+.live-match [data-watch-beat]:not(:empty) { color:var(--cream); background:var(--navy); white-space:nowrap; }
+.live-match .instruction-receipt { border-inline-start:3px solid var(--mint); }
+.live-match .sideline-call:has(.bench-signal) { flex-direction:column;gap:0; }
+.live-match .sideline-call .bench-signal { display:block;max-width:100%;padding:0;border:0;font-size:10px;line-height:1.15; }
+@media (orientation:portrait) and (max-width:700px) {
+  .in-game .game-page .live-match .match-controls:has(>button:nth-child(5)) {
+    grid-template-columns:repeat(5,minmax(0,1fr));
+  }
+  .in-game .game-page .live-match .match-sheets { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+@media (orientation:landscape) and (max-height:510px) {
+  .in-game .game-page .live-match .match-controls,
+  .in-game .game-page .live-match .match-sheets {
+    grid-template-columns:repeat(3,minmax(0,1fr));
+  }
+}
+.timeout-floor {
+  display:block;
+  width:100%;
+  height:clamp(82px,16dvh,140px);
+  border:2px solid var(--ink);
+  image-rendering:pixelated;
+  background:var(--navy);
+}

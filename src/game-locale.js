@@ -136,6 +136,7 @@ const messages = {
   '이 도전은 종료되었습니다.':'This challenge has ended.',
   '경기 종료 후 이용하세요.':'This option becomes available after the match.',
   '진행 수를 확인하세요.':'Choose a valid number of possessions.',
+  '경기 중에 사용할 수 있습니다.':'Available during a game.',
   '남은 타임아웃이 없습니다.':'No timeouts remaining.',
   '코치 또는 전문 분야를 확인하세요.':'Select a valid coach and specialty.',
   '이미 배정된 전문 분야입니다.':'This specialty is already assigned.',

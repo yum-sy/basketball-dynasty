@@ -1,0 +1,24 @@
+// The bench can only scout completed actions from the current period.
+export function readBenchSignal(match) {
+  const recent = match.events.slice(-8).filter(event => event.quarter === match.quarter);
+  const margin = match.score[0] - match.score[1];
+  if (match.quarter >= 4 && match.clock <= 60 && Math.abs(margin) <= 3) {
+    const gap = Math.abs(margin);
+    const ko = margin === 0 ? "동점" : margin > 0 ? `${gap}점 리드` : `${gap}점 열세`;
+    const en = margin === 0 ? "Tied" : margin > 0 ? `Up ${gap}` : `Down ${gap}`;
+    return {ko:`${ko} · 남은 시간 ${match.clock}초`, en:`${en} · ${match.clock}s left`};
+  }
+  let run = 0;
+  for (const event of recent.slice().reverse()) {
+    if (event.side === 0 && event.points > 0) break;
+    if (event.side === 1) run += event.points;
+  }
+  if (run >= 6) return {ko:`상대가 최근 ${run}점 연속 득점`, en:`Opponent on a ${run}–0 run`};
+  const turnovers = recent.filter(event => event.side === 0 &&
+    ["steal", "offFoul", "clock", "turnover"].includes(event.type)).length;
+  if (turnovers >= 2) return {ko:`최근 우리 팀 턴오버 ${turnovers}회`, en:`${turnovers} recent turnovers by our team`};
+  const boards = recent.filter(event => event.side === 1 &&
+    (event.type === "offReb" || event.reboundSide === 1)).length;
+  if (boards >= 2) return {ko:`최근 상대 공격 리바운드 ${boards}개`, en:`${boards} recent offensive boards by the opponent`};
+  return null;
+}

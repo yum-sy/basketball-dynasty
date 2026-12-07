@@ -334,8 +334,75 @@ const demoPlayers = [
 ].map(([x,y], i) => ({x,y,id:i,side:i<5?0:1,role:i===0?"shooter":"teammate"}));
 const demoFrame = {players:demoPlayers,ball:{x:.605,y:.49,z:.068},phase:"set"};
 
+// The home bench is fixed on the far sideline even after the teams change ends.
+const benchCenters = [.37,.63];
+const huddleSpots = [[-.044,.025],[-.024,.098],[0,.132],[.024,.098],[.044,.025]];
+const unit = n => Math.max(0,Math.min(1,n));
+const smooth = n => {const t=unit(n); return t*t*(3-2*t);};
+function benchSeats(c,center,color){
+  const [x,y]=project(center,-.042);
+  for(let i=-2;i<=2;i++){
+    const left=x+i*15-5;
+    box(c,left,y-7,12,5,color);box(c,left,y-1,12,3,"#263a43");
+    box(c,left+1,y+2,2,3,"#96a4a2");box(c,left+9,y+2,2,3,"#96a4a2");
+  }
+}
+function sidelineCoach(c,x,y,facing,arm,walking=0){
+  c.save();
+  c.translate(Math.round(x),Math.round(y));
+  c.scale(facing,1);
+  const step=walking%2;
+  ellipse(c,0,0,7,2,"#6d7267");
+  box(c,-4,-11,4,10-step,"#263848");box(c,1,-11,4,9+step,"#263848");
+  box(c,-5,-2-step,5,2,"#182931");box(c,1,-2+step,6,2,"#182931");
+  box(c,-5,-21,11,12,"#34495a");box(c,-2,-21,4,5,"#f6e3bd");
+  box(c,0,-20,1,7,"#bf6c45");box(c,-3,-28,7,7,"#bf8e69");
+  box(c,-4,-29,8,3,"#514a45");box(c,3,-25,2,2,"#cf9d72");
+  // A bright clipboard in one hand, and a distinct pointing arm in the other.
+  line(c,-5,-19,-8,-13,"#34495a",3);
+  box(c,-10,-16,7,9,"#735940");box(c,-9,-15,5,6,"#f6e9c0");
+  box(c,-8,-17,3,2,"#a4b6b0");
+  line(c,4,-19,8,-15,"#34495a",3);
+  line(c,8,-15,10+arm*3,-13-arm*8,"#c99870",2);
+  box(c,10+arm*3,-13-arm*8,3,1,"#e9b98c");
+  c.restore();
+}
+function drawTimeout(c,width,match,frame,endsFlipped,progress,reduced){
+  const t=reduced?1:unit(progress), walking=t<.9;
+  const players=frame.players.map((player,index)=>{
+    const i=index%5, side=player.side;
+    const move=smooth((t-i*.035)/.77);
+    const fromX=endsFlipped?1-player.x:player.x;
+    const [dx,dy]=huddleSpots[i];
+    const targetX=benchCenters[side]+dx;
+    return {side,id:match?.active?.[side]?.[i]??player.id,
+      x:fromX+(targetX-fromX)*move, y:player.y+(dy-player.y)*move,
+      moving:move>0 && move<1, facing:(move<.95?targetX-fromX:-dx)>=0?1:-1};
+  });
+  const homeX=players.filter(p=>p.side===0).reduce((sum,p)=>sum+project(p.x,p.y)[0],0)/5;
+  const zoom=1.2+smooth(t)*1.65, shot=width/zoom;
+  const offset=Math.max(0,Math.min(arenaWidth-shot,homeX-shot/2));
+  // Ease into the bench close-up without moving the team between courts.
+  const top=Math.min(30,viewHeight-viewHeight/zoom);
+  c.drawImage(background(),offset,top,shot,viewHeight/zoom,0,0,width,viewHeight);
+  c.save();c.scale(zoom,zoom);c.translate(-offset,-top);
+  benchCenters.forEach((center,side)=>{
+    benchSeats(c,center,side?"#914744":"#236a61");
+    const [x,y]=project(center,-.008);
+    sidelineCoach(c,x,y,side?-1:1,t>.5?1:0);
+  });
+  players.sort((a,b)=>a.y-b.y);
+  for(const p of players){
+    const [x,y]=project(p.x,p.y);
+    const seed=match?.sides?.[p.side]?.find(v=>v.id===p.id)?.identityId??p.id;
+    ellipse(c,x+1,y,6,2,"#967c62");
+    sprite(c,x,y,seed,p.side?"#af4241":"#177769",walking && p.moving?Math.floor(t*16)%3:0,.96+p.y*.23,"idle",p.facing);
+  }
+  c.restore();
+}
+
 export function arena(canvas, match = null, progress = 1, options = {}) {
-  const live = canvas.dataset?.arena === "match";
+  const live = canvas.dataset?.arena === "match" || !!options.sideline;
   const width = live && canvas.clientHeight ? Math.max(1, Math.min(
     Math.round(arenaWidth * broadcastZoom), Math.round(viewHeight * canvas.clientWidth / canvas.clientHeight)
   )) : viewWidth;
@@ -347,10 +414,16 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
   const event = match?.last;
   const reduced = options.reducedMotion ?? globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   const previous = match?.events?.at(-2);
-  const frame = event ? courtFrame(event, reduced ? 1 : progress,
+  // A few still poses keep the ball and the clock in sync with reduced motion.
+  const pose = reduced ? Math.floor(progress * 8) / 8 : progress;
+  const frame = event ? courtFrame(event, pose,
     previous?.quarter === event.quarter ? previous : undefined) : demoFrame;
   const side = event?.side === 1 ? 1 : 0;
   const switchedEnds = (event?.quarter ?? match?.quarter) >= 3;
+  if(options.sideline?.kind==="timeout"){
+    drawTimeout(c,width,match,frame,switchedEnds,options.sideline.progress,reduced);
+    return;
+  }
   const worldX = x => switchedEnds ? 1 - x : x;
   const ballPoint = project(worldX(frame.ball.x),frame.ball.y);
   // Offset a carried ball toward the open dribbling hand in screen space.
@@ -388,6 +461,16 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
     const lift = !reduced && wave < .55 ? 1 : 0;
     fanSprite(c,fan.x,fan.y-lift,fan.shirt,fan.face);
   }
+  if(options.sideline?.kind==="instruction" && options.sideline.progress<1){
+    const t=unit(options.sideline.progress);
+    const reveal=reduced?1:Math.min(smooth(t/.2),smooth((1-t)/.22));
+    const [ ,y]=project(0,.015);
+    // Cut to the visible coach's box within this half-court broadcast frame.
+    const edge=offset+shotWidth*.19;
+    c.save();c.globalAlpha=reveal;
+    sidelineCoach(c,edge,y-5+5*reveal,1,reduced?1:smooth((t-.08)/.22),reduced?0:Math.floor(t*12));
+    c.restore();
+  }
   const items = frame.players.map(p=>({depth:p.y,p}));
   for(const right of [false,true]) items.push({depth:.5,right});
   items.sort((a,b)=>a.depth-b.depth);
@@ -421,6 +504,18 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
     poly(c,[[x-2,y-3],[x+2,y-3],[x,y]],"#ffe77d");
   }
   const [bx,ground]=ballPoint, by=ground-frame.ball.z*200;
+  // Only leave a trace behind an airborne ball. Samples use court coordinates
+  // so the trace follows the camera during a long pass.
+  if(live && !reduced && ["pass","inboundPass","shot","freeThrow"].includes(frame.phase)){
+    const trace = camera.flight;
+    const sameFlight = trace && trace.event===event && trace.phase===frame.phase &&
+      progress>=trace.progress && time-trace.time<160 && Math.hypot(bx-trace.x,by-trace.y)<34;
+    if(sameFlight && Math.hypot(bx-trace.x,by-trace.y)>2){
+      line(c,trace.x,trace.y,bx,by,"#d69561",2);
+      line(c,(bx+trace.x)/2,(by+trace.y)/2,bx,by,"#ffe8ab",2);
+    }
+    camera.flight={event,phase:frame.phase,progress,time,x:bx,y:by};
+  }else camera.flight=null;
   ellipse(c,bx,by,4,4,"#532e26");
   ellipse(c,bx,by-1,3,2,"#ff9a46");
   line(c,bx-2,by-2,bx+2,by+1,"#a54e2d");

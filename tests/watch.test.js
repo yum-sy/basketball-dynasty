@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createGame,command} from "../src/game.js";
-import {planClip,moment,playTimeline,progressAt,timeAt,highlightIndex,isClutch,superClutch,matchKey} from "../src/watch-playback.js";
+import {planClip,moment,playTimeline,progressAt,timeAt,highlightIndex,highlightDetails,highlightLabel,isClutch,superClutch,matchKey} from "../src/watch-playback.js";
 
 const started=()=>command(createGame("legendary","BOS",917),"startMatch");
 const eventsOf=s=>(s.match??s.lastMatch).events;
@@ -92,13 +92,40 @@ test("The scoreboard credits the field goal and each successful free throw at th
   assert.deepEqual(moment(clip,.90).score,[49,51]);
 });
 
-test("A stop and transition or an offensive rebound and second chance lead a highlights segment",()=>{
-  const make={quarter:2,clock:240,side:0,type:"make",points:3,shotType:"threePoint",score:[30,24]};
-  const steal={...make,clock:226,side:1,type:"steal",points:0,shotType:null};
-  const finish={...make,clock:211,type:"miss",shotType:"layup",points:0};
-  assert.equal(highlightIndex([make,steal,finish]),1);
-  assert.equal(highlightIndex([make,{...steal,type:"offReb"}, {...finish,side:1}]),1);
-  assert.equal(highlightIndex([make,steal,{...finish,quarter:3}]),0);
+test("The highlight reel ranks record moments, swing baskets and genuine basketball finishes",()=>{
+  const three={quarter:2,clock:240,side:0,type:"make",points:3,shotType:"threePoint",score:[30,24]};
+  const steal={...three,side:1,type:"steal",points:0,shotType:null,defenderId:"D"};
+  const kick={...three,shotType:"dunk",points:2,clock:211};
+  assert.equal(highlightIndex([three,steal,kick]),2);
+  assert.equal(highlightDetails(steal,kick)[0].playerId,"D");
+  assert.deepEqual(highlightDetails(steal,{...kick,quarter:3}),[]);
+  assert.deepEqual(highlightDetails({...three,type:"free",court:{andOne:false}}),[]);
+  assert.equal(highlightDetails({...three,type:"free",court:{andOne:true}})[0].kind,"three");
+  const clutch={...three,quarter:4,clock:2,score:[101,100]};
+  assert.equal(highlightDetails(clutch)[0].kind,"goAhead");
+  assert.equal(highlightDetails({...clutch,score:[101,101]})[0].kind,"tie");
+  assert.equal(highlightIndex([three,clutch]),1);
+  const record={...three,highlights:[{kind:"doubleDouble"},{kind:"tripleDouble"}]};
+  assert.equal(highlightDetails(record)[0].kind,"tripleDouble");
+  assert.equal(highlightIndex([clutch,record]),1);
+  assert.equal(highlightIndex([record,{...three,highlights:[{kind:"careerMilestone"}]}]),0);
+  assert.equal(highlightLabel({kind:"careerMilestone",stat:"reb",value:1000},"en"),"1,000 career rebounds");
+  assert.deepEqual(highlightDetails({...three,type:"miss",points:0,clock:0}),[]);
+});
+test("Featured plays are only announced on their own clip, with same-period follow-up",()=>{
+  let s=started(),through=0,found=0;
+  while(s.match){
+    const c=planClip(s,"SMART",through);
+    if(c.beat==="직전 플레이")assert.equal(c.highlight,null);
+    if(c.beat==="후속 플레이" && c.previousHighlight){
+      assert.equal(s.match.last.quarter,c.event.quarter);
+      assert.deepEqual(c.previousHighlight,highlightDetails(s.match.last,c.event)[0]);
+      found++;
+    }
+    if(c.event.clock===0)assert(c.through<=c.index);
+    through=c.through;s=c.next;
+  }
+  assert(found>0);
 });
 test("Quick tactics show the first matching possession in detail and retain complete clutch plays",()=>{
   for(const mode of ["FAST","SMART","CLUTCH"]){
@@ -161,5 +188,26 @@ test("Super Clutch uses the boundary score once per period, including exact-cloc
       s=clip.next;
     }
     assert(seen>1);
+  }
+});
+
+test("optional bench stop ends the compressed clip at the first close-game decision",()=>{
+  for(const mode of ["FAST","SMART","CLUTCH"]){
+    for(const quarter of [4,5]){
+      let s=fromClock(quarter,73,[84,84]);
+      const key=matchKey(s);
+      const eligible=e=>e.clock>0 && e.clock<=60 && Math.abs(e.score[0]-e.score[1])<=3;
+      const events=eventsOf(command(s,"step",{count:12}));
+      const first=events.findIndex(eligible);
+      assert(first>=0);
+      let clip;
+      do {
+        clip=planClip(s,mode,clip?.through??0,false,[],true);
+        assert(clip.index<=first+1);
+        s=clip.next;
+      }while(clip.index<first+1);
+      assert.deepEqual(clip.event,events[first]);
+      assert.notEqual(matchKey(s),key);
+    }
   }
 });

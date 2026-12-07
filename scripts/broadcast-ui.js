@@ -40,8 +40,8 @@ try {
   await page.reload();
   await page.locator(".live-match").waitFor();
   await page.locator('[data-act="watchOptions"]').click();
-  assert.deepEqual(await page.locator("#watch option").evaluateAll(els=>els.map(el=>el.value)),["FAST","SMART","CLUTCH"]);
-  await page.selectOption("#watch","CLUTCH");
+  assert.deepEqual(await page.locator('[data-act="watchMode"]').evaluateAll(els=>els.map(el=>el.dataset.mode)),["FAST","SMART","CLUTCH"]);
+  await page.click('[data-act="watchMode"][data-mode="CLUTCH"]');
   if(await page.locator("#modal").evaluate(el=>el.open)) await page.locator(".dialoghead button").click();
   await page.evaluate(()=>{
     window.seenEvents=new Set();
@@ -65,6 +65,39 @@ try {
   assert.deepEqual(shown.filter(i=>expected.indices.includes(i)),expected.indices,"Closing plays should be displayed in order across all five periods");
   const score=await page.evaluate(async()=>(await (await import("/src/storage.js")).load("career")).lastMatch.score);
   assert.deepEqual(score,expected.finish);
+  // A one-possession final minute opens the optional board before the next unplayed action.
+  const bench = await browser.newPage({viewport:{width:360,height:640}});
+  await bench.goto(server.resolvedUrls.local[0]);
+  await bench.locator(".hero").waitFor();
+  const before = await bench.evaluate(async()=>{
+    const {createGame,command}=await import("/src/game.js");
+    let state=command(createGame("legendary","ATL",396),"startMatch");
+    while(state.match.quarter<4 || state.match.clock>60) state=command(state,"step");
+    if(Math.abs(state.match.score[1]-state.match.score[0])>3) throw Error("Expected close game");
+    await (await import("/src/storage.js")).save(state);
+    return {count:state.match.events.length, timeouts:state.match.timeouts[0]};
+  });
+  await bench.goto(server.resolvedUrls.local[0]+"#legendary/match");
+  await bench.reload();
+  await bench.click('[data-act="watchOptions"]');
+  assert.equal(await bench.locator("#autoBench").isChecked(),false);
+  await bench.locator("#autoBench").check();
+  await bench.click('[data-act="watchMode"][data-mode="FAST"]');
+  await bench.click('[data-act="play"]');
+  await bench.locator('[data-act="resumeCourt"]').waitFor();
+  const paused=await bench.evaluate(async()=>{
+    const {match}=await (await import("/src/storage.js")).load("legendary");
+    return {count:match.events.length,timeouts:match.timeouts[0]};
+  });
+  assert.deepEqual(paused,before);
+  await bench.reload();
+  await bench.click('[data-act="play"]');
+  await bench.waitForFunction(async count=>{
+    const s=await (await import("/src/storage.js")).load("legendary");
+    return (s.match??s.lastMatch).events.length>count;
+  },before.count);
+  assert.equal(await bench.locator("#modal").evaluate(el=>el.open),false);
+  await bench.close();
   console.log("Regulation and overtime closing possessions verified:",expected.indices.length,"Final score:",score.join("–"));
 } finally {
   await browser?.close();
