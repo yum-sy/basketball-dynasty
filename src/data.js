@@ -153,7 +153,9 @@ export function rollRecruitFilters(reward,rng){
 export function opponentOptions(reward,choice="draw") {
   // Older saves can reference fictional seasons. Redeem those tickets from the real franchise archive.
   const exact=reward.won && legendaryPool(reward.team).some(p=>p.year===reward.year);
-  return {machine:'opponent',team:reward.team,realRoster:true,year:exact?reward.year:null,requiredFilters:choice==='filterDraw'?reward.ticketFilters:undefined,version:({primeDraw:'PRIME',rookieDraw:'ROOKIE'})[choice]};
+  return {machine:'opponent',team:reward.team,realRoster:true,year:exact?reward.year:null,requiredFilters:choice==='filterDraw'?reward.ticketFilters:choice==='positionDraw'?[reward.needPosition]:undefined,
+    minimumOvr:choice==='upgradeDraw'?reward.upgradeMin:undefined,
+    excludedIdentities:choice==='upgradeDraw'?reward.excludedIdentities:undefined,version:({primeDraw:'PRIME',rookieDraw:'ROOKIE'})[choice]};
 }
 export function opponentBoost({team,year,pool=players},rng) {
   const local=pool.filter(s=>s.team===team);
@@ -170,6 +172,11 @@ export function preview(options={}) {
       if(!filterById.has(id))throw Error('필터 구성을 확인하세요.');
       return filterById.get(id);
     });
+    if(options.minimumOvr!=null)required.push({matches:p=>p.ovr>=options.minimumOvr});
+    if(options.excludedIdentities?.length){
+      const excluded=new Set(options.excludedIdentities);
+      required.push({matches:p=>!excluded.has(p.identityId)});
+    }
     return legendOdds(options.team,options.year,options.version,required);
   }
   if(machine==='special'&&!options.pool) throw new Error('스페셜 테마 선수 풀이 필요합니다.');

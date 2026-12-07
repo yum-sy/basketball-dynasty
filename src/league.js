@@ -1,6 +1,7 @@
 import {legendaryPool,legendarySeasons} from './legend-rosters.js';
 import {freshHealth} from './health.js';
-import {attributes,players,teams} from './data.js';
+import {trainingRoom} from './training-caps.js';
+import {attributes,overall,players,teams} from './data.js';
 import {towerCandidates} from './tower.js';
 import {clamp,positions,random,rules,salaryFor,shuffle} from './rules.js';
 export const east=['ATL','BOS','BKN','CHA','CHI','CLE','DET','IND','MIA','MIL','NYK','ORL','PHI','TOR','WAS'];
@@ -31,7 +32,56 @@ export function generated(s,pos,ovr,emergency=false) {
       ['passing','speed','perimeterDefense','ballHandling','threePoint'].includes(key)?(inside?-4:4):0;
     return [key,key==='potential'?potential:clamp(ovr+Math.round(random(s)*10)-5+roleBonus,1,100)];
   }));
+  // Match the rating that will be displayed after the player's first development reward.
+  if(s.mode==='legendary')ovr=overall(ratings,pos);
   return {...snapshot({id,identityId:id,name,team:s.team,pos,ovr,version:'ROOKIE',year:s.season,age:emergency?24:19,potential,attributes:ratings,height,weight,styles:[inside?'rebounder':'playmaker'],awards:[],secondaryPositions:[],legendary:false,passive:null,baseWeight:Math.exp(-(ovr-60)/19),provenance:'GENERATED'},s),emergency};
+}
+// Opening teams draft role players across the franchise's real seasons. Keep
+// a different card of the same player from filling a second contract.
+const openingPools=new Map();
+function openingPool(team){
+  if(!openingPools.has(team)){
+    const pool=legendaryPool(team);
+    const stars=new Set(pool.filter(p=>p.legendary || p.ovr>=85 ||
+      p.awards.some(award=>['mvp','finalsMVP','allNBA','allStar'].includes(award))).map(p=>p.identityId));
+    openingPools.set(team,pool.filter(p=>!stars.has(p.identityId)));
+  }
+  return openingPools.get(team);
+}
+export function openingLegendRoster(s,carry,previous=[]){
+  const pool=openingPool(s.team);
+  const used=new Set(previous.map(p=>p.identityId));
+  const prospect=p=>p.age<=25 && trainingRoom(p)>=1;
+  let prospects=carry && prospect(carry)?1:0;
+  const pick=(pos,target,low,high,preferProspect=false)=>{
+    const poolForRole=pool.filter(p=>(!pos||p.pos===pos) && !used.has(p.identityId));
+    const tier=poolForRole.filter(p=>p.ovr>=low && p.ovr<=high);
+    const young=preferProspect && prospects<2?tier.filter(prospect):[];
+    const available=young.length?young:tier.length?tier:poolForRole;
+    const nearest=Math.min(...available.map(p=>Math.abs(p.ovr-target)));
+    // Pick the identity first so that long careers get no extra chances.
+    const candidates=new Map();
+    for(const p of available){
+      if(Math.abs(p.ovr-target)>nearest+1)continue;
+      if(!candidates.has(p.identityId))candidates.set(p.identityId,[]);
+      candidates.get(p.identityId).push(p);
+    }
+    const versions=[...candidates.values()][Math.floor(random(s)*candidates.size)];
+    const card=versions[Math.floor(random(s)*versions.length)];
+    used.add(card.identityId);
+    if(prospect(card))prospects++;
+    return snapshot(structuredClone(card),s);
+  };
+  const lead=carry??pick(null,77,75,79);
+  used.add(lead.identityId);
+  const starters=shuffle(s,positions.filter(pos=>pos!==lead.pos))
+    .map((pos,i)=>pick(pos,[70,69,68,68][i],68,74,true));
+  // Designate an available low-tier backup first; a few franchises have
+  // no historical centers below 60. Every position still gets two contracts.
+  const lower=pick(null,56,1,59);
+  const bench=shuffle(s,positions.filter(pos=>pos!==lower.pos))
+    .map((pos,i)=>pick(pos,[64,63,62,61][i],60,67,true));
+  return [lead,...starters,...bench,lower,pick(null,55,1,59,true),pick(null,54,1,59,true)];
 }
 export function assemble(s,team,desiredYear=s.season,target=66){
   const pool=s.mode==="legendary"?legendaryPool(team):poolFor(team);

@@ -14,6 +14,7 @@ try{
   const context=await browser.newContext(),page=await context.newPage();
   await page.goto(origin);
   await page.locator(".entryGate").click();
+  await page.locator('[data-act="finishStory"]').click();
   await page.locator('[data-act=choose][data-mode=career]').click();
   await page.locator('[data-act=start]').click();
   await page.locator('nav').waitFor();

@@ -248,24 +248,44 @@ body:not(.in-game):has(.entrance) main{position:relative;align-content:center;ma
 .modeCard{display:grid;gap:6px;text-align:left;padding:14px;background:#254643;color:#fff1cf}
 .modeCard small{color:#c9e0cc}
 
-.legendResult{width:min(100%,680px);margin-inline:auto;background:#203a3c;color:#fff0cb;padding:clamp(8px,2vw,16px);border:2px solid #799584}
-.legendResult header{display:grid;justify-items:center;gap:2px;background:#152d32;padding:10px;color:#fff0cb}
+.legendResult{width:min(100%,780px);margin-inline:auto;background:#203a3c;color:#fff0cb;padding:clamp(8px,2vw,16px);border:2px solid #799584}
+.legendResult header{display:grid;grid-template-columns:minmax(0,1fr);justify-content:stretch;justify-items:center;gap:2px;background:#152d32;padding:10px;color:#fff0cb}
 .legendResult header h2{font-size:clamp(22px,5vw,34px);color:#ffcb79;margin:0}
 .legendResult header strong{font-size:clamp(36px,9vw,58px);line-height:1.1;font-variant-numeric:tabular-nums}
 .legendResult h3{font-size:16px;margin:10px 0 5px}
-.rewardGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-.rewardCard{--accent:#f5b963;display:flex;justify-content:flex-start;align-items:center;gap:9px;min-height:64px;padding:8px;text-align:left;background:#f2e8cb;color:#20383b}
-.rewardCard:is([data-choice=growth],[data-choice=teamPractice]){--accent:#f09f72}
-.rewardCard:is([data-choice=heal],[data-choice=recover]){--accent:#9ed7ad}
-.rewardCard[data-choice=tactics]{--accent:#9bc9df}
-.rewardCard:is([data-choice=filterDraw],[data-choice=primeDraw],[data-choice=rookieDraw]){--accent:#dbb9ee}
-.rewardIcon{flex:none;display:grid;place-items:center;width:34px;height:34px;background:#20383b;color:var(--accent);border-bottom:3px solid var(--accent)}
-.rewardIcon svg{width:24px;height:24px;shape-rendering:crispEdges}
-.rewardCopy{display:grid;gap:3px;min-width:0;line-height:1.25}
-.rewardCopy b{font-size:15px}
-.rewardCopy small{font-size:12px;color:#3d5452;overflow-wrap:anywhere}
-.legendResult details{margin-top:7px;font-size:12px}
-@media(max-width:560px){.rewardGrid{grid-template-columns:1fr}.rewardCard{min-height:54px;padding:6px 9px}}
+.rewardGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.rewardCard{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr;justify-content:stretch;align-content:start;align-items:stretch;gap:0;min-width:0;padding:0;border:2px solid #162d30;border-radius:0;background:#f5ead1;color:#183437;text-align:left;box-shadow:2px 3px 0 #101f21;overflow:hidden}
+.rewardCard:hover,.rewardCard:focus-visible{background:#fff2d8;border-color:#e7a452}
+.rewardCard:focus-visible{outline:2px solid #fff2d8;outline-offset:1px}
+.rewardCard:active:not(:disabled){transform:translate(1px,2px);box-shadow:1px 1px 0 #101f21}
+.rewardIllustration{width:100%;height:auto;aspect-ratio:100/56;image-rendering:pixelated;border-bottom:2px solid #284340;display:block}
+.rewardCopy{display:grid;align-content:center;gap:4px;padding:8px 9px;min-width:0;line-height:1.24}
+.rewardCopy b{font-size:clamp(15px,1.6vw,19px);color:#203837}
+.rewardCopy small{font-size:12px;font-weight:normal;color:#37514d;word-break:keep-all;overflow-wrap:anywhere}
+.legendResult details{margin-top:9px;font-size:12px}
+@media(max-width:560px){
+ .rewardGrid{grid-template-columns:1fr;gap:6px}
+ .rewardCard{grid-template-columns:clamp(102px,33vw,140px) minmax(0,1fr);grid-template-rows:auto}
+ .rewardIllustration{height:100%;border-bottom:0;border-right:2px solid #284340;object-fit:cover}
+ .rewardCopy{padding:5px 9px;gap:3px}
+}
+@media(max-width:560px) and (min-height:575px){
+ .rewardCard{grid-template-columns:clamp(112px,35vw,146px) minmax(0,1fr);min-height:clamp(72px,13dvh,94px)}
+ .rewardIllustration{aspect-ratio:auto;min-height:100%}
+}
+@media(orientation:landscape) and (max-height:510px){
+ .legendResult:has(.rewardGrid){padding:5px 7px}
+ .legendResult:has(.rewardGrid) header{grid-template-columns:auto auto 1fr;align-items:center;justify-items:start;gap:9px;padding:3px 8px}
+ .legendResult:has(.rewardGrid) header h2{font-size:19px}
+ .legendResult:has(.rewardGrid) header strong{font-size:28px}
+ .legendResult:has(.rewardGrid) h3{margin:4px 0;font-size:14px}
+ .rewardGrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+ .rewardCard{grid-template: auto 1fr/minmax(0,1fr)}
+ .rewardIllustration{height:clamp(42px,17vh,74px);object-fit:contain;border-right:0;border-bottom:2px solid #284340;background:#294340}
+ .rewardCopy{gap:1px;padding:4px 5px}
+ .rewardCopy b{font-size:14px}
+ .rewardCopy small{font-size:11px}
+}
 
 /* The live camera and controls share a grid so the camera can use the entire broadcast column. */
 .in-game main:has(.live-match){width:min(98vw,1800px);margin:4px auto}
@@ -336,3 +356,24 @@ body:not(.reduced) .turning .entryEgg{animation:gateDrop .52s .51s both}
 .offseasonDesk{display:grid;gap:6px;padding:6px}
 .renewDesk{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px;align-items:end}
 .renewDesk .field{margin:0}
+
+/* The perspective belongs to the projection, leaving its controls at screen level. */
+body:has(.leagueStory)>header{display:none}
+.leagueStory{position:fixed;inset:0;isolation:isolate;overflow:hidden;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 88%,#1e302e 0,#101c24 37%,#080f17 75%);color:#ffe2a2}
+.storySky{position:absolute;inset:0;z-index:-1;background-image:radial-gradient(1px 1px at 22px 15px,#adc9c1 98%,transparent),radial-gradient(1px 1px at 73px 48px,#a89774 98%,transparent);background-size:119px 83px,157px 137px;opacity:.56}
+.storyWindow{width:min(85vw,550px);text-align:center;perspective:480px}
+.storyFrame{animation:leagueCrawl 8.5s linear both;transform-origin:50% 70%;word-break:keep-all;text-wrap:pretty}
+.storyFrame[hidden]{display:none}
+.storyFrame h1{font-size:clamp(21px,4.8vw,38px);color:#ffc268;margin:0 0 .65em}
+.storyFrame p{font-size:clamp(16px,3.8vw,23px);line-height:1.65;margin:0}
+.leagueStory footer{position:absolute;bottom:max(12px,env(safe-area-inset-bottom));left:6%;right:6%;display:flex;align-items:center;justify-content:space-between}
+.storyProgress{font-size:12px;color:#e2b365;letter-spacing:3px}
+@keyframes leagueCrawl{0%{opacity:0;transform:translateY(12vh) rotateX(8deg)}9%{opacity:1}85%{opacity:1}100%{opacity:0;transform:translateY(-6vh) rotateX(13deg)}}
+body.reduced .storyFrame{animation:none}
+@media(prefers-reduced-motion:reduce){.storyFrame{animation:none}}
+@media(max-height:450px) and (orientation:landscape){
+ .storyWindow{width:min(86vw,690px);margin-bottom:34px}
+ .storyFrame h1{font-size:22px}
+ .storyFrame p{font-size:16px;line-height:1.48}
+}
+.storyFrame .storyDialogue{margin-top:.55em;color:#ffe6b5;font-weight:700}

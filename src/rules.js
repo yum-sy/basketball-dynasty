@@ -1,6 +1,7 @@
 // Editable gameplay balance. Monetary amounts are millions of game dollars.
 export const rules = {
   openingCoins: 100, openingMoney: 150, cap: 150,
+  legendRecovery:17,
   emergencyFee:.25, coachFee:2, coachProfiles:['prospect','veteran','morale','crisis'],
   taxBands: [[15,1.5],[15,2.5],[15,4],[Infinity,6]],
   salaries: [[100,50],[95,40],[90,30],[85,20],[80,12],[70,7],[60,3],[50,1],[0,.5]],

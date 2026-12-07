@@ -1,5 +1,11 @@
 // Initial balance coefficients. Durations use simulation seconds; probabilities range from zero to one.
 export const matchBalance = {
+  legendaryScouting: {
+    openingGames: 34,
+    finalRegularIndex: 81,
+    towerEntry: .75,
+    finalFloor: 15,
+  },
   rotation: {
     starterMinutes: 32,
     benchMinutes: 12,
@@ -43,6 +49,7 @@ export const matchBalance = {
     three: 0.352,
     shooterNeutral: 0.34,
     preference: 0.48,
+    scoutedCloseout: 0.10,
     fiveOut: 0.22,
     post: 0.19,
     spacingNeutral: 68,
@@ -83,6 +90,8 @@ export const matchBalance = {
     zone23Arc: 0.033,
     zone23Inside: -0.023,
     zone32Arc: -0.025,
+    scoutedArc: 0.067,
+    scoutedDrive: 0.02,
     zone32Inside: 0.023,
     doubleTarget: -0.04,
     doublePass: 0.018,

@@ -116,7 +116,7 @@ export function afterGame(p, s, minutes, won) {
     days = intervalDays(s),
     facility = s.buildings?.medical ?? 1;
   const load = minutes * (s.tactics?.defense === 'Full Court Press' ? 0.57 : 0.52);
-  const rest = (s.mode === 'career' ? 12 : 9) + facility * 0.4;
+  const rest = (s.mode === 'career' ? 12 : 9 + clamp((p.fatigue-50)/18,0,2.5)) + facility * 0.4;
   p.fatigue = clamp(Math.round(p.fatigue + load - rest), 0, 100);
   p.stress = clamp(
     (p.stress ?? 20) + (won ? -1 : 1) + (p.fatigue > 65 ? 3 : -1) + (h.kind ? 2 : 0),
@@ -164,9 +164,9 @@ export function afterGame(p, s, minutes, won) {
     );
   updateCondition(p);
 }
-export function recoverySession(p, s, days = 1) {
+export function recoverySession(p, s, days = 1, relief = 12) {
   treatment(p, s, days);
-  p.fatigue = Math.max(0, p.fatigue - 12);
+  p.fatigue = Math.max(0, p.fatigue - relief);
   p.stress = Math.max(0, (p.stress ?? 20) - 4);
   updateCondition(p);
 }

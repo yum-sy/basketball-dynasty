@@ -47,7 +47,8 @@ test('two distinct rotating offers persist; special tickets deliver the advertis
         const rows=preview(opponentOptions(s.reward,choice));
         assert(rows.length && rows.every(r=>filters.every(f=>f.matches(r.player))));
         assert(filters.every(f=>f.matches(p)));
-      }else assert.equal(p.version,choice==='primeDraw'?'PRIME':'ROOKIE');
+      }else if(choice==='positionDraw')assert.equal(p.pos,s.reward.needPosition);
+      else assert.equal(p.version,choice==='primeDraw'?'PRIME':'ROOKIE');
       assert.equal(p.team,s.reward.team);
       if(s.reward.won)assert.equal(p.year,s.reward.year);
     }
@@ -106,4 +107,109 @@ test('the injury reward only treats an injured player and selects one by default
   const healed=command(s,'reward',{choice:'heal'});
   assert.equal(healed.roster[4].injury,0);
   assert.equal(healed.reward,null);
+});
+
+test('team practice and recruit exchange give developed players less growth', async()=>{
+  const {createGame,command}=await import('../src/game.js');
+  const state=createGame('legendary','ATL',731);
+  const [prospect,star]=state.roster;
+  for(const [p,rating] of [[prospect,65],[star,95]]){
+    p.potential=100;
+    p.attributes=Object.fromEntries(Object.keys(p.attributes).map(key=>[key,key==='potential'?100:rating]));
+    p.baseAttributes={...p.attributes};p.baseOvr=p.ovr=rating;
+  }
+  state.reward={won:true,offers:['teamPractice']};
+  const practice=command(state,'reward',{choice:'teamPractice'});
+  assert(practice.roster[0].growth>practice.roster[1].growth);
+  assert(practice.roster[1].growth>0);
+  state.pending=[state.roster[2]];
+  const exchange=id=>command(state,'sign',{action:'exchange',targetId:id}).roster.find(p=>p.id===id).growth;
+  assert(exchange(prospect.id)>exchange(star.id));
+  assert(exchange(star.id)>0);
+});
+
+test('specialist rewards train each skill at its own rate and retain the same final reward on inheritance',async()=>{
+  const {createGame,command,inheritancePreview}=await import('../src/game.js');
+  const s=createGame('legendary','ATL',41),p=s.roster[0];
+  p.potential=100;
+  Object.assign(p.attributes,{threePoint:95,midrange:75,freeThrow:100});
+  p.baseAttributes={...p.attributes};
+  s.phase='ended';s.reason='towerLoss';
+  s.reward={won:false,offers:['growth'],category:'shooting'};
+  const next=command(s,'reward',{choice:'growth',id:p.id});
+  const gains=next.finalTraining.gains;
+  assert.equal(gains.midrange,3);
+  assert(Math.abs(gains.threePoint-.6)<1e-8);
+  assert.equal(gains.freeThrow,0);
+  const preview=inheritancePreview(next,p.id).player;
+  assert.deepEqual([preview.attributes.midrange,preview.attributes.threePoint,preview.attributes.freeThrow],[78,96,100]);
+  const legacy={...next,finalTraining:{id:p.id,category:'shooting',amount:1}};
+  assert.equal(inheritancePreview(legacy,p.id).player.attributes.midrange,76);
+});
+
+test('starting Legendary players display their weighted ability before the first reward',async()=>{
+  const {createGame}=await import('../src/game.js');
+  const {overall}=await import('../src/data.js');
+  for(const p of createGame('legendary','ATL',41).roster){
+    assert.equal(p.ovr,overall(p.attributes,p.pos));
+    assert.equal(p.baseOvr,p.ovr);
+  }
+});
+
+test('team recovery lowers fatigue and derives condition from remaining fatigue and stress',async()=>{
+  const {createGame,command,rules}=await import('../src/game.js');
+  const s=createGame('legendary','ATL',21);
+  s.reward={offers:['recover'],won:false};
+  const p=s.roster[0];p.fatigue=64;p.stress=40;p.condition=55;
+  const recovered=command(s,'reward',{choice:'recover'}).roster[0];
+  assert.equal(recovered.fatigue,64-rules.legendRecovery);
+  assert.equal(recovered.condition,Math.round(100-recovered.fatigue*.52-(recovered.stress-25)*.11));
+  assert.equal(recovered.ovr,p.ovr);
+});
+
+test('prospect camp targets developing young teammates and obeys their personal skill limits',async()=>{
+  const {createGame,command}=await import('../src/game.js');
+  const {naturalAttributeCeiling}=await import('../src/training-caps.js');
+  const {exportSave,importSave}=await import('../src/storage.js');
+  const outcomes=new Set();
+  for(let seed=0;seed<100 && outcomes.size<2;seed++){
+    const s=command(createGame('legendary','ATL',seed),'skip');
+    if(!s.reward.offers.includes('prospectCamp'))continue;
+    const {prospectIds,won}=s.reward;
+    assert(prospectIds.length>0 && prospectIds.length<=2);
+    const next=command(importSave(exportSave(s)),'reward',{choice:'prospectCamp'});
+    for(const p of next.roster){
+      const before=s.roster.find(old=>old.id===p.id);
+      if(!prospectIds.includes(p.id)){assert.deepEqual(p,before);continue;}
+      assert(p.age<=25);
+      const gains=Object.entries(p.attributes).filter(([key])=>key!=='potential');
+      assert(gains.some(([key,value])=>value>before.attributes[key]));
+      for(const [key,value] of gains)assert(value<=naturalAttributeCeiling(p,key) && value<=100);
+    }
+    outcomes.add(won);
+  }
+  assert.equal(outcomes.size,2);
+});
+
+test('late rotation tickets only advertise reachable, unowned upgrades and keep the opponent scope',async()=>{
+  const {createGame,command}=await import('../src/game.js');
+  const {exportSave,importSave}=await import('../src/storage.js');
+  const seen=new Set();
+  for(let seed=0;seed<150 && seen.size<2;seed++){
+    const start=createGame('legendary','BOS',seed);
+    start.games=44;
+    const s=command(start,'skip');
+    if(!s.reward.offers.includes('upgradeDraw'))continue;
+    const r=s.reward;
+    assert.equal(r.upgradeMin,s.roster.map(p=>p.ovr).sort((a,b)=>b-a)[7]+1);
+    const rows=preview(opponentOptions(r,'upgradeDraw'));
+    assert(new Set(rows.map(row=>row.player.identityId)).size>=3);
+    assert(rows.every(({player:p})=>p.team===r.team && (!r.won || p.year===r.year) &&
+      p.ovr>=r.upgradeMin && !s.roster.some(owned=>owned.identityId===p.identityId)));
+    assert(Math.abs(rows.reduce((sum,row)=>sum+row.probability,0)-1)<1e-9);
+    const next=command(importSave(exportSave(s)),'reward',{choice:'upgradeDraw'});
+    assert(rows.some(row=>row.player.id===next.pending[0].id));
+    seen.add(r.won);
+  }
+  assert.equal(seen.size,2);
 });

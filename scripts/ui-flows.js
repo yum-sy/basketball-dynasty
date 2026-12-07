@@ -54,6 +54,7 @@ try {
   await page.setViewportSize(startingViewport);
 
   await click("enterClub");
+  await click("finishStory");
   await click("choose", "[data-mode=career]");
   await click("start");
   await nav("gacha");

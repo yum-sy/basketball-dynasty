@@ -55,6 +55,7 @@ try {
   await page.locator(".hero").waitFor();
   assert.equal(await page.locator("html").getAttribute("lang"),"ko");
   await page.locator(".entryGate").click();
+  await page.locator('[data-act="finishStory"]').click();
   await settings();
   await language("en");
   assert.deepEqual(await page.locator(".language-switch label span").allTextContents(),["Korean","English"]);
@@ -68,6 +69,7 @@ try {
   await audit("reloaded title");
   for (const mode of ["career","legendary"]) {
     await page.locator(".entryGate").click();
+    await page.locator('[data-act="finishStory"]').click();
     await act("choose",`[data-mode=${mode}]`);
     await audit("setup "+mode);
     await act("start");
@@ -203,15 +205,36 @@ try {
   await page.reload();
   await page.locator('.rewardCard').first().waitFor();
   await audit("tower floor reward");
+  const exchangeRecruit=async()=>{
+    const action=page.locator('[data-act="chooseRecruitTarget"][data-choice="exchange"]');
+    await action.waitFor();
+    assert.equal(await page.locator('[data-choice="pass"]').count(),0);
+    await action.click();
+    const before=JSON.parse(await saved("legendary"));
+    const target=before.roster.find(p=>p.potential>p.ovr+2);
+    assert(target,"exchange fixture needs a player with room to develop");
+    await page.locator(".recruitTarget select").selectOption(target.id);
+    await act("sign",'[data-choice="exchange"]');
+    await page.waitForURL("**/#legendary/home");
+    const after=JSON.parse(await saved("legendary"));
+    assert.equal(after.pending.length,0);
+    assert.deepEqual(after.roster.map(p=>p.id),before.roster.map(p=>p.id));
+    assert(after.roster.find(p=>p.id===target.id).growth>target.growth);
+  };
   await act("reward","[data-choice=draw]");
-  await act("sign","[data-choice=pass]");
+  await exchangeRecruit();
   await page.locator('[data-act=openmatch]').waitFor();
   await audit("tower training reward");
   await act("openmatch");
   await act("skip");
   await act("reward","[data-choice=draw]");
-  await act("sign","[data-choice=pass]");
+  await page.locator('[data-act="chooseRecruitTarget"][data-choice="sign"]').waitFor();
+  assert.equal(await page.locator('[data-choice="pass"]').count(),0);
+  const recruit=JSON.parse(await saved("legendary")).pending[0];
+  await act("chooseRecruitTarget",'[data-choice="sign"]');
+  await act("sign",'[data-choice="sign"]');
   await page.locator("#inheritId").waitFor();
+  assert(JSON.parse(await saved("legendary")).roster.some(p=>p.id===recruit.id));
   await page.selectOption("#inheritId",{index:1});
   await audit("tower inheritance preview");
 

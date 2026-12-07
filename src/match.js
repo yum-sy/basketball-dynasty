@@ -1,8 +1,8 @@
-import {rosterAssignments,roleMinutes} from './roster-plan.js';
+import {autoAssignments,rosterAssignments,roleMinutes} from './roster-plan.js';
 import { available, fitness } from './health.js';
 import { healthBalance } from '../data/health-balance.js';
 import { matchBalance } from '../data/match-balance.js';
-import { intervalAdjustment } from './ai.js';
+import { scoutingDepth, intervalAdjustment, scoutedGuard } from './ai.js';
 import { clamp, positions, random, rules } from './rules.js';
 const {
   rotation: rotationWeights,
@@ -73,11 +73,24 @@ export function openMatch(s, opponents) {
       if(player)player.rotationSlot=slot;
     }
   }
+  const depth = scoutingDepth(s);
+  // Read the seed without consuming a roll. A small change in preparation
+  // changes the fraction of prepared opponents instead of rerolling every game.
+  const preparation = (Math.imul(s.rng, 2654435761) >>> 0) / 4294967296;
+  if (preparation < depth) {
+    const plan=autoAssignments({roster:sides[1],tactics:s.aiTactics},'tactical');
+    for(const [slot,id] of Object.entries(plan)){
+      const player=sides[1].find(p=>p.id===id);
+      player.rotationSlot=slot;
+      if(slot.startsWith('starter-'))player.minutes=36;
+    }
+  }
   const box = sides.map((side) =>
     Object.fromEntries(side.map((p) => [p.id, { id: p.id, name: p.name, ...blankStats() }])),
   );
   const jump = random(s) < 0.5 ? 0 : 1;
   return {
+    ...(depth > 0 ? {preparation} : {}),
     possessions: [0, 0],
     quarter: 1,
     clock: rules.quarter,
@@ -202,6 +215,11 @@ function finishPeriod(s, m) {
 export function possession(s, m) {
   if (m.done) return;
   if (m.dead) {
+    if (m.quarter <= 4 && m.clock <= rules.quarter/2 && m.scoutedQuarter !== m.quarter && scoutingDepth(s)>0) {
+      m.scoutedQuarter=m.quarter;
+      const readiness=((m.preparation ?? 0) + m.quarter * .61803398875) % 1;
+      if (readiness < scoutingDepth(s)) intervalAdjustment(s,m);
+    }
     m.active = [rotation(m, 0), rotation(m, 1)];
     m.starters ??= m.active.map((ids) => [...ids]);
   }
@@ -214,7 +232,8 @@ export function possession(s, m) {
   const defense = (d === 0 ? s.tactics : s.aiTactics).defense;
   const p = scorer(s, atk, tactics.offense, tactics.focusId);
   const guard =
-    def.find((other) => d === 0 && other.id === s.tactics.matchups?.[p.id]) ?? def[atk.indexOf(p)];
+    (d===1 && s.aiTactics.primaryThreat?scoutedGuard(def,atk,atk.indexOf(p),s.aiTactics.primaryThreat):
+      def.find((other) => d === 0 && other.id === s.tactics.matchups?.[p.id])) ?? def[atk.indexOf(p)];
   const b = m.box[k][p.id],
     g = m.box[d][guard.id];
   const elapsed = Math.min(
@@ -283,7 +302,8 @@ export function possession(s, m) {
         (tactics.offense === 'Five Out' ? selection.fiveOut : 0) +
         (tactics.offense === 'Post Up' ? -selection.post : 0) +
         (spacing - selection.spacingNeutral) * selection.spacing +
-        (tactics.outside ?? 0) * selection.outside,
+        (tactics.outside ?? 0) * selection.outside -
+        (d===1 && s.aiTactics.closeOut && defense==='3-2 Zone'?selection.scoutedCloseout:0),
       selection.threeMin,
       selection.threeMax,
     );
@@ -338,7 +358,11 @@ export function possession(s, m) {
               : 'midrange',
       );
       const stop = skill(guard, rim ? 'interiorDefense' : 'perimeterDefense');
-      const interaction =
+      const hardCloseout=d===1 && s.aiTactics.closeOut && defense==='3-2 Zone';
+      const coverage=hardCloseout?(three?
+        -clamp(skill(guard,'perimeterDefense')/100,0,1)*defenseAdjustments.scoutedArc:
+        rim?defenseAdjustments.scoutedDrive:0):0;
+      const interaction = coverage +
         (defense === 'Drop Coverage' && three ? defenseAdjustments.drop : 0) +
         (defense === '2-3 Zone'
           ? three
@@ -516,7 +540,8 @@ export function possession(s, m) {
   m.last = {
     quarter: m.quarter,
     clock: m.clock,
-    court: { active: m.active, offense: tactics.offense, defense, freeThrows, andOne, elapsed, shotClock: m.shotClock },
+    court: { active: m.active, offense: tactics.offense, defense, freeThrows, andOne, elapsed, shotClock: m.shotClock,
+      ...(d===1 && s.aiTactics.closeOut && defense==='3-2 Zone'?{closeOut:true}:{}) },
     side: k,
     playerId: p.id,
     name: p.name,

@@ -1,15 +1,16 @@
 import {economy} from '../data/economy.js';
+import {normalizeLegendPlayer} from './legend-cap.js';
 import {legendaryPool} from './legend-rosters.js';
-import {applyTrainingGrowth} from './training-caps.js';
+import {applyTrainingGrowth,trainingRoom} from './training-caps.js';
 import {trainingSession} from './training.js';
 import {bookGame,closeAccounts,planClub} from './finance.js';
-import {afterGame,intervalDays,treatment,ageHealth,setAvailability} from './health.js';
+import {afterGame,intervalDays,treatment,recoverySession,ageHealth,setAvailability} from './health.js';
 import {recordMilestones,finishFranchiseSeason,onSigning,reviewClubMilestones} from './milestones.js';
 import {collectAwardGame,issueSeasonAwards,finalsAward} from './season-awards.js';
 import {issueEvent,resolveEvent} from './events.js';
 import {specialOptions,updateSpecial} from './special.js';
 import {profileName,players,teams,draw,drawCost,opponentOptions,rollRecruitFilters,overall} from './data.js';
-import {advanceBracket,assemble,beginPlayoffs,finishRound,generated,grant,poolFor,ranking,seedLeague,setOpponent,snapshot} from './league.js';
+import {advanceBracket,assemble,beginPlayoffs,finishRound,generated,grant,openingLegendRoster,poolFor,ranking,seedLeague,setOpponent,snapshot} from './league.js';
 import {rotationSlots,rosterAssignments,autoAssignments,setRosterPlan} from './roster-plan.js';
 import {coachPlan} from './ai.js';
 import {openMatch,possession,prepareInstruction} from './match.js';
@@ -24,12 +25,20 @@ function refresh(p,mode){
   const base=p.baseAttributes??p.attributes??{};
   p.baseAttributes=base;
   p.attributes=Object.fromEntries(Object.entries(base).map(([key,val])=>[key,key==='potential'?val:
-    clamp(Math.round((val+p.growth+(p.specialization?.[key]??0))*(1+rules.stars[p.stars])),1,mode==='career'?100:180)]));
+    clamp(Math.round((val+p.growth+(p.specialization?.[key]??0))*(1+rules.stars[p.stars])),1,100)]));
   const rating=Object.keys(base).length===25?overall(p.attributes,p.pos):Math.round((p.baseOvr+p.growth)*(1+rules.stars[p.stars]));
-  p.ovr=clamp(rating,1,mode==='career'?100:180);}
+  p.ovr=clamp(rating,1,100);
+  if(mode==='legendary')normalizeLegendPlayer(p);
+}
+function legendGain(amount,rating){
+  // Keep full rewards for developing players. The last ten rating points take longer.
+  return amount*clamp((100-rating)/25,0,1);
+}
 function develop(p,amount,mode){
   if(mode==='career' && amount>=0){applyTrainingGrowth(p,[],amount,refresh,mode);return;}
-  p.growth+=amount;refresh(p,mode);
+  const gain=mode==='legendary' && amount>0?legendGain(amount,p.ovr):amount;
+  p.growth+=gain;refresh(p,mode);
+  return gain;
 }
 export function previewTraining(s,options){
   return trainingSession({...s,roster:structuredClone(s.roster)},options,refresh,true);
@@ -55,22 +64,14 @@ function achievement(s,id,coins){
 export function createGame(mode='career',team=teams[0],seed=Math.floor(Math.random()*4294967296),difficulty='Normal'){
   return initializeGame(mode,team,seed,difficulty,0,null);
 }
-function initializeGame(mode,team,seed,difficulty,serial,carry){
+function initializeGame(mode,team,seed,difficulty,serial,carry,previous){
   check(['career','legendary'].includes(mode)&&teams.includes(team),'게임 모드 또는 구단을 확인하세요.');
   const s={version:1,mode,team,season:2020,rng:seed>>>0,serial,phase:'regular',roster:[],match:null,lastMatch:null,
     history:[],seasons:[],records:{},seasonRecords:{},hallOfFame:[],retired:[],achievements:[],news:[],event:null,reward:null,pending:[],
     floor:0,trainingDay:0,tactics:{offense:'Pick and Roll',defense:'Man to Man'},aiTactics:{offense:'Motion Offense',defense:'Man to Man'}};
   if(mode==='career')Object.assign(s,{difficulty,coins:rules.openingCoins,money:rules.openingMoney,facility:1,staff:1,
     buildings:{stadium:1,training:1,medical:1},coaches:{head:1,offense:1,defense:1},fans:35,crisisDay:null,positiveDays:0,day:0});
-  else{
-    const roles=assemble(s,team).map(p=>p.pos);
-    if(carry){
-      const slot=roles.indexOf(carry.pos);
-      [roles[0],roles[slot]]=[roles[slot],roles[0]];
-    }
-    const ratings=[77,69,68,68,67,63,62,61,60,56,55,54];
-    s.roster=roles.map((pos,i)=>i===0 && carry?carry:generated(s,pos,ratings[i]));
-  }
+  else s.roster=openingLegendRoster(s,carry,previous);
   seedLeague(s);setOpponent(s);return s;
 }
 function emergency(s,pos){
@@ -230,7 +231,7 @@ function sign(s,o){
     }
   }else if(action==='exchange'){
     check(s.mode==='legendary','레전더리 시즌에서만 교환할 수 있습니다.');
-    const value=rules.exchange.find(([min])=>p.ovr>=min)[1];develop(findPlayer(s,o.targetId??s.roster[0]?.id),value*.35,s.mode);
+    const value=rules.exchange.find(([min])=>p.ovr>=min)[1];develop(findPlayer(s,o.targetId??s.roster[0]?.id),value*.18,s.mode);
   }else check(action==='pass','선택을 확인하세요.');
   s.pending.splice(index,1);
 }
@@ -238,12 +239,44 @@ function matchReward(s,won,team){
   const fields=["general","shooting","scoring","playmaking","defense","physical"];
   const category=fields[Math.floor(random(s)*fields.length)];
   const reward={won,team,year:s.opponentYear,round:s.games,tower:s.phase!=="regular",category};
-  const candidates=[["growth",4],["tactics",3],["filterDraw",3]];
-  if(s.phase!=="ended"){
-    candidates.push(["recover",4],["teamPractice",3]);
-    if(s.roster.some(p=>p.injury>0))candidates.push(["heal",3]);
-  }
+  const late=reward.tower || s.games>=45;
+  const early=!reward.tower && s.games<=24;
   const pool=legendaryPool(team).filter(p=>!won || p.year===reward.year);
+  const injured=s.roster.filter(p=>p.injury>0).length;
+  const tired=s.roster.filter(p=>p.fatigue>=45).length;
+  const candidates=[["growth",early?6:4],["tactics",3],["filterDraw",3]];
+  if(s.phase!=="ended"){
+    if(tired || injured || s.roster.some(p=>p.fatigue>0))candidates.push(["recover",tired>=3?7:2]);
+    candidates.push(["teamPractice",3]);
+    if(injured)candidates.push(["heal",injured>=2?7:4]);
+    const prospects=s.roster.filter(p=>p.age<=25).map(p=>({id:p.id,room:trainingRoom(p)}))
+      .filter(p=>p.room>=1).sort((a,b)=>b.room-a.room).slice(0,2);
+    if(prospects.length){
+      reward.prospectIds=prospects.map(p=>p.id);
+      candidates.push(["prospectCamp",early?7:3]);
+    }
+  }
+  const rotation=[...s.roster].sort((a,b)=>b.ovr-a.ovr);
+  const need=positions.map(pos=>{
+    const depth=rotation.filter(p=>p.pos===pos && p.injury===0);
+    return {pos,score:(depth[0]?.ovr??0)*.75+(depth[1]?.ovr??0)*.25};
+  }).filter(row=>pool.some(p=>p.pos===row.pos)).sort((a,b)=>a.score-b.score)[0];
+  if(need){
+    reward.needPosition=need.pos;
+    candidates.push(["positionDraw",late?4:2]);
+  }
+  const eighth=rotation[7];
+  if(late && eighth){
+    const owned=new Set(rotation.map(p=>p.identityId));
+    const minimum=Math.floor(eighth.ovr)+1;
+    const upgrades=pool.filter(p=>p.ovr>=minimum && !owned.has(p.identityId));
+    // Keep the ticket a draw even for very narrow historical rosters.
+    if(new Set(upgrades.map(p=>p.identityId)).size>=3){
+      reward.upgradeMin=minimum;
+      reward.excludedIdentities=[...owned];
+      candidates.push(["upgradeDraw",4]);
+    }
+  }
   for(const [choice,version] of [["primeDraw","PRIME"],["rookieDraw","ROOKIE"]]){
     if(pool.some(p=>p.version===version))candidates.push([choice,1]);
   }
@@ -252,6 +285,12 @@ function matchReward(s,won,team){
     let roll=random(s)*candidates.reduce((sum,[,weight])=>sum+weight,0);
     const i=candidates.findIndex(([,weight])=>(roll-=weight)<0);
     reward.offers.push(candidates.splice(i,1)[0][0]);
+  }
+  if(!reward.offers.includes('prospectCamp'))delete reward.prospectIds;
+  if(!reward.offers.includes('positionDraw'))delete reward.needPosition;
+  if(!reward.offers.includes('upgradeDraw')){
+    delete reward.upgradeMin;
+    delete reward.excludedIdentities;
   }
   if(reward.offers.includes("filterDraw"))reward.ticketFilters=rollRecruitFilters(reward,()=>random(s));
   return reward;
@@ -266,27 +305,35 @@ export function rewardTraining(r){
 function chooseReward(s,o){
   const reward=s.reward;check(reward,'선택할 보상이 없습니다.');
   check(['draw',...rewardOffers(reward)].includes(o.choice),'보상 종류를 확인하세요.');
-  if(['draw','primeDraw','rookieDraw','filterDraw'].includes(o.choice)){
+  if(['draw','primeDraw','rookieDraw','filterDraw','positionDraw','upgradeDraw'].includes(o.choice)){
     s.pending=draw(opponentOptions(reward,o.choice),1,()=>random(s));
   }else if(o.choice==='growth'){
     const target=findPlayer(s,o.id??s.roster[0]?.id);
     const {category,amount}=rewardTraining(reward);
-    if(category==='general')develop(target,amount,s.mode);
-    else{
+    if(category==='general'){
+      const gain=develop(target,amount,s.mode);
+      if(s.phase==='ended' && !reward.won)s.finalTraining={id:target.id,category,amount:gain};
+    }else{
       target.specialization??={};
-      for(const key of rules.training[category])target.specialization[key]=(target.specialization[key]??0)+amount;
+      const gains={};
+      for(const key of rules.training[category]){
+        gains[key]=legendGain(amount,target.attributes[key]??target.ovr);
+        target.specialization[key]=(target.specialization[key]??0)+gains[key];
+      }
       refresh(target,s.mode);
+      if(s.phase==='ended' && !reward.won)s.finalTraining={id:target.id,category,gains};
     }
-    if(s.phase==='ended' && !reward.won)s.finalTraining={id:target.id,category,amount};
+  }else if(o.choice==='prospectCamp'){
+    for(const id of reward.prospectIds)develop(findPlayer(s,id),reward.won?2:1,s.mode);
   }else if(o.choice==='teamPractice'){
-    for(const p of s.roster)develop(p,1,s.mode);
+    for(const p of s.roster)develop(p,.8,s.mode);
   }else if(o.choice==='tactics')s.towerCoachBonus=.026;
   else if(o.choice==='heal'){
     const target=findPlayer(s,o.id??s.roster.find(p=>p.injury>0)?.id);
     check(target.injury>0,'부상 중인 선수를 선택하세요.');
     treatment(target,s,Infinity);target.fatigue=0;target.condition=100;
   }
-  else if(o.choice==='recover')for(const p of s.roster){p.fatigue=Math.max(0,p.fatigue-36);treatment(p,s,3*intervalDays(s));p.condition=Math.min(100,(p.condition??75)+15);}
+  else if(o.choice==='recover')for(const p of s.roster)recoverySession(p,s,3*intervalDays(s),rules.legendRecovery);
   else throw new Error('보상 종류를 확인하세요.');
   s.reward=null;
   if(s.games===82&&s.phase==='regular'){
@@ -380,9 +427,14 @@ export function inheritancePreview(s,id){
     player.specialization=Object.fromEntries(Object.entries(player.specialization).map(([k,v])=>[k,clear?v*.95:0]));
   }
   if(!clear && s.finalTraining?.id===id){
-    const {category,amount}=s.finalTraining;
+    const {category,amount,gains}=s.finalTraining;
     if(category==='general')player.growth+=amount;
-    else for(const key of rules.training[category])player.specialization[key]+=amount;
+    else{
+      player.specialization??={};
+      for(const key of rules.training[category]){
+        player.specialization[key]=(player.specialization[key]??0)+(gains?.[key]??amount??0);
+      }
+    }
   }
   refresh(player,s.mode);ageHealth(player,s,365*(clear?7:2));player.condition=100;player.trainedAt=-1;
   return {age:player.age,ovr:player.ovr,stars:player.stars,passive:player.passive??null,retirementRisk:retirementRisk(player),player};
@@ -394,7 +446,7 @@ function inherit(s,id){
     const preview=inheritancePreview(s,id);
     carry=random(s)<preview.retirementRisk?null:preview.player;
   }
-  const next=initializeGame('legendary',s.team,s.rng,undefined,s.serial,carry);
+  const next=initializeGame('legendary',s.team,s.rng,undefined,s.serial,carry,s.roster);
   if(carry)next.medicalDay=(s.medicalDay??0)+365*(s.reason==='clear'?7:2);
   next.towerCoachBonus=s.towerCoachBonus??0;
   const result={result:s.reason,wins:s.wins,losses:s.losses,floor:s.floor};

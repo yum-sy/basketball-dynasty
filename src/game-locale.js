@@ -1,6 +1,7 @@
 // Display-only translations. Saves, RNG, historical records and internal IDs stay canonical.
 import {teams} from '../data/balance.js';
 import {clubNames} from '../data/original-names.js';
+import historicalReadings from '../data/player-readings-ko.json' with {type:'json'};
 import { attrNames, cities, modeName, phaseName, screens, tacticLabels, versionName } from './ko.js';
 
 const dictionaries = { ko: new Map(), en: new Map() };
@@ -206,8 +207,7 @@ for (const [ko,en] of Object.entries(messages)) {
   if (!dictionaries.ko.has(en)) dictionaries.ko.set(en,ko);
 }
 
-// Only names belonging to the two original name generators are transcribed. An
-// unrecognized historical name keeps the source spelling supplied by the archive.
+// Generated rookies and authored franchise names also appear in old save logs.
 const koreanSurnames = {
   강:'Kang',고:'Ko',권:'Kwon',김:'Kim',도:'Do',문:'Moon',박:'Park',서:'Seo',신:'Shin',안:'Ahn',
   오:'Oh',유:'Yoo',이:'Lee',임:'Lim',전:'Jeon',정:'Jeong',조:'Cho',차:'Cha',최:'Choi',한:'Han'
@@ -254,8 +254,22 @@ for (const [teamIndex,team] of teams.entries()){
   }
 }
 
+// Keep the stored source spelling as the lookup key, including archive variants.
+// Search accepts plain Latin letters even when a player's name has diacritics.
+const searchSpelling=s=>s.normalize('NFKD').replace(/\p{M}/gu,'').normalize('NFC').replaceAll('’',"'").replaceAll('ł','l').replaceAll('Ł','L').replaceAll('ø','o').replaceAll('đ','d').toLowerCase();
+for(const [canonical,ko] of Object.entries(historicalReadings)){
+  const en=canonical.replaceAll('ё','e');
+  generatedNames.ko.set(canonical,ko);
+  generatedNames.ko.set(en,ko);
+  if(en!==canonical)generatedNames.en.set(canonical,en);
+  // Render from canonical save fields. Retain authored spellings when the
+  // Korean name is shared by a fictional player or two real namesakes.
+  if(!generatedNames.en.has(ko))generatedNames.en.set(ko,en);
+  searchNames.set(canonical,searchSpelling(en+' '+ko));
+}
+
 export function playerNameMatches(name,query){
-  const needle=query.trim().toLowerCase();
+  const needle=searchSpelling(query.trim());
   if(!needle)return true;
   const labels=searchNames.get(name);
   if(labels)return labels.includes(needle);
@@ -332,13 +346,14 @@ for(const pos of ['PG','SG','SF','PF','C']){
   embeddedNames.en.set('임시 '+pos,'Reserve '+pos);
   embeddedNames.ko.set('Reserve '+pos,'임시 '+pos);
 }
-function namesMatcher(entries){
+function namesMatcher(entries,lang){
   const literal=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
   const names=[...entries.keys()].sort((a,b)=>b.length-a.length).map(literal);
   // The prefix is captured instead of using lookbehind for older WebKit clients.
-  return new RegExp('(^|[^\\p{L}\\p{N}_-])('+names.join('|')+')(?=$|[^\\p{L}\\p{N}_-])','gu');
+  const particle=lang==='ko'?'|(?:은|는|이|가|을|를|의|에게|와|과|로|으로|에서)(?=$|[^\\p{L}\\p{N}_-])':'';
+  return new RegExp('(^|[^\\p{L}\\p{N}_-])('+names.join('|')+')(?=$|[^\\p{L}\\p{N}_-]'+particle+')','gu');
 }
-const embeddedPatterns={ko:namesMatcher(embeddedNames.ko),en:namesMatcher(embeddedNames.en)};
+const embeddedPatterns={ko:namesMatcher(embeddedNames.ko,'ko'),en:namesMatcher(embeddedNames.en,'en')};
 
 /** Localize known player and city names inside already-formatted captions and announcements. */
 export function translateNamesInText(text,lang='ko'){

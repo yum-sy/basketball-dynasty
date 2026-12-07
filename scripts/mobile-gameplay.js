@@ -22,6 +22,7 @@ try {
     };
     await page.goto(server.resolvedUrls.local[0]);
     await page.locator(".entryGate").click();
+    await page.locator('[data-act="finishStory"]').click();
     if (lang === "en") {
       await page.locator("#settings").click();
       await page.locator('[name=language][value=en]').check();

@@ -39,6 +39,7 @@ try {
   await page.locator(".entryArt img").evaluate(img=>img.decode());
   assert.equal(await page.locator("button:visible").count(),1);
   await page.locator(".entryGate").click();
+  await page.locator('[data-act="finishStory"]').click();
   await act("choose").click();
   await act("start").click();
   await page.locator(".office").waitFor();

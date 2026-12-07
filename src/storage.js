@@ -1,5 +1,6 @@
 // @ts-check
 import {profileName,teams} from './data.js';
+import {normalizeLegendPlayer} from './legend-cap.js';
 const schemaVersion = 1;
 const gameId = 'basketball-dynasty';
 const dbName = profileName === 'original' ? gameId : gameId+'-'+profileName;
@@ -56,6 +57,19 @@ function validate(input) {
   return state;
 }
 
+// Both imported files and IndexedDB slots pass through this load-only migration.
+/** @param {unknown} input */
+function restore(input){
+  const state=validate(input);
+  if(state.mode==='legendary'){
+    for(const p of [...state.roster,...state.pending])normalizeLegendPlayer(p);
+    for(const match of [state.match,state.lastMatch]){
+      if(match)for(const side of match.sides)for(const p of side)normalizeLegendPlayer(p);
+    }
+  }
+  return state;
+}
+
 /** @param {string} text */
 function checksum(text) {
   let value = 2166136261;
@@ -74,10 +88,10 @@ export function importSave(text) {
   const file = JSON.parse(text);
   if (file?.game !== gameId) throw Error('Basketball Dynasty 세이브 파일을 선택해 주세요.');
   if ((file.profile ?? 'original') !== profileName) throw Error('데이터 프로필이 다른 세이브입니다.');
-  if (file.schemaVersion === 0 && file.state) return validate(file.state);
+  if (file.schemaVersion === 0 && file.state) return restore(file.state);
   if (file.schemaVersion !== schemaVersion) throw Error('지원하지 않는 세이브 버전입니다.');
   if (typeof file.data !== 'string' || checksum(file.data) !== file.checksum) throw Error('세이브 무결성 검사에 실패했습니다.');
-  return validate(JSON.parse(file.data));
+  return restore(JSON.parse(file.data));
 }
 
 function database() {

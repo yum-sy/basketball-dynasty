@@ -7,7 +7,7 @@ export const trainingPotential=p=>clamp(Math.round(p.potential??p.attributes?.po
 const starFactor=p=>1+(rules.stars[p.stars]??0);
 const skillKeys=p=>Object.keys(p.baseAttributes??p.attributes??{}).filter(key=>key!=='potential');
 
-export function attributeCeiling(p,key){
+export function naturalAttributeCeiling(p,key){
   if(key==='potential')return trainingPotential(p);
   const base=p.baseAttributes?.[key]??p.attributes?.[key];
   if(!Number.isFinite(base))return null;
@@ -15,9 +15,14 @@ export function attributeCeiling(p,key){
   const headroom=Math.max(0,trainingPotential(p)-initialOverall);
   const profile=clamp(1+(base-initialOverall)/80,.75,1.25);
   const naturalCeiling=Math.round((base+headroom*profile)*starFactor(p));
+  return clamp(naturalCeiling,1,100);
+}
+export function attributeCeiling(p,key){
+  const naturalCeiling=naturalAttributeCeiling(p,key);
+  if(naturalCeiling===null || key==='potential')return naturalCeiling;
   // Grandfather existing skills, including ratings earned before caps existed.
   const legacy=p.trainingCapFloor?.version===(p.sourceSeasonId??p.id)?p.trainingCapFloor?.skills[key]:0;
-  return Math.max(p.attributes?.[key]??base,legacy??0,Math.min(100,naturalCeiling));
+  return Math.max(p.attributes?.[key]??0,legacy??0,naturalCeiling);
 }
 export function trainingRoom(p,keys=[]){
   const overallRoom=Math.max(0,trainingPotential(p)-p.ovr);

@@ -86,3 +86,19 @@ test('captions localize embedded names and franchises while preserving unknown n
   assert.equal(translateNamesInText('role_BOS / h-ATL-23 / 홍길동','en'),'role_BOS / h-ATL-23 / 홍길동');
   assert.equal(translateNamesInText('Posted by 보스턴은행','en'),'Posted by 보스턴은행');
 });
+
+test('every historic roster identity is readable in both languages, including saved commentary',async()=>{
+  const {default:archive}=await import('../data/legend-rosters.json',{with:{type:'json'}});
+  const {localize}=await import('../src/i18n.js');
+  for(const [,name] of archive.names){
+    const ko=localize(name,'ko'),en=localize(name,'en');
+    assert.match(ko,/^[가-힣 ]+$/u,name);
+    assert.match(en,/^[\p{Script=Latin}\p{M}.' -]+$/u,name);
+    assert(localize(name+' · 야투 성공 +2','ko').startsWith(ko+' · '),name);
+  }
+  assert.equal(localize('Nikola Jokić의 패스','ko'),'니콜라 요키치의 패스');
+  assert.equal(localize('Monte Morris','ko'),'몬테 모리스');
+  assert.equal(localize('Jonas Valančiūnas','ko'),'요나스 발렌슈나스');
+  assert(playerNameMatches('Nikola Jokić','jokic'));
+  assert(playerNameMatches('Egor Dёmin','예고르'));
+});

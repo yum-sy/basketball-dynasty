@@ -30,6 +30,7 @@ try{
   await page.goto(origin);
   await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
   await page.locator(".entryGate").click();
+  await page.locator('[data-act="finishStory"]').click();
   await page.locator('[data-act="choose"][data-mode="legendary"]').click();
   await page.locator('[data-act="start"]').click();
   await page.locator('[data-act="openmatch"]').click();
@@ -49,6 +50,7 @@ try{
       }
     }
     await title.locator(".entryGate").click();
+    await title.locator('[data-act="finishStory"]').click();
     await title.locator("#checkUpdate").click();
     await title.locator("#toast").filter({hasText:/최신|up to date/i}).waitFor();
     release=next;

@@ -115,12 +115,19 @@ test('legendary training offers survive reload and apply their stated award once
   const categories=['general','shooting'];
   for(const won of [false,true])for(const category of categories){
     const s={...restored,reward:{...restored.reward,won,category,offers:['growth','recover']}};
-    const p=s.roster[0];
+    const p=s.roster[0];p.potential=100;
     assert.throws(()=>command(s,'reward',{choice:'tactics'}));
     const next=command(s,'reward',{choice:'growth',id:p.id});
     const amount=(category==='general'?1:3)*(won?2:1);
-    assert.equal(next.roster[0].attributes.threePoint,p.attributes.threePoint+amount);
-    assert.equal(next.roster[0].attributes.strength,p.attributes.strength+(category==='general'?amount:0));
+    const rating=category==='general'?p.ovr:p.attributes.threePoint;
+    const gain=amount*Math.min(1,(100-rating)/25);
+    const after=next.roster[0];
+    if(category==='general')assert.equal(after.growth,p.growth+gain);
+    else{
+      assert.equal(after.specialization.threePoint,(p.specialization?.threePoint??0)+gain);
+      assert.equal(after.attributes.strength,p.attributes.strength);
+    }
+    assert(after.attributes.threePoint>=p.attributes.threePoint);
     assert.throws(()=>command(next,'reward',{choice:'growth'}));
   }
 });
