@@ -105,6 +105,7 @@ for (const entry of domainTerms) term(...entry);
 
 const messages = {
   '선수를 선택하세요.':'Select a player.',
+  '성장 여유가 있는 선수를 선택하세요.':'Choose a player with room to develop.',
   '커리어 전용 기능입니다.':'This feature is available in Career Mode.',
   '게임 모드 또는 구단을 확인하세요.':'Select a valid game mode and franchise.',
   '선수단이 가득 찼습니다.':'The roster is full.',

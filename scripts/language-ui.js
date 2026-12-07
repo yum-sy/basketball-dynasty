@@ -71,6 +71,12 @@ try {
     await page.locator(".entryGate").click();
     await page.locator('[data-act="finishStory"]').click();
     await act("choose",`[data-mode=${mode}]`);
+    if(mode==="career"){
+      assert.deepEqual(await page.locator("#difficulty option").evaluateAll(opts=>opts.map(o=>o.value)),["Easy","Normal","Hard","Legendary"]);
+      await page.selectOption("#difficulty","Hard");
+      assert.match(await page.locator("#difficultyNote").innerText(),/record/);
+      await page.selectOption("#difficulty","Normal");
+    }
     await audit("setup "+mode);
     await act("start");
     await page.locator("nav.tabs").waitFor();
@@ -190,13 +196,15 @@ try {
   }
   // Start at the last two tower floors to cover all choices and inheritance.
   const tower=await page.evaluate(async()=>{
-    const {createGame,command}=await import("/src/game.js");
+    const {createGame,command,rewardExchangeTargets}=await import("/src/game.js");
     const {save}=await import("/src/storage.js");
     for(let seed=1;seed<=100;seed++){
       let s=createGame("legendary","BOS",seed);
       s.games=82;s.phase="tower";s.floor=14;
       s=command(s,"skip");
-      if(s.floor===15 && s.phase==="tower" && s.reward){await save(s);return true;}
+      if(s.floor!==15 || s.phase!=="tower" || !s.reward)continue;
+      const offer=command(s,"reward",{choice:"draw"});
+      if(rewardExchangeTargets(offer,offer.pending[0]).length){await save(s);return true;}
     }
     return false;
   });
@@ -211,15 +219,34 @@ try {
     assert.equal(await page.locator('[data-choice="pass"]').count(),0);
     await action.click();
     const before=JSON.parse(await saved("legendary"));
-    const target=before.roster.find(p=>p.potential>p.ovr+2);
+    const learnerId=await page.locator(".recruitTarget select option").last().getAttribute("value");
+    const target=before.roster.find(p=>p.id===learnerId);
     assert(target,"exchange fixture needs a player with room to develop");
     await page.locator(".recruitTarget select").selectOption(target.id);
+    const expected=await page.evaluate(async id=>{
+      const {exchangePreview}=await import("/src/game.js");
+      const {load}=await import("/src/storage.js");
+      const state=await load("legendary");
+      return exchangePreview(state.pending[0],state.roster.find(p=>p.id===id));
+    },target.id);
+    const preview=page.locator("[data-transfer-preview] .transferStat");
+    assert(await preview.count()>0 && await preview.count()<=2);
+    assert.equal(await preview.count(),expected.length);
+    const priorViewport=page.viewportSize();
+    await page.setViewportSize({width:360,height:640});
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    const confirm=await page.locator('.recruitTarget [data-choice="exchange"]').boundingBox();
+    assert(confirm && confirm.y>=0 && confirm.y+confirm.height<=640,"Transfer confirmation must fit the phone viewport");
+    await page.setViewportSize(priorViewport);
+    await audit("skill transfer preview");
     await act("sign",'[data-choice="exchange"]');
     await page.waitForURL("**/#legendary/home");
     const after=JSON.parse(await saved("legendary"));
     assert.equal(after.pending.length,0);
     assert.deepEqual(after.roster.map(p=>p.id),before.roster.map(p=>p.id));
-    assert(after.roster.find(p=>p.id===target.id).growth>target.growth);
+    const learned=after.roster.find(p=>p.id===target.id);
+    assert.notDeepEqual(learned.specialization,target.specialization);
+    expected.forEach(({key,after})=>assert.equal(learned.attributes[key],after));
   };
   await act("reward","[data-choice=draw]");
   await exchangeRecruit();
@@ -229,7 +256,6 @@ try {
   await act("skip");
   await act("reward","[data-choice=draw]");
   await page.locator('[data-act="chooseRecruitTarget"][data-choice="sign"]').waitFor();
-  assert.equal(await page.locator('[data-choice="pass"]').count(),0);
   const recruit=JSON.parse(await saved("legendary")).pending[0];
   await act("chooseRecruitTarget",'[data-choice="sign"]');
   await act("sign",'[data-choice="sign"]');
@@ -307,6 +333,21 @@ try {
     await nav("club");
     await nav("achievements");
   }
+  await page.evaluate(async()=>{
+    const {createGame,command,rewardExchangeTargets}=await import("/src/game.js");
+    const {save}=await import("/src/storage.js");
+    const state=command(command(createGame("legendary","BOS",17),"skip"),"reward",{choice:"draw"});
+    if(rewardExchangeTargets(state).length)throw new Error("Expected a draw with no learner");
+    await save(state);
+  });
+  await page.goto(server.resolvedUrls.local[0]+"#legendary/gacha");
+  await page.reload();
+  await page.getByRole("button",{name:/Keep roster/}).waitFor();
+  await audit("no eligible learner");
+  const kept=JSON.parse(await saved("legendary")).roster;
+  await act("sign",'[data-choice="pass"]');
+  await page.waitForURL("**/#legendary/home");
+  assert.deepEqual(JSON.parse(await saved("legendary")).roster,kept);
   assert.deepEqual(errors,[]);
   assert.deepEqual([...failures],[],JSON.stringify([...failures],null,2));
   console.log(`Both languages verified across ${screened.length} screens, including settings persistence and game-save integrity.`);

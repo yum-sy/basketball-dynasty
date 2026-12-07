@@ -1,14 +1,16 @@
 import {matchBalance} from '../data/match-balance.js';
 import {clamp, positions, random, rules} from './rules.js';
 
-function attention(state) {
+export function coachingAttention(state) {
   if (state.mode === 'legendary') {
     const depth = scoutingDepth(state);
     if (state.phase === 'tower') return .74 + .21 * (state.floor - 1) / 14;
     return .55 + .19 * depth / matchBalance.legendaryScouting.towerEntry;
   }
-  if (state.difficulty === 'Dynamic') return clamp(.35 + (state.wins + 2) / (state.games + 4) * .55, .35, .90);
-  return {Easy: .18, Normal: .52, Hard: .82, Legendary: .96}[state.difficulty] ?? .52;
+  const levels=matchBalance.careerCoaching;
+  const level=levels[state.difficulty]??levels.Normal;
+  const form=((state.wins??0)+2)/((state.games??0)+4);
+  return clamp(level.attention+(level.response??0)*(form-.5),0,1);
 }
 const get = (player, key) => player.attributes?.[key] ?? player.ovr;
 const mean = (roster, key) => roster.reduce((total, p) => total + get(p, key), 0) / Math.max(1, roster.length);
@@ -84,7 +86,7 @@ export function scoutedGuard(defenders, attackers, index, threat) {
 export function coachPlan(state, roster, match) {
   const players = [...roster].sort((a, b) => b.ovr - a.ovr).slice(0, 8);
   const read = random(state);
-  const awareness = attention(state);
+  const awareness = coachingAttention(state);
   if (read > awareness) {
     return {offense: sample(state, rules.offense), defense: sample(state, rules.defense), automated: true};
   }
@@ -109,7 +111,7 @@ export function coachPlan(state, roster, match) {
 }
 
 export function intervalAdjustment(state, match) {
-  if (!state.aiTactics.automated || random(state) > attention(state)) return;
+  if (!state.aiTactics.automated || random(state) > coachingAttention(state)) return;
   state.aiTactics = coachPlan(state, match.sides[1],match);
   const deficit = match.score[0] - match.score[1];
   if (match.quarter < 4 || Math.abs(deficit) < 5) return;

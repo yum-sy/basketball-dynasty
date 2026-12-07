@@ -377,3 +377,51 @@ body.reduced .storyFrame{animation:none}
  .storyFrame p{font-size:16px;line-height:1.48}
 }
 .storyFrame .storyDialogue{margin-top:.55em;color:#ffe6b5;font-weight:700}
+
+/* A single tab row keeps the full schedule of screens within tablet widths. */
+@media(min-width:701px) and (max-width:1199px){
+ .tabs a{flex:1 1 0;min-width:0;flex-direction:column;padding:4px 2px;gap:2px;font-size:12px}
+ .tabs .full-nav{display:none}.tabs .short-nav{display:inline}
+}
+@media(max-width:700px){
+ .club-strip>div{min-width:0}
+ .club-strip>div:first-child{flex:1}
+ .club-strip h1{overflow-wrap:anywhere}
+ .club-strip>div:last-child{flex:none}
+ .franchiseGoals .lineItem{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
+ .franchiseGoals .lineItem>small{white-space:nowrap}
+ .franchiseGoals .lineItem b,.franchiseGoals .lineItem p{overflow-wrap:anywhere}
+}
+.game-page:focus-visible{outline-offset:-3px}
+
+@media(orientation:landscape) and (max-height:510px){
+ .game-page .live-match{grid-template-areas:"score score" "court tactics" "court controls" "court sheets" "court metrics" "call cue"}
+ .game-page .live-match .score{padding:2px 5px;gap:4px;min-height:33px}
+ .game-page .live-match .score>div{display:flex;align-items:center;justify-content:center;gap:4px;font-size:12px}
+ .game-page .live-match .score>div:nth-child(2){padding:1px 5px}
+ .game-page .live-match .match-floor .court{height:clamp(125px,calc(100dvh - 173px),327px)}
+ .game-page .live-match .metrics .metric{padding:1px 2px;line-height:1.15}
+}
+@media(orientation:portrait) and (min-width:701px) and (max-width:900px){
+ .in-game main .live-match .match-tactics{grid-template-columns:repeat(2,minmax(0,1fr)) auto}
+ .game-page .live-match .match-floor .court{height:clamp(190px,calc(100dvh - 400px),62dvh)}
+}
+
+.storyControls{display:flex;gap:6px}
+.storyPaused .storyFrame{animation-play-state:paused}
+@media(min-width:901px) and (min-height:511px){
+ .game-page .live-match{grid-template-columns:minmax(0,1fr) clamp(275px,24vw,330px)}
+ .game-page .live-match .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .game-page .live-match .metrics .metric{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:1px 4px;padding:3px 5px;overflow-wrap:anywhere}
+ .game-page .live-match .match-tactics .field{margin:0}
+ .game-page .live-match .score>div{overflow-wrap:anywhere;line-height:1.22}
+}
+
+.transferHint{font-size:.78rem;line-height:1.25;margin:.25rem 0}
+.transferPreview{display:grid;grid-template-columns:repeat(auto-fit,minmax(108px,1fr));gap:.3rem}
+.transferStat{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:.15rem .35rem;border-left:3px solid var(--accent,currentColor);padding:.2rem .4rem}
+.transferStat b,.transferStat small{font-size:.78rem}
+.transferStat small{grid-column:1/-1}
+.scoutDecision:has(.recruitTarget)>.transferHint{display:none}
+.scoutPaper:has([data-transfer-preview])>:is(.scoutStats,.scoutDetails){display:none}
+.recruitTarget:has([data-transfer-preview]){width:100%;min-width:0}

@@ -1,5 +1,5 @@
 // node scripts/legend-curve.js [team-count=30] [base-seed=12345] [repeat-count=1]
-import {createGame,command} from '../src/game.js';
+import {createGame,command,rewardExchangeTargets} from '../src/game.js';
 import {teams} from '../src/data.js';
 import {legendarySeasons} from '../src/legend-rosters.js';
 import {autoAssignments,rotationSlots} from '../src/roster-plan.js';
@@ -28,8 +28,10 @@ function manageReward(s,prioritizeRest){
   s=command(s,'reward',{choice});
   if(s.pending.length){
     const pick=s.pending[0],owned=best.find(p=>p.identityId===pick.identityId),weak=best.at(-1);
-    const action=owned&&owned.stars<5?'star':!owned&&pick.ovr>weak.ovr?'sign':'exchange';
-    s=command(s,'sign',{action,releaseId:weak.id,targetId:best[0].id});
+    const eligible=new Set(rewardExchangeTargets(s,pick).map(p=>p.id));
+    const target=best.find(p=>eligible.has(p.id));
+    const action=owned&&owned.stars<5?'star':!owned&&pick.ovr>weak.ovr?'sign':target?'exchange':'pass';
+    s=command(s,'sign',{action,releaseId:weak.id,targetId:target?.id});
   }
   return s;
 }

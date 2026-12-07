@@ -1,5 +1,12 @@
 // Initial balance coefficients. Durations use simulation seconds; probabilities range from zero to one.
 export const matchBalance = {
+  careerCoaching: {
+    Easy: {rest:2.5,attention:.18},
+    Normal: {rest:1.25,attention:.52},
+    Hard: {rest:0,attention:.88,response:.30},
+    Legendary: {rest:0,attention:.94,response:.22},
+    Dynamic: {rest:0,attention:.625,response:.55},
+  },
   legendaryScouting: {
     openingGames: 34,
     finalRegularIndex: 81,

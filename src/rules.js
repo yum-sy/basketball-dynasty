@@ -15,7 +15,6 @@ export const rules = {
     playmaking:['passing','ballHandling','offBallMovement'],defense:['perimeterDefense','interiorDefense','steal','block','defensiveRebound'],
     physical:['speed','strength','vertical','stamina']
   },
-  exchange: [[100,25],[95,18],[90,12],[80,8],[70,5],[60,3],[50,2],[0,1]],
   offense: ['Pick and Roll','Triangle Offense','Five Out','Run and Gun','Isolation','Post Up','Motion Offense'],
   defense: ['Man to Man','2-3 Zone','3-2 Zone','Switch Defense','Full Court Press','Double Team','Drop Coverage']
 };

@@ -2,7 +2,7 @@
 import {mkdir,writeFile} from 'node:fs/promises';
 import {exportSave} from '../src/storage.js';
 import {performance} from 'node:perf_hooks';
-import {createGame,command,salaryFor} from '../src/game.js';
+import {createGame,command,salaryFor,rewardGrowthTargets,rewardExchangeTargets} from '../src/game.js';
 import {teams,drawCost} from '../src/data.js';
 const mode=process.argv[2]??'career';
 const runs=Number(process.argv[3]??1), seasons=Number(process.argv[4]??1);
@@ -38,12 +38,14 @@ for(let i=0;i<runs;i++){
       if(s.event&&s.phase!=='ended')s=command(s,'event',{choice:'pass'});
       if(s.reward){
         const choice=s.reward.offers.includes('growth')&&s.reward.won&&strategy!==1?'growth':'draw';
-        const target=strategy===0?s.roster[0]:[...s.roster.slice(0,5)].sort((a,b)=>a.ovr-b.ovr)[0];
-        s=command(s,'reward',{choice,id:target.id});
+        const eligible=choice==='growth'?rewardGrowthTargets(s):[];
+        const target=strategy===0?eligible[0]:eligible.slice(0,5).sort((a,b)=>a.ovr-b.ovr)[0];
+        s=command(s,'reward',{choice,id:target?.id});
         if(s.pending.length){
           const p=s.pending[0],weak=[...s.roster].sort((a,b)=>a.ovr-b.ovr)[0];
           const owned=s.roster.find(x=>x.identityId===p.identityId);
-          s=command(s,'sign',{action:owned&&owned.stars<5&&strategy!==3?'star':!owned&&p.ovr>weak.ovr?'sign':'exchange',releaseId:weak.id,targetId:s.roster[0].id});
+          const target=rewardExchangeTargets(s,p)[0];
+          s=command(s,'sign',{action:owned&&owned.stars<5&&strategy!==3?'star':!owned&&p.ovr>weak.ovr?'sign':target?'exchange':'pass',releaseId:weak.id,targetId:target?.id});
         }
       }
     }

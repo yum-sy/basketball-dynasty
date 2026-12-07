@@ -63,6 +63,29 @@ export function bookGame(s,won,playoffs=false){
   s.fanbase=clamp(fans.market+(won?.34:-.14)+fans.stars*.025+homegrown*.014,5,100);
   s.fans=clamp(s.fans+(won?2:-1),0,100);
 }
+export function financialClock(s,days){
+  const end=s.day+days;
+  if(s.money<0){
+    s.crisisDay??=end;
+    s.positiveDays=0;
+  }
+  if(s.crisisDay!=null){
+    const deadline=s.crisisDay+economy.crisisDeadlineDays;
+    const recovery=s.money>=0?s.day+economy.crisisRecoveryDays-s.positiveDays:Infinity;
+    if(recovery<=end && recovery<=deadline){
+      s.crisisDay=null;
+      s.positiveDays=0;
+    }else if(deadline<=end){
+      if(s.money>=0)s.positiveDays+=Math.max(0,deadline-s.day);
+      s.day=Math.max(s.day,deadline);
+      s.phase='ended';
+      s.reason='bankruptcy';
+      s.opponent=null;
+      return;
+    }else if(s.money>=0)s.positiveDays+=days;
+  }
+  s.day=end;
+}
 export function closeAccounts(s){
   const finance=s.finance??{};
   const last=s.seasons.at(-1);

@@ -174,8 +174,13 @@ try {
   await click("reward", "[data-choice=draw]");
   await page.locator(".scoutSheet").waitFor();
   assert.equal(await page.locator(".traySlot").count(),1);
-  await click("chooseRecruitTarget", "[data-choice=exchange]");
-  await click("sign", "[data-choice=exchange]");
+  if(await action("chooseRecruitTarget","[data-choice=exchange]").count()){
+    await click("chooseRecruitTarget","[data-choice=exchange]");
+    await page.locator("[data-transfer-preview] .transferStat").first().waitFor();
+    await click("sign","[data-choice=exchange]");
+  }else{
+    await click("sign","[data-choice=pass]");
+  }
   await page.locator(".office").waitFor();
   for (const width of [360, 768, 1180]) {
     await page.setViewportSize({ width, height: 820 });

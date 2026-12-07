@@ -1,4 +1,5 @@
 import {legendaryPool,legendarySeasons} from './legend-rosters.js';
+import {economy} from '../data/economy.js';
 import {freshHealth} from './health.js';
 import {trainingRoom} from './training-caps.js';
 import {attributes,overall,players,teams} from './data.js';
@@ -83,12 +84,47 @@ export function openingLegendRoster(s,carry,previous=[]){
     .map((pos,i)=>pick(pos,[64,63,62,61][i],60,67,true));
   return [lead,...starters,...bench,lower,pick(null,55,1,59,true),pick(null,54,1,59,true)];
 }
+// Historical signings use this career profile's cards, contracts and cash limits.
+export function recruitFranchiseAlumnus(s,team,roster,budget,year=s.season){
+  if(s.difficulty!=='Legendary')return;
+  const payroll=roster.reduce((sum,p)=>sum+p.salary,0);
+  const alumni=poolFor(team).filter(p=>p.year!==year).sort((a,b)=>b.ovr-a.ovr);
+  for(const card of alumni){
+    const owned=roster.find(p=>p.identityId===card.identityId);
+    const outgoing=owned??roster.filter(p=>p.pos===card.pos).sort((a,b)=>a.ovr-b.ovr)[0];
+    if(!outgoing || outgoing.pos!==card.pos || outgoing.id===card.id || card.ovr<outgoing.ovr+3)continue;
+    const extra=salaryFor(card.ovr)-outgoing.salary;
+    if(extra>rules.cap*economy.alumniPayrollShare || payroll+extra>budget)continue;
+    roster[roster.indexOf(outgoing)]=snapshot(card,s,2);
+    return;
+  }
+}
+
 export function assemble(s,team,desiredYear=s.season,target=66){
   const pool=s.mode==="legendary"?legendaryPool(team):poolFor(team);
   const byYear=new Map();
   for(const p of pool){const list=byYear.get(p.year)??[];list.push(p);byYear.set(p.year,list);}
   const key=[...byYear.keys()].sort((a,b)=>Math.abs(a-desiredYear)-Math.abs(b-desiredYear))[0];
   const candidates=shuffle(s,byYear.get(key)??[]).sort((a,b)=>b.ovr-a.ovr);
+  if(s.mode==='legendary'){
+    const available=candidates.filter((p,i)=>candidates.findIndex(x=>x.identityId===p.identityId)===i);
+    const take=pos=>{
+      const index=available.findIndex(p=>p.pos===pos);
+      return index<0?null:available.splice(index,1)[0];
+    };
+    // Reserve every available natural starter before filling an unavailable
+    // position with the nearest real teammate from the same season.
+    const five=positions.map(take);
+    for(let i=0;i<five.length;i++){
+      if(five[i] || !available.length)continue;
+      const distance=p=>Math.abs(positions.indexOf(p.pos)-i);
+      const closest=available.reduce((best,p,j)=>distance(p)<distance(available[best])?j:best,0);
+      five[i]=available.splice(closest,1)[0];
+    }
+    const roster=five.filter(Boolean);
+    for(let i=5;i<12 && available.length;i++)roster.push(take(positions[i%5])??available.shift());
+    return roster.map(p=>snapshot(p,s));
+  }
   const roster=[],used=new Set();
   for(let i=0;i<12;i++){
     const pos=positions[i%5];
@@ -96,6 +132,7 @@ export function assemble(s,team,desiredYear=s.season,target=66){
     if(p){roster.push(snapshot(p,s));used.add(p.identityId);}
     else roster.push({...generated(s,pos,clamp(Math.round(target+(random(s)-.5)*14-(i>=5?6:0)),40,95)),team});
   }
+  if(s.season===2020 && team!==s.team)recruitFranchiseAlumnus(s,team,roster,rules.cap*economy.budgets.contender,key);
   return roster;
 }
 export function calendar(s){
@@ -109,6 +146,15 @@ export function calendar(s){
   return rounds;
 }
 export const ranking=s=>Object.entries(s.table).sort((a,b)=>b[1].w-a[1].w || (b[1].diff-a[1].diff) || a[0].localeCompare(b[0])).map(([team])=>team);
+export function careerPlayoffResult(s){
+  const series=[];
+  for(const game of s.history){
+    if(game.season!==s.season || game.phase!=='playoffs')continue;
+    if(series.at(-1)?.opponent!==game.opponent)series.push({opponent:game.opponent,wins:0,losses:0});
+    series.at(-1)[game.won?'wins':'losses']++;
+  }
+  return {round:series.length,series:series.at(-1),champion:s.champion===s.team};
+}
 export function seedLeague(s){
   s.table=Object.fromEntries(teams.map(team=>[team,{w:0,l:0,diff:0}]));
   s.aiStrength??={};

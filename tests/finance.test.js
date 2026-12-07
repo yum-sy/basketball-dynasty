@@ -113,3 +113,41 @@ test('opening-season opponents keep their franchise roster and contracts for a p
   assert.equal(rematch.serial,checkpoint.serial);
   assert.deepEqual(rematch.match.sides[1].map(p=>[p.id,p.salary]),roster.map(p=>[p.id,p.salary]));
 });
+
+test('a long break resolves financial recovery and the bankruptcy deadline in chronological order',async()=>{
+  const {financialClock}=await import('../src/finance.js');
+  for(const [positiveDays,ended] of [[20,true],[80,false],[85,false]]){
+    const s=createGame('career','MEM',72);
+    Object.assign(s,{day:720,crisisDay:0,money:8,positiveDays});
+    financialClock(s,75);
+    assert.equal(s.phase==='ended',ended);
+    assert.equal(s.day,ended?730:795);
+    assert.equal(s.positiveDays,ended?30:0);
+    assert.equal(s.crisisDay,ended?0:null);
+  }
+});
+
+test('career review uses the user series and current season even after AI completes the bracket',async()=>{
+  const {careerPlayoffResult}=await import('../src/league.js');
+  const s=createGame('career','CHI',5);
+  s.history=[{season:s.season-1,phase:'playoffs',opponent:'BOS',won:true}];
+  assert.deepEqual(careerPlayoffResult(s),{round:0,series:undefined,champion:false});
+  for(const [opponent,results] of [['ATL',[true,true]],['BOS',[false,true,false]]]){
+    for(const won of results)s.history.push({season:s.season,phase:'playoffs',opponent,won});
+  }
+  s.champion='OKC';
+  assert.deepEqual(careerPlayoffResult(s),{round:2,series:{opponent:'BOS',wins:1,losses:2},champion:false});
+});
+
+test('offseason bankruptcy closes the finished season before issuing new contracts and coins',()=>{
+  const s=command(createGame('career','MEM',72),'emergency');
+  Object.assign(s,{phase:'offseason',season:2022,champion:'BOS',day:1020,crisisDay:325,money:4,positiveDays:20});
+  const next=command(s,'nextSeason');
+  assert.equal(next.phase,'ended');
+  assert.equal(next.reason,'bankruptcy');
+  assert.equal(next.day,1055);
+  assert.equal(next.season,s.season);
+  assert.equal(next.seasons.at(-1).champion,'BOS');
+  assert.equal(next.roster[0].years,s.roster[0].years);
+  assert.equal(next.coins,s.coins);
+});

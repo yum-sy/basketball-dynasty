@@ -25,6 +25,8 @@ jobs:
             npx playwright install --with-deps chromium
           fi
           node scripts/browser-smoke.js
+          node scripts/story-ui.js
+          node scripts/navigation-ui.js
           node scripts/language-ui.js
           node scripts/legend-rewards-ui.js
           node scripts/mobile-gameplay.js

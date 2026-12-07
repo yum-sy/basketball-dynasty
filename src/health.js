@@ -1,4 +1,5 @@
 import { healthBalance as balance } from '../data/health-balance.js';
+import {matchBalance} from '../data/match-balance.js';
 import { clamp, random } from './rules.js';
 
 const attribute = (p, key) => p.attributes?.[key] ?? 65;
@@ -116,7 +117,10 @@ export function afterGame(p, s, minutes, won) {
     days = intervalDays(s),
     facility = s.buildings?.medical ?? 1;
   const load = minutes * (s.tactics?.defense === 'Full Court Press' ? 0.57 : 0.52);
-  const rest = (s.mode === 'career' ? 12 : 9 + clamp((p.fatigue-50)/18,0,2.5)) + facility * 0.4;
+  const recovery=s.mode==='career'
+    ? 12+(matchBalance.careerCoaching[s.difficulty]??matchBalance.careerCoaching.Normal).rest
+    : 9+clamp((p.fatigue-50)/18,0,2.5);
+  const rest=recovery+facility*.4;
   p.fatigue = clamp(Math.round(p.fatigue + load - rest), 0, 100);
   p.stress = clamp(
     (p.stress ?? 20) + (won ? -1 : 1) + (p.fatigue > 65 ? 3 : -1) + (h.kind ? 2 : 0),

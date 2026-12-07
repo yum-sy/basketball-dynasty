@@ -24,6 +24,12 @@ try{
         await page.clock.install();
         await page.reload();
         await frame.waitFor();
+        const playback=page.locator("#storyPlayback");
+        const opening=await frame.textContent();
+        await playback.click();
+        await page.clock.fastForward(21000);
+        assert.equal(await frame.textContent(),opening);
+        await playback.click();
       }
       await page.clock.fastForward(8500);
     }

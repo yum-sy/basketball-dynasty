@@ -2,7 +2,7 @@ import {autoAssignments,rosterAssignments,roleMinutes} from './roster-plan.js';
 import { available, fitness } from './health.js';
 import { healthBalance } from '../data/health-balance.js';
 import { matchBalance } from '../data/match-balance.js';
-import { scoutingDepth, intervalAdjustment, scoutedGuard } from './ai.js';
+import {coachingAttention, scoutingDepth, intervalAdjustment, scoutedGuard} from './ai.js';
 import { clamp, positions, random, rules } from './rules.js';
 const {
   rotation: rotationWeights,
@@ -77,13 +77,29 @@ export function openMatch(s, opponents) {
   // Read the seed without consuming a roll. A small change in preparation
   // changes the fraction of prepared opponents instead of rerolling every game.
   const preparation = (Math.imul(s.rng, 2654435761) >>> 0) / 4294967296;
-  if (preparation < depth) {
+  const career=s.mode==='career';
+  const awareness=career?coachingAttention(s):depth;
+  if (preparation < awareness) {
     const plan=autoAssignments({roster:sides[1],tactics:s.aiTactics},'tactical');
     for(const [slot,id] of Object.entries(plan)){
       const player=sides[1].find(p=>p.id===id);
       player.rotationSlot=slot;
-      if(slot.startsWith('starter-'))player.minutes=36;
+      if(!career && slot.startsWith('starter-'))player.minutes=36;
     }
+  }
+  if(career){
+    // Experienced coaches concentrate minutes without changing player ratings.
+    const isStarter=(p,i)=>p.rotationSlot?p.rotationSlot.startsWith('starter-'):i<5;
+    const subs=sides[1].filter((p,i)=>!isStarter(p,i)).sort((a,b)=>b.ovr-a.ovr);
+    const reserves=new Set(subs.slice(0,s.difficulty==='Hard'||s.difficulty==='Legendary'?4:subs.length));
+    const benchCount=reserves.size;
+    const target=s.difficulty==="Easy"?240/Math.max(5,sides[1].length):Math.round(20+17*awareness);
+    const starterMinutes=Math.max(target,48-benchCount*48/5);
+    const benchMinutes=benchCount?Math.round((240-5*starterMinutes)/benchCount):0;
+    sides[1].forEach((player,index)=>{
+      const starter=isStarter(player,index);
+      player.minutes=starter?starterMinutes:reserves.has(player)?benchMinutes:0;
+    });
   }
   const box = sides.map((side) =>
     Object.fromEntries(side.map((p) => [p.id, { id: p.id, name: p.name, ...blankStats() }])),

@@ -15,7 +15,7 @@ try {
     const {createGame,command}=await import("/src/game.js");
     const {assemble}=await import("/src/league.js");
     const {save}=await import("/src/storage.js");
-    let s=createGame("career","BOS",109);
+    let s=createGame("career","BOS",10);
     s.roster=assemble(s,s.team,s.season);
     s=command(s,"startMatch");
     while(s.match.clock>95) s=command(s,"step");

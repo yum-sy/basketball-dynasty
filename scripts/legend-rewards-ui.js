@@ -63,6 +63,19 @@ try{
         assert(fits,[lang,first,second,width,height].join(" "));
         if(process.env.BD_REWARD_SHOTS)await page.screenshot({path:process.env.BD_REWARD_SHOTS+"/"+lang+"-"+first+(category&&category!=="physical"?"-"+category:"")+"-"+width+".png"});
       }
+      if(second==="prospectCamp"){
+        const card=cards.filter({has:page.locator('[data-reward-art="prospectCamp"]')});
+        const names=await page.evaluate(async()=>{
+          const {load}=await import("/src/storage.js"),{localize}=await import("/src/i18n.js");
+          const s=await load("legendary");
+          return s.reward.prospectIds.map(id=>localize(s.roster.find(p=>p.id===id).name));
+        });
+        for(const name of names)assert((await card.innerText()).includes(name));
+        await card.click();
+        await page.locator(".office").waitFor();
+        const receipt=await page.locator("#toast").innerText();
+        for(const name of names)assert(receipt.includes(name));
+      }
     }
   }
   assert.deepEqual(errors,[]);

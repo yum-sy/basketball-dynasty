@@ -71,6 +71,7 @@ test('Gobert and Curry retain their season-specific three-point ceilings after r
   const {legendaryPool}=await import('../src/legend-rosters.js');
   const {snapshot}=await import('../src/league.js');
   const {attributeCeiling}=await import('../src/training-caps.js');
+  const {rewardGrowthTargets}=await import('../src/game.js');
   for(const [team,name,start,cap] of [['UTA','Rudy Gobert',40,45],['GSW','Stephen Curry',92,100]]){
     let s=createGame('legendary',team,18);
     const card=legendaryPool(team).find(p=>p.year===2020&&p.name===name);
@@ -79,7 +80,8 @@ test('Gobert and Curry retain their season-specific three-point ceilings after r
     assert.equal(attributeCeiling(s.roster[0],'threePoint'),cap);
     for(let i=0;i<100;i++){
       s.reward={won:true,category:'shooting',offers:['growth']};
-      s=command(s,'reward',{choice:'growth',id:card.id});
+      if(rewardGrowthTargets(s).some(p=>p.id===card.id))s=command(s,'reward',{choice:'growth',id:card.id});
+      else assert.throws(()=>command(s,'reward',{choice:'growth',id:card.id}));
       if(i===49)s=importSave(exportSave(s));
     }
     assert.equal(s.roster[0].attributes.threePoint,cap);

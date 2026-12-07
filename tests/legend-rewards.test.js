@@ -33,6 +33,7 @@ test('two distinct rotating offers persist; special tickets deliver the advertis
     const offers=rewardOffers(s.reward);
     assert.equal(new Set(offers).size,2);
     assert(!offers.includes('draw'));
+    assert(offers.some(choice=>!choice.endsWith('Draw')));
     assert.deepEqual(rewardOffers(JSON.parse(JSON.stringify(s.reward))),offers);
     for(const choice of offers){
       seen.add(choice);
@@ -113,7 +114,7 @@ test('team practice and recruit exchange give developed players less growth', as
   const {createGame,command}=await import('../src/game.js');
   const state=createGame('legendary','ATL',731);
   const [prospect,star]=state.roster;
-  for(const [p,rating] of [[prospect,65],[star,95]]){
+  for(const [p,rating] of [[prospect,65],[star,92]]){
     p.potential=100;
     p.attributes=Object.fromEntries(Object.keys(p.attributes).map(key=>[key,key==='potential'?100:rating]));
     p.baseAttributes={...p.attributes};p.baseOvr=p.ovr=rating;
@@ -122,10 +123,25 @@ test('team practice and recruit exchange give developed players less growth', as
   const practice=command(state,'reward',{choice:'teamPractice'});
   assert(practice.roster[0].growth>practice.roster[1].growth);
   assert(practice.roster[1].growth>0);
-  state.pending=[state.roster[2]];
-  const exchange=id=>command(state,'sign',{action:'exchange',targetId:id}).roster.find(p=>p.id===id).growth;
-  assert(exchange(prospect.id)>exchange(star.id));
-  assert(exchange(star.id)>0);
+  const {exchangeStrengths,exchangePreview}=await import('../src/game.js');
+  const donor={...state.roster[2],ovr:58,attributes:{...prospect.attributes,threePoint:100,passing:98,speed:100}};
+  state.pending=[donor];
+  assert.deepEqual(exchangeStrengths(donor),['threePoint','passing']);
+  const novice=exchangePreview(donor,prospect),veteran=exchangePreview(donor,star);
+  assert.equal(novice.length,2);assert.equal(veteran.length,1);
+  assert(novice[0].gain>veteran[0].gain && veteran[0].gain>0);
+  assert.deepEqual(exchangePreview({...donor,ovr:99},prospect),novice);
+  for(const [recipient,lessons] of [[prospect,novice],[star,veteran]]){
+    const next=command(state,'sign',{action:'exchange',targetId:recipient.id});
+    const trained=next.roster.find(p=>p.id===recipient.id);
+    assert.equal(trained.growth,recipient.growth);
+    for(const [key,old] of Object.entries(recipient.attributes)){
+      const lesson=lessons.find(l=>l.key===key);
+      assert.equal(trained.attributes[key],lesson?.after??old);
+      if(lesson)assert.equal(trained.specialization[key],lesson.gain);
+    }
+  }
+  assert.equal(veteran[0].after,veteran[0].before);
 });
 
 test('specialist rewards train each skill at its own rate and retain the same final reward on inheritance',async()=>{
@@ -212,4 +228,134 @@ test('late rotation tickets only advertise reachable, unowned upgrades and keep 
     seen.add(r.won);
   }
   assert.equal(seen.size,2);
+});
+
+test('every historical opponent uses only distinct cards of its selected season, including short rotations',async()=>{
+  const {assemble}=await import('../src/league.js');
+  const s={mode:'legendary',team:'ATL',season:2020,rng:17,serial:0};
+  for(const team of teams){
+    const seasons=new Map();
+    for(const card of legendaryPool(team)){
+      if(!seasons.has(card.year))seasons.set(card.year,new Set());
+      seasons.get(card.year).add(card.identityId);
+    }
+    for(const [year,available] of seasons){
+      const roster=assemble(s,team,year);
+      assert.equal(roster.length,Math.min(12,available.size));
+      assert(roster.length>=5);
+      assert(roster.every(p=>p.team===team && p.year===year && available.has(p.identityId)));
+      assert.equal(new Set(roster.map(p=>p.identityId)).size,roster.length);
+    }
+  }
+});
+test('even an entirely capped roster has a useful alternative to recruitment in its final reward',async()=>{
+  const {createGame,command,rewardGrowthTargets}=await import('../src/game.js');
+  const {setOpponent}=await import('../src/league.js');
+  for(let seed=0;seed<12;seed++){
+    const s=createGame('legendary','CHI',seed);
+    for(const p of s.roster){
+      p.baseOvr=p.ovr=p.potential=100;p.growth=0;
+      p.baseAttributes=p.attributes=Object.fromEntries(Object.keys(p.attributes).map(k=>[k,100]));
+    }
+    s.phase='tower';s.floor=15;setOpponent(s);
+    let end=command(s,'startMatch');
+    end.match.quarter=4;end.match.clock=1;end.match.score=[60,90];
+    end=command(end,'skip');
+    assert.equal(rewardGrowthTargets(end).length,0);
+    assert(end.reward.offers.includes('tactics'));
+    assert(!end.reward.offers.some(key=>['growth','teamPractice','recover','heal','prospectCamp'].includes(key)));
+    const boosted=command(command(end,'reward',{choice:'tactics'}),'inherit');
+    assert(command(boosted,'startMatch').match.temporaryCoachBonus>0);
+  }
+});
+
+test('capped recipients cannot consume an exchange and keeping a capped roster resolves any capsule',async()=>{
+  const {createGame,command,rewardExchangeTargets}=await import('../src/game.js');
+  const s=createGame('legendary','CHI',9);
+  for(const p of s.roster){
+    p.baseOvr=p.ovr=p.potential=100;p.growth=0;p.stars=5;
+    p.baseAttributes=p.attributes=Object.fromEntries(Object.keys(p.attributes).map(k=>[k,100]));
+  }
+  const duplicate=legendaryPool('CHI').find(p=>p.id===s.roster[0].id);
+  const outsider=legendaryPool('BOS').find(p=>!s.roster.some(q=>q.identityId===p.identityId));
+  for(const card of [duplicate,outsider]){
+    s.pending=[card];
+    assert.equal(rewardExchangeTargets(s).length,0);
+    assert.throws(()=>command(s,'sign',{action:'exchange',targetId:s.roster[0].id}));
+    const kept=command(s,'sign',{action:'pass'});
+    assert.equal(kept.pending.length,0);
+    assert.deepEqual(kept.roster,s.roster);
+    if(card===duplicate)assert.equal(command(s,'sign',{action:'replace'}).roster[0].stars,5);
+    else assert(command(s,'sign',{action:'sign',releaseId:s.roster.at(-1).id}).roster.some(p=>p.id===card.id));
+  }
+});
+
+test('final defeat exchange carries only actual earned points when its recipient is inherited',async()=>{
+  const {createGame,command,rewardExchangeTargets,inheritancePreview}=await import('../src/game.js');
+  const {importSave,exportSave}=await import('../src/storage.js');
+  const s=createGame('legendary','ATL',41);
+  const target=s.roster[0];target.potential=100;target.age=20;
+  target.baseAttributes={...target.attributes,threePoint:100};
+  target.attributes={...target.baseAttributes};
+  s.phase='ended';s.reason='towerLoss';
+  s.pending=[legendaryPool('CHI').find(p=>p.ovr>=85)];
+  assert(rewardExchangeTargets(s).some(p=>p.id===target.id));
+  const before=inheritancePreview(s,target.id).player;
+  const next=importSave(exportSave(command(s,'sign',{action:'exchange',targetId:target.id})));
+  assert.equal(next.finalTraining.gains.threePoint??0,0);
+  const after=inheritancePreview(next,target.id).player;
+  assert(Object.keys(after.attributes).some(k=>after.attributes[k]>before.attributes[k]));
+  const teammate=s.roster[1].id;
+  assert.deepEqual(inheritancePreview(next,teammate),inheritancePreview(s,teammate));
+  const old=importSave(exportSave({...s,pending:[],finalTraining:{id:target.id,category:'general',amount:.75}}));
+  assert.equal(inheritancePreview(old,target.id).player.growth,before.growth+.75);
+});
+
+test('a weak overall card can teach its specialty; partial lessons respect star-scaled caps after reload',async()=>{
+  const {createGame,command,exchangeStrengths,exchangePreview}=await import('../src/game.js');
+  const {exportSave,importSave}=await import('../src/storage.js');
+  const {naturalAttributeCeiling}=await import('../src/training-caps.js');
+  const s=createGame('legendary','BOS',89),learner=s.roster[0];
+  learner.stars=3;learner.growth=0;learner.specialization={};learner.baseOvr=learner.potential=70;
+  learner.baseAttributes={...learner.attributes,threePoint:70,passing:70};
+  learner.attributes={...learner.attributes,threePoint:72,passing:71};
+  // A veteran version previously lost a fraction of a point to aging.
+  learner.specialization.threePoint=72.4/1.04-70;
+  learner.specialization.passing=71.2/1.04-70;
+  const donor={...s.roster[1],ovr:56,attributes:Object.fromEntries(Object.keys(learner.attributes).map(k=>[k,60]))};
+  Object.assign(donor.attributes,{threePoint:96,passing:93,speed:100,potential:100});
+  s.pending=[donor];
+  assert.deepEqual(exchangeStrengths(donor),['threePoint','passing']);
+  const cap=naturalAttributeCeiling(learner,'threePoint');
+  assert.equal(cap,73);
+  const preview=exchangePreview(donor,learner);
+  assert.equal(preview[0].after,cap);
+  assert(Math.abs(preview[0].gain-.6)<1e-8);
+  const after=command(s,'sign',{action:'exchange',targetId:learner.id});
+  const saved=importSave(exportSave(after));
+  const athlete=saved.roster[0];
+  for(const {key,gain,after:value} of preview){
+    assert.equal(athlete.attributes[key],value);
+    assert(Math.abs(athlete.specialization[key]-learner.specialization[key]-gain/1.04)<1e-8);
+  }
+  assert(!exchangePreview(donor,athlete).some(l=>l.key==='threePoint'));
+  const weaker={...donor,attributes:{...donor.attributes,threePoint:67,passing:69}};
+  assert.deepEqual(exchangeStrengths(weaker),[]);
+});
+
+test('season specialties resolve near ties using role and award evidence',async()=>{
+  const {exchangeStrengths}=await import('../src/game.js');
+  const strengths=(team,name)=>exchangeStrengths(legendaryPool(team).find(p=>p.year===2020&&p.name===name));
+  assert.deepEqual(strengths('UTA','Rudy Gobert'),['defensiveRebound','block']);
+  assert.deepEqual(strengths('GSW','Stephen Curry'),['threePoint','offBallMovement']);
+});
+
+test('transfer eligibility excludes skills below the specialty floor or less than eight points ahead',async()=>{
+  const {exchangeStrengths,exchangePreview}=await import('../src/game.js');
+  const target={ovr:69,baseOvr:69,stars:1,growth:0,potential:90,attributes:{passing:70,midrange:60}};
+  assert.deepEqual(exchangeStrengths({attributes:{passing:77,midrange:70}}),[]);
+  const card={pos:'PG',attributes:{passing:78,midrange:74}};
+  assert.deepEqual(exchangeStrengths(card),['passing']);
+  assert.equal(exchangePreview(card,target).length,1);
+  assert.equal(exchangePreview(card,{...target,attributes:{...target.attributes,passing:71}}).length,0);
 });
