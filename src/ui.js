@@ -336,15 +336,15 @@ function homeTitle() {
 let storyTimer;
 const openingStory = [
   ["마지막 테이프", "The last tape",
-    "코로나19로 리그가 멈춘 밤, 덴버의 장비 담당자는 마지막 경기 테이프에 날짜를 적었다. 두 시즌 뒤, 그는 중계실의 먼지를 털고 개막전 마이크를 켰다.",
-    "The night COVID-19 shut the league down, Denver’s equipment manager dated the last game tape. Two seasons later, he dusted off the booth and switched on the opening-night mic."],
+    "코로나19로 리그가 멈춘 밤, 덴버의 장비 담당자는 마지막 경기 테이프에 ‘2020년 3월’이라고 적었다. 그해 겨울, 개막전 마이크에 다시 불이 들어왔다.",
+    "The night COVID-19 shut the league down, Denver’s equipment manager wrote “March 2020” on the last game tape. That winter, the opening-night mic lit up again."],
   ["1991년에서 온 무전", "Denver calling, 1991",
     "드래프트장은 아직 닫혀 있었다. 중계실에서 원정용 멸균 캡슐을 점검하던 그가 1991년 경기 테이프를 틀었다. 캡슐 안에서 운동화 끄는 소리가 났다.",
     "The draft hall was still locked. Testing a sterile travel capsule in the booth, he put on a game from 1991. Sneakers squeaked inside the capsule.",
     "“여기 덴버. 원정 한 자리 남았어요?”", "“Denver here. Got room for one more on that road trip?”"],
   ["첫 추첨", "The first draw",
-    "소문을 들은 선수들이 저마다 뛰던 시즌에서 캡슐에 올랐다. 개막 추첨은 서른 구단에 한 번씩. 첫 캡슐에서 나온 센터가 당신에게 공을 건넸다.",
-    "Word spread. Players boarded capsules in their own seasons. Each of the thirty clubs got one opening draw. A center stepped out of the first capsule and handed you the ball.",
+    "소문을 들은 선수들이 저마다 뛰던 시즌에서 캡슐에 올랐다. 개막 추첨은 서른 구단에 한 번씩. 당신이 손잡이를 잡자, 캡슐 너머에서 목소리가 들렸다.",
+    "Word spread. Players boarded capsules in their own seasons. Each of the thirty clubs got one opening draw. As you reached for the crank, a voice came through from the other side.",
     "“감독님, 저 오늘도 선발입니까?”", "“Coach, am I starting again tonight?”"],
 ];
 function storyScreen() {
@@ -500,8 +500,9 @@ function dashboard() {
 
   const standard = !pending() && !state.reward && !["offseason","ended"].includes(state.phase);
   const season = isCareer() ? seasonLabel(state.season) : "도전 시즌";
+  const reopening = isCareer() && state.season===2020 && state.games===0 && state.phase==="regular";
   const gameCard = standard ? `<div class="fixture-info"><span class="fixture-round">${h(fixture())}</span><div class="fixture-teams"><small>${rosterText("상대","Opponent")}</small><b>${h(teamLabel(state.match?.opponent ?? state.opponent))}</b></div><div class="fixture-actions">${btn("openmatch",state.match?"경기 이어보기":"경기 시작 →","primary",'data-autoplay="true"')}${link("tactics","전술 설정")}${isCareer() && state.roster.length<12 ? link("gacha",rosterText("선수 영입","Recruit")+" · "+state.roster.length+"/12") : ""}</div>${emergencyContractNote()}${scoutInfo()}</div><canvas class="fixture-art" data-arena="preview" aria-label="다음 경기 코트"></canvas>` : matchPanel();
-  return `<div class="office"><section class="fixture ${standard?"regular-fixture":"panel"}"><h2>${state.phase==="ended"?rosterText("최종 결과","Final result"):state.phase==="offseason"?rosterText("시즌 결산","Season review"):"다음 경기"}</h2>${gameCard}</section><div class="office-stats">${metric("전적",state.wins+"승 "+state.losses+"패")}${metric("순위",state.games?ranking(state).indexOf(state.team)+1+" / 30":"—")}${metric("진행 경기",state.games+" / "+cap)}</div>${financialWarning()}${isCareer()&&state.phase!=="ended"?careerForm():""}<section class="office-notes"><h2>구단 현황</h2><div class="office-ledger">${list("시즌",season)}${isCareer()?list("운영 자금",num(state.money)+" M"):list("타워",num(state.floor??0)+" / 15")}${list("선수단",state.roster.length+"명")}${list("부상 선수",state.roster.filter(p=>p.injury>0).length+"명")}${themeNote}</div></section>${isCareer()?eventPanel():""}</div>`;
+  return `<div class="office"><section class="fixture ${standard?"regular-fixture":"panel"}"><h2>${state.phase==="ended"?rosterText("최종 결과","Final result"):state.phase==="offseason"?rosterText("시즌 결산","Season review"):reopening?rosterText("2020–21 재개막전","2020–21 reopening game"):"다음 경기"}</h2>${gameCard}</section><div class="office-stats">${metric("전적",state.wins+"승 "+state.losses+"패")}${metric("순위",state.games?ranking(state).indexOf(state.team)+1+" / 30":"—")}${metric("진행 경기",state.games+" / "+cap)}</div>${financialWarning()}${isCareer()&&state.phase!=="ended"?careerForm():""}<section class="office-notes"><h2>구단 현황</h2><div class="office-ledger">${list("시즌",season)}${isCareer()?list("운영 자금",num(state.money)+" M"):list("타워",num(state.floor??0)+" / 15")}${list("선수단",state.roster.length+"명")}${list("부상 선수",state.roster.filter(p=>p.injury>0).length+"명")}${themeNote}</div></section>${isCareer()?eventPanel():""}</div>`;
 
 }
 function seasonLabel(year) {
