@@ -1,3 +1,5 @@
+import {applyPrepShift,markPrepMoment,preparedGuard,preparedOffense,preparedOutside} from './match-prep.js';
+import {applyTrialShift,recordTrialShot,trialShotPreference} from './role-trial.js';
 import {playerHighlights} from "./player-highlights.js";
 import {autoAssignments,rosterAssignments,roleMinutes} from './roster-plan.js';
 import { available, fitness } from './health.js';
@@ -186,6 +188,10 @@ function rotation(m, k) {
       .sort((a, b) => score(b) - score(a));
     selected.push(candidates[0]);
   }
+  if(k===0){
+    applyPrepShift(m,selected,pool,elapsed);
+    applyTrialShift(m,selected,pool,elapsed);
+  }
   return selected.map((p) => p.id);
 }
 const choose = (s, list) => list[Math.floor(random(s) * list.length)];
@@ -247,7 +253,8 @@ export function possession(s, m) {
     def = active[d];
   const call = m.playCalls?.[k];
   const baseTactics = k === 0 ? s.tactics : s.aiTactics;
-  const tactics = call && k === 0 ? {...baseTactics, offense:call} : baseTactics;
+  const calledTactics = call && k === 0 ? {...baseTactics, offense:call} : baseTactics;
+  const tactics = preparedOffense(m,k,calledTactics,call);
   const baseDefense = (d === 0 ? s.tactics : s.aiTactics).defense;
   const defense = call && d === 0 ? call : baseDefense;
   const changedSet = call && call !== (k === 0 ? baseTactics.offense : baseDefense);
@@ -256,7 +263,8 @@ export function possession(s, m) {
   const p = scorer(s, atk, tactics.offense, tactics.focusId);
   const guard =
     (d===1 && s.aiTactics.primaryThreat?scoutedGuard(def,atk,atk.indexOf(p),s.aiTactics.primaryThreat):
-      def.find((other) => d === 0 && other.id === s.tactics.matchups?.[p.id])) ?? def[atk.indexOf(p)];
+      def.find((other) => d === 0 && other.id === s.tactics.matchups?.[p.id])) ?? (d===0?preparedGuard(m,atk,def,p,s.tactics.matchups):null) ?? def[atk.indexOf(p)];
+  const outsidePlan=preparedOutside(m,k,calledTactics,call,p.id);
   const b = m.box[k][p.id],
     g = m.box[d][guard.id];
   const elapsed = Math.min(
@@ -325,7 +333,7 @@ export function possession(s, m) {
         (tactics.offense === 'Five Out' ? selection.fiveOut : 0) +
         (tactics.offense === 'Post Up' ? -selection.post : 0) +
         (spacing - selection.spacingNeutral) * selection.spacing +
-        (tactics.outside ?? 0) * selection.outside -
+        outsidePlan * selection.outside + trialShotPreference(m,k,p.id) -
         (d===1 && s.aiTactics.closeOut && defense==='3-2 Zone'?selection.scoutedCloseout:0),
       selection.threeMin,
       selection.threeMax,
@@ -566,6 +574,7 @@ export function possession(s, m) {
     clock: m.clock,
     court: { active: m.active, offense: tactics.offense, defense, freeThrows, andOne, elapsed, shotClock: m.shotClock,
       ...(call ? {playCall:call} : {}), ...(instruction ? {instruction} : {}),
+      ...(tactics!==calledTactics ? {prepFocus:tactics.focusId} : {}),
       ...(d===1 && s.aiTactics.closeOut && defense==='3-2 Zone'?{closeOut:true}:{}) },
     side: k,
     playerId: p.id,
@@ -583,6 +592,8 @@ export function possession(s, m) {
   if (event === "steal" || event === "block") m.last.defenderName = guard.name;
   const highlights = playerHighlights(s,m,m.last);
   if (highlights.length) m.last.highlights = highlights;
+  markPrepMoment(m,m.last,atk,def,s.tactics.matchups);
+  recordTrialShot(m,m.last);
   m.events.push(m.last);
   if (change || m.clock === 0) m.possessions[k]++;
   m.ball = change ? d : k;

@@ -16,3 +16,44 @@
 .game-page .live-match .match-controls:has(>button:nth-child(3):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}
 @media(min-width:701px) and (min-height:511px){.game-page .live-match .match-tactics{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:440px){.clubBudget>div{padding:5px}.playbookActions button{padding:3px 6px}.playbookChoices .field{margin:0}}
+
+.office .betweenGames {min-width:0;align-self:start;width:100%}
+.betweenGames p,.betweenGames>.actions,.betweenGames>small {margin:0;padding:4px 8px}
+.betweenGames p {font-weight:bold}
+.betweenGames>.actions {padding-bottom:7px;gap:4px}
+.betweenGames>.actions button {min-height:36px;flex:1 1 auto}
+.betweenGames>small,.desk-recap small {display:block;line-height:1.35}
+.desk-recap {margin:3px 0;padding:4px 7px;border-inline-start:3px solid var(--green);background:var(--panel);color:var(--ink)}
+.betweenGames .prep-details {
+  display:block;
+  width:100%;
+  padding:5px 8px;
+  text-align:start;
+  background:transparent;
+  border:0;
+  box-shadow:none;
+  color:inherit;
+}
+.betweenGames .prep-details span {float:inline-end}
+.betweenGames .prep-toggle[aria-pressed=true] {background:var(--green);color:var(--cream)}
+.betweenGames .club-issue-link {
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  width:100%;min-height:44px;padding:5px 8px;text-align:start;
+  color:inherit;background:var(--panel);border:0;border-top:1px solid currentColor;box-shadow:none;
+}
+.club-issue-link small,.club-issue-link strong {display:block}
+.club-issue-link>span:last-child {max-width:44%;text-align:end;font-size:.9em}
+.club-issue-receipt {padding:4px 8px}
+.club-issue-receipt summary {cursor:pointer;font-weight:bold}
+.club-issue-receipt small {display:block;margin-top:4px}
+.club-issue-choices {display:grid;gap:5px;margin-top:8px}
+.club-issue-choices .club-issue-choice {display:grid;gap:3px;width:100%;padding:7px 9px;text-align:start}
+.club-issue-choice small {font-weight:normal;line-height:1.3}
+.club-issue-history summary {cursor:pointer;font-weight:bold}
+.club-issue-history ol {list-style:none;margin:0;padding:0}
+.club-issue-history li {margin-top:5px;padding-top:4px;border-top:1px solid #87958b}
+.club-issue-history li strong {display:block}
+.club-issue-history li p {margin:2px 0}
+.club-issue-source {margin-top:8px;border-top:1px solid #87958b}
+.club-issue-source summary {cursor:pointer;padding:5px 0;font-size:.9em}
+.club-issue-source p {margin:2px 0;line-height:1.4}

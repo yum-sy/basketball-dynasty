@@ -26,6 +26,10 @@ export function superClutch(event,history){
   return Math.abs(score[0]-score[1])<=10;
 }
 const highlightNames={
+  prepSecurity:["경기 준비 · 볼 운반 교대","Game plan · Ball handler"],prepSpacing:["경기 준비 · 슈터 투입","Game plan · Floor spacer"],
+  prepSpark:["경기 준비 · 주전 휴식","Game plan · Starter rests"],
+  prepBoards:["경기 준비 · 빅맨 투입","Game plan · Big checks in"],prepMatchup:["경기 준비 · 전담 수비","Game plan · Defensive matchup"],
+  trialShot:["역할 실험 · 첫 슛","Role trial · First shot"],trialThree:["역할 실험 · 첫 3점 시도","Role trial · First three attempt"],
   tripleDouble:["트리플더블","Triple-double"],doubleDouble:["더블더블","Double-double"],
   dunk:["덩크","Dunk"],three:["3점슛","Three-pointer"],block:["블록","Block"],
   steal:["결정적 스틸","Key steal"],goAhead:["역전","Lead change"],tie:["동점","Game tied"],
@@ -44,10 +48,11 @@ export function highlightLabel(highlight,language){
 }
 // Scores describe the end of the possession. Free-throw points alone cannot turn
 // a missed three or dunk into a made field goal.
+const isTrialAttempt=item=>item.kind==="trialShot" || item.kind==="trialThree";
 const recordRanks={careerMilestone:100,tripleDouble:98,doubleDouble:92};
 export function highlightDetails(event,next){
-  const choices=(event.highlights??[]).filter(item=>Object.hasOwn(recordRanks,item.kind))
-    .map(item=>({...item,priority:recordRanks[item.kind]}));
+  const choices=(event.highlights??[]).filter(item=>Object.hasOwn(recordRanks,item.kind) || isTrialAttempt(item))
+    .map(item=>({...item,priority:recordRanks[item.kind]??45}));
   const k=event.side,margin=event.score[k]-event.score[1-k],before=margin-event.points;
   const late=event.quarter>=4 && event.clock<=120 && Math.abs(margin)<=5;
   const linked=next?.quarter===event.quarter;
@@ -95,7 +100,7 @@ export function planClip(before,mode,through=0,manual=false,reviewSides=[],stopA
   let next=command(before,"step",{count:lookahead});
   const events=matchAfter(next).events.slice(prior);
   // Never elide a quarter-ending or game-ending play.
-  const boundary=events.findIndex(e=>e.clock===0 || stopAtClutchBench && clutchBenchWindow(e));
+  const boundary=events.findIndex(e=>e.clock===0 || stopAtClutchBench && clutchBenchWindow(e) || e.court?.prepMoment || e.highlights?.some(isTrialAttempt));
   const span=boundary<0?events:events.slice(0,boundary+1);
   let count=continuous || pendingSides.length?1:span.length, detailed=continuous || pendingSides.includes(span[0].side);
   let beat="";
@@ -113,8 +118,15 @@ export function planClip(before,mode,through=0,manual=false,reviewSides=[],stopA
     const index=span.findIndex(e=>isClutch(e) || superClutch(e,matchAfter(next).events));
     if(index>=0){count=index+1;detailed=true;beat="클러치 포제션";}
   }
-  const highlight=mode==="SMART" && detailed && beat!=="직전 플레이"
-    ? highlightDetails(span[count-1],span[count])[0]??null : null;
+  const trialAttempt=span[count-1].highlights?.find(isTrialAttempt);
+  const prep=span[count-1].court?.prepMoment;
+  const benchFeature=trialAttempt??(prep && match.prep ? {
+    kind:{boards:"prepBoards",matchup:"prepMatchup",security:"prepSecurity",spacing:"prepSpacing",spark:"prepSpark"}[prep],side:0,playerId:match.prep.playerId,name:match.prep.playerName
+  }:null);
+  if(benchFeature)detailed=true;
+  const feature=mode==="SMART" && detailed && beat!=="직전 플레이"
+    ? highlightDetails(span[count-1],span[count])[0] : null;
+  const highlight=feature && Object.hasOwn(recordRanks,feature.kind) ? feature : (benchFeature??feature??null);
   const previousHighlight=mode==="SMART" && beat==="후속 플레이" && match.last?.quarter===span[0].quarter
     ? highlightDetails(match.last,span[0])[0]??null : null;
   if(count!==events.length)next=command(before,"step",{count});

@@ -1,3 +1,7 @@
+import {finishMatchPrep,selectMatchPrep,startMatchPrep} from './match-prep.js';
+import {finishRoleGame,manageRoleTrial,reconcileRoleTrial,startRoleGame} from './role-trial.js';
+import {rememberClubIssueAtTipoff,respondToClubIssue,settleClubIssue} from './club-issues.js';
+import {respondToRelationship,settleRelationship} from './club-relationship.js';
 import {normalizeLegendPlayer} from './legend-cap.js';
 import {legendaryPool} from './legend-rosters.js';
 import {applyTrainingGrowth,naturalAttributeCeiling,trainingRoom} from './training-caps.js';
@@ -84,6 +88,7 @@ function emergency(s,pos){
 function startMatch(s){
   check(!s.match&&!s.pending.length&&!s.reward,'이전 경기 또는 영입 결과를 먼저 처리하세요.');
   check(['regular','playoffs','tower'].includes(s.phase),'시즌 전환이 필요합니다.');
+  rememberClubIssueAtTipoff(s);
   if(s.mode==='career')while(s.roster.length<5)emergency(s);
   if(s.phase==='playoffs')setOpponent(s);
   const team=s.opponent;
@@ -100,6 +105,8 @@ function startMatch(s){
   }
   s.aiTactics=coachPlan(s,chosen);
   s.match=openMatch(s,chosen);
+  startMatchPrep(s,s.match);
+  startRoleGame(s,s.match);
   s.match.temporaryCoachBonus=s.towerCoachBonus??0;s.towerCoachBonus=0;s.scoutingReport=null;
 }
 function stats(s,m){
@@ -131,14 +138,19 @@ function settle(s){
     s.recentTeamStats=[...(s.recentTeamStats??[]).filter(g=>g.season===s.season),
       {season:s.season,totals}].slice(-3);
   }
+  finishMatchPrep(m);
+  finishRoleGame(s,m);
   stats(s,m);
   collectAwardGame(s,m);recordMilestones(s,m);
-  s.history.push({season:s.season,phase:s.phase,opponent,score:[...m.score],won,quarter:m.quarter});
+  s.history.push({season:s.season,phase:s.phase,opponent,
+    ...(s.mode==='legendary'?{opponentYear:s.opponentYear}:{}),score:[...m.score],won,quarter:m.quarter});
   for(const p of s.roster){
     const mins=m.box[0][p.id].seconds/60;
     afterGame(p,s,mins,won);
     if(!p.injury&&p.age<29&&p.ovr<(p.potential??100)&&random(s)<mins/180)develop(p,.3,s.mode);
   }
+  settleRelationship(s,m);
+  settleClubIssue(s,m);
   s.medicalDay=(s.medicalDay??s.day??0)+intervalDays(s);
   if(s.phase==='regular'){
     s.games++;if(won)s.wins++;else s.losses++;
@@ -205,6 +217,7 @@ function sign(s,o){
       const release=findPlayer(s,o.releaseId);
       removeFromRoster(s,release);
     }
+    newcomer.joinedAtGame=s.history.length;
     s.roster.push(newcomer);onSigning(s,newcomer);
   }else if(action==='star'){
     check(owned&&owned.stars<5,'강화할 수 없습니다.');
@@ -575,6 +588,10 @@ export function command(state,type,o={}){
   check(s.phase!=='ended'||(s.mode==='legendary' && ((type==='reward'&&s.reward)||(type==='sign'&&s.pending.length))),'이 도전은 종료되었습니다.');
   if(s.match)check(['step','skip','tactics','lineup','autoLineup','assignRole','rotation','matchup','timeout','callPlay'].includes(type),'경기 종료 후 이용하세요.');
   switch(type){
+    case 'prepareMatch':selectMatchPrep(s,o.selected);break;
+    case 'roleTrial':manageRoleTrial(s,o);break;
+    case 'clubIssue':respondToClubIssue(s,o);break;
+    case 'relationship':respondToRelationship(s,o);break;
     case 'startMatch':startMatch(s);break;
     case 'skip':
     case 'step':{
@@ -608,7 +625,7 @@ export function command(state,type,o={}){
       break;
     }
     case 'draw':drawPlayers(s,o);break;
-    case 'sign':sign(s,o);break;
+    case 'sign':sign(s,o);reconcileRoleTrial(s);break;
     case 'reward':chooseReward(s,o);break;
     case 'tactics':{
       const attack=o.offense??s.tactics.offense, defense=o.defense??s.tactics.defense;
