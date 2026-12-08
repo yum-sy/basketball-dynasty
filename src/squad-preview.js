@@ -8,22 +8,34 @@ export function openingRecruitment(state) {
   const roster=state.roster;
   const availablePlayers=roster.filter(available);
   return {
-    signed:roster.length,missing:positions.filter(pos=>!availablePlayers.some(p=>p.pos===pos)),
-    tenPulls:Math.floor(state.coins/ten),singlePulls:Math.floor(state.coins/single),
+    signed:roster.length,openStarterSpots:Math.max(0,positions.length-availablePlayers.length),
+    openRosterSpots:Math.max(0,rules.rosterSize-roster.length),
+    missing:positions.filter(pos=>!availablePlayers.some(p=>p.pos===pos)),
+    drawNow:state.coins>=ten?10:state.coins>=single?1:0,
   };
 }
 
-export function recoveryPreview(state) {
+function teamRecovery(state,apply) {
+  const interval=intervalDays(state);
   const results=state.roster.map(p=>{
-    const after={...p,health:p.health && {...p.health}};
-    recoverySession(after,state,3*intervalDays(state),rules.legendRecovery);
-    const oldDays=p.health?.daysRemaining || (p.injury??0)*intervalDays(state);
-    return {name:p.name,before:p.fatigue,after:after.fatigue,
-      fatigueDrop:p.fatigue-after.fatigue,daysSaved:Math.min(oldDays,3*intervalDays(state)),
-      returns:!available(p) && available(after)};
+    const before=p.fatigue,stress=p.stress??20,ready=available(p);
+    const oldDays=p.health?.daysRemaining || (p.injury??0)*interval;
+    const after=apply?p:{...p,health:p.health && {...p.health}};
+    recoverySession(after,state,3*interval,rules.legendRecovery);
+    return {name:p.name,before,after:after.fatigue,fatigueDrop:before-after.fatigue,
+      daysSaved:Math.max(0,Math.round((oldDays-after.health.daysRemaining)*100)/100),
+      stressDrop:stress-after.stress,returns:!ready && available(after)};
   });
   const mostTired=results.filter(p=>p.fatigueDrop>0).sort((a,b)=>b.before-a.before)[0];
   return {mostTired,lessTired:results.filter(p=>p.fatigueDrop>0).length,
     healing:results.filter(p=>p.daysSaved>0).length,returning:results.filter(p=>p.returns).length,
-    days:Math.max(0,...results.map(p=>p.daysSaved))};
+    lessStressed:results.filter(p=>p.stressDrop>0).length,days:Math.max(0,...results.map(p=>p.daysSaved))};
+}
+
+export function recoveryPreview(state) {
+  return teamRecovery(state,false);
+}
+
+export function applyTeamRecovery(state) {
+  return teamRecovery(state,true);
 }

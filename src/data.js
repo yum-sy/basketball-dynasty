@@ -216,6 +216,31 @@ export function preview(options={}) {
     return g.rows.map(row=>({...row,probability:row.probability*scale}));
   });
 }
+// Buy the available ten-packs first, then singles. Some themed pools permit
+// singles but cannot fill their rookie or prime slot with two identities.
+export function walletOdds(options,coins,goal){
+  const price=drawCost(options);
+  if(!Number.isSafeInteger(coins) || coins<0 || !price)throw Error('코인 예산을 확인하세요.');
+  const cards=Math.floor(coins/price),remaining=coins-price*cards;
+  if(!cards)return {cards,remaining,chance:0,expected:0};
+  const ordinary=preview(options);
+  let packs=Math.floor(cards/10),guaranteed=[];
+  if(packs){
+    try{
+      guaranteed=['ROOKIE','PRIME'].map(version=>preview({...options,version}));
+    }catch{
+      packs=0;
+    }
+  }
+  let logMiss=0,expected=0;
+  const slots=[[ordinary,cards-2*packs],...guaranteed.map(rows=>[rows,packs])];
+  for(const [rows,count] of slots){
+    const hit=Math.min(1,rows.reduce((sum,row)=>sum+(goal(row.player)?row.probability:0),0));
+    logMiss+=count*Math.log1p(-hit);
+    expected+=count*hit;
+  }
+  return {cards,remaining,chance:logMiss===0?0:-Math.expm1(logMiss),expected};
+}
 // Compile the same displayed probability table into a cumulative distribution for repeated simulation.
 export function sampler(rows) {
   const cumulative=new Float64Array(rows.length);

@@ -13,8 +13,8 @@ export const positionWeights = {
 export const gachaBalance = {
   machine:{general:1,enhanced:2,franchise:3,special:5,opponent:0},
   version:{ROOKIE:20,STANDARD:45,PRIME:5,VETERAN:30},
-  filterMultiplier:2.5, cap:0.5, progressionSlope:.05,
+  filterMultiplier:8, cap:0.5, progressionSlope:.05,
   cost:{position:1,style:2,age:1,physical:1,attribute:2,potential:3},
-  awards:{allStar:4,allNBA:5,scoringLeader:5,reboundLeader:4,assistLeader:4,stealLeader:4,blockLeader:4,rookie:4,sixth:3,improved:3,allDefense:4,dpoy:6,finalsMVP:7,mvp:8,hof:8},
+  awards:{allStar:2,allNBA:2,scoringLeader:2,reboundLeader:2,assistLeader:2,stealLeader:2,blockLeader:2,rookie:2,sixth:1,improved:1,allDefense:2,dpoy:3,finalsMVP:3,mvp:3,hof:3},
   opponent:{season:[25,5],starter:[25,5],allStar:[20,15],prime:[15,10],legend:[10,20],mvp:[5,30]}
 };

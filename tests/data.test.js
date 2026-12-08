@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {players,teams,attributes,filterCatalog,preview,drawCost,draw,opponentBoost} from '../src/data.js';
+import {players,teams,attributes,filterCatalog,preview,drawCost,draw,opponentBoost,walletOdds} from '../src/data.js';
 
 test('catalog has stable season ids, bounded ratings, valid identity and version associations',()=>{
   assert.equal(new Set(players.map(p=>p.id)).size,players.length);
@@ -21,12 +21,12 @@ test('season count does not inflate identity mass and valid versions normalize i
   close(rows[0].probability,(1/3)*.9/2);
 });
 test('purchased filters multiply and retain nonmatches; cost is additive',()=>{
-  const pool=Array.from({length:12},(_,i)=>fixture('p'+i));
+  const pool=Array.from({length:100},(_,i)=>fixture('p'+i));
   pool[0].awards=['mvp'];pool[0].pos='PG';pool[1].pos='PG';
   const opts={pool,machine:'enhanced',filters:['PG','mvp']},rows=preview(opts);
-  close(prob(rows,'p0')/prob(rows,'p2'),6.25);
-  close(prob(rows,'p1')/prob(rows,'p2'),2.5);
-  assert.equal(drawCost(opts,10),110);
+  close(prob(rows,'p0')/prob(rows,'p2'),64);
+  close(prob(rows,'p1')/prob(rows,'p2'),8);
+  assert.equal(drawCost(opts,10),60);
   assert.throws(()=>preview({...opts,filters:['mvp','mvp']}));
   assert.equal(new Set(filterCatalog.map(f=>f.id)).size,filterCatalog.length);
 });
@@ -113,4 +113,46 @@ test('opponent pool progression keeps early stars possible and raises late-star 
   const opts={machine:'opponent',pool,team:pool[0].team};
   const early=prob(preview({...opts,round:1}),'a'),late=prob(preview({...opts,round:82}),'a');
   assert(early>0&&late>early&&late<=.5);
+});
+
+test('same-budget targeted recruitment retains broad alternatives, including version guarantees',async t=>{
+  const {profileName}=await import('../src/data.js');
+  if(profileName!=='original')return t.skip('Public career calibration uses the original pool.');
+  const byId=id=>filterCatalog.find(f=>f.id===id).matches;
+  const controls={machine:'general'};
+  for(const [id,target] of [['C',p=>p.pos==='C'],['mvp',byId('mvp')],
+    ...['style-rebounder','style-playmaker','attr-threePoint','style-sixth'].map(id=>[id,byId(id)])]){
+    for(const coins of [10,30]){
+      const base=walletOdds(controls,coins,target);
+      const narrowed=walletOdds({machine:'enhanced',filters:[id]},coins,target);
+      assert.ok(narrowed.chance>base.chance,`${id} at ${coins} coins`);
+      assert.ok(narrowed.cards<base.cards);
+    }
+  }
+  const generalYoung=walletOdds(controls,10,byId('young'));
+  close(generalYoung.chance,1);
+  assert.ok(walletOdds({machine:'enhanced',filters:['young']},10,byId('young')).chance<generalYoung.chance);
+  const impossible=p=>byId('PG')(p)&&byId('C')(p);
+  assert.equal(walletOdds({machine:'enhanced',filters:['PG','C']},30,impossible).chance,0);
+});
+
+test('franchise plus real attributes can target an identity while every slot still honors the identity cap',async t=>{
+  const {profileName}=await import('../src/data.js');
+  if(profileName!=='original')return t.skip('Original Denver target belongs to the public pool.');
+  const opts={machine:'franchise',team:'DEN',filters:['C','allStar']}, target=p=>p.identityId==='orig-109';
+  assert.ok(walletOdds(opts,30,target).chance>walletOdds({...opts,filters:[]},30,target).chance);
+  for(const version of [undefined,'ROOKIE','PRIME']){
+    const rows=preview({...opts,version}), ids=new Set(rows.map(r=>r.player.identityId));
+    assert.ok([...ids].every(id=>prob(rows,id)<=.5+1e-12));
+    assert.ok(rows.some(r=>r.player.pos!=='C' && !r.player.awards.includes('allStar') && r.probability>0));
+  }
+});
+
+test('finite wallet quotes reflect legal singles when a theme lacks guaranteed slots',()=>{
+  const pool=[fixture('a'),fixture('b'),fixture('c')],opts={machine:'special',pool};
+  const result=walletOdds(opts,53,p=>p.identityId==='a');
+  assert.equal(result.cards,10);assert.equal(result.remaining,3);
+  close(result.chance,1-(2/3)**10);close(result.expected,10/3);
+  assert.throws(()=>walletOdds(opts,-1,()=>true));
+  assert.throws(()=>walletOdds({machine:'opponent'},10,()=>true));
 });

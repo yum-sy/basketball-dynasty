@@ -117,6 +117,7 @@ const messages = {
   '남은 영입 결과를 처리하세요.':'Resolve the remaining recruitment results.',
   '1회 또는 10회를 선택하세요.':'Choose one draw or ten draws.',
   '코인이 부족합니다.':'Not enough coins.',
+  '코인 예산을 확인하세요.':'Check the coin budget.',
   '유효한 선수가 부족합니다.':'There are too few eligible players.',
   '영입 결과를 선택하세요.':'Select a recruitment result.',
   '이미 같은 선수가 있습니다.':'This player is already on your roster.',

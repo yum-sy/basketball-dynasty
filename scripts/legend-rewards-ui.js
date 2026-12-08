@@ -63,6 +63,28 @@ try{
         assert(fits,[lang,first,second,width,height].join(" "));
         if(process.env.BD_REWARD_SHOTS)await page.screenshot({path:process.env.BD_REWARD_SHOTS+"/"+lang+"-"+first+(category&&category!=="physical"?"-"+category:"")+"-"+width+".png"});
       }
+      if(first==="recover"){
+        const width=lang==="en"?320:360,height=lang==="en"?568:640;
+        await page.setViewportSize({width,height});
+        await page.locator('.rewardCard[data-choice="recover"]').click();
+        const receipt=page.locator(".office .teamRecoveryReceipt");
+        await receipt.waitFor();
+        const copy=await receipt.innerText(),box=await receipt.boundingBox();
+        assert.equal(await receipt.getAttribute("aria-label"),lang==="en"?"Team recovery":"팀 회복");
+        const player=await page.evaluate(async()=>{
+          const s=await (await import("/src/storage.js")).load("legendary");
+          const tired=s.lastTeamRecovery.mostTired;
+          return tired && (await import("/src/i18n.js")).localize(tired.name)+" "+tired.before+"→"+tired.after;
+        });
+        if(player)assert(copy.includes(player));
+        assert(box.x>=0 && box.y>=0 && box.y+box.height<=height && box.x+box.width<=width);
+        await page.reload();await receipt.waitFor();
+        assert.equal(await receipt.innerText(),copy);
+        await page.locator('[data-act="openmatch"]').click();
+        await page.locator('.live-match').waitFor();
+        await page.locator('nav a[href$="/home"]').click();
+        assert.equal(await receipt.count(),0);
+      }
       if(second==="prospectCamp"){
         const card=cards.filter({has:page.locator('[data-reward-art="prospectCamp"]')});
         const names=await page.evaluate(async()=>{

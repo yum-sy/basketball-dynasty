@@ -1,3 +1,4 @@
+import {recordHalfGame} from "./all-star-break.js";
 import {finishMatchPrep,selectMatchPrep,startMatchPrep} from './match-prep.js';
 import {finishRoleGame,manageRoleTrial,reconcileRoleTrial,startRoleGame} from './role-trial.js';
 import {rememberClubIssueAtTipoff,respondToClubIssue,settleClubIssue} from './club-issues.js';
@@ -7,7 +8,8 @@ import {legendaryPool} from './legend-rosters.js';
 import {applyTrainingGrowth,naturalAttributeCeiling,trainingRoom} from './training-caps.js';
 import {trainingSession} from './training.js';
 import {bookGame,closeAccounts,financialClock,planClub} from './finance.js';
-import {afterGame,intervalDays,treatment,recoverySession,ageHealth,setAvailability} from './health.js';
+import {applyTeamRecovery} from './squad-preview.js';
+import {afterGame,intervalDays,treatment,ageHealth,setAvailability} from './health.js';
 import {recordMilestones,finishFranchiseSeason,onSigning,reviewClubMilestones} from './milestones.js';
 import {collectAwardGame,issueSeasonAwards,finalsAward} from './season-awards.js';
 import {issueEvent,resolveEvent} from './events.js';
@@ -105,6 +107,7 @@ function startMatch(s){
   }
   s.aiTactics=coachPlan(s,chosen);
   s.match=openMatch(s,chosen);
+  delete s.lastTeamRecovery;
   startMatchPrep(s,s.match);
   startRoleGame(s,s.match);
   s.match.temporaryCoachBonus=s.towerCoachBonus??0;s.towerCoachBonus=0;s.scoutingReport=null;
@@ -134,6 +137,7 @@ function settle(s){
   const m=s.match,won=m.score[0]>m.score[1],opponent=s.opponent;
   s.lastMatch=m;s.match=null;s.trainingDay++;s.familiarity=Math.min(100,(s.familiarity??0)+1);
   if(s.mode==='career'){
+    recordHalfGame(s,m);
     const totals=matchupTotals(m.box);
     s.recentTeamStats=[...(s.recentTeamStats??[]).filter(g=>g.season===s.season),
       {season:s.season,totals}].slice(-3);
@@ -463,7 +467,7 @@ function chooseReward(s,o){
     check(target.injury>0,'부상 중인 선수를 선택하세요.');
     treatment(target,s,Infinity);target.fatigue=0;target.condition=100;
   }
-  else if(o.choice==='recover')for(const p of s.roster)recoverySession(p,s,3*intervalDays(s),rules.legendRecovery);
+  else if(o.choice==='recover')s.lastTeamRecovery=applyTeamRecovery(s);
   else throw new Error('보상 종류를 확인하세요.');
   s.reward=null;
   if(s.games===82&&s.phase==='regular'){

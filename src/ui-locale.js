@@ -400,7 +400,6 @@ export const uiMessages = {
   "머신 선택": "Machine",
   "확률 강화 필터 ·": "Boost filters ·",
   "개 선택": "selected",
-  "일치하는 조건마다 가중치 ×2.5": "Each matching filter multiplies the weight by 2.5.",
   "1회 ·": "1 draw ·",
   "10회 ·": "10 draws ·",
   "10회 불가 ·": "10 draws unavailable ·",

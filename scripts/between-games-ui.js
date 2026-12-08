@@ -213,6 +213,46 @@ try{
   await page.goto(base+"#career/match");await page.reload();
   await page.locator(".career-final [data-act=newsetup]").waitFor();
   assert.equal(await page.locator(".career-prepare,[data-act=openmatch]").count(),0);
+  // The break starts on the fifteenth final and ends as soon as game sixteen tips off.
+  for(const [language,width,height] of [["ko",360,640],["en",320,568]]){
+    await page.setViewportSize({width,height});
+    await page.evaluate(async lang=>{
+      const {createGame,command}=await import("/src/game.js"),{assemble}=await import("/src/league.js");
+      const {save}=await import("/src/storage.js");
+      let s=createGame("career","ATL",12345);
+      s.roster=assemble(s,s.team,s.season);
+      for(let i=0;i<14;i++)s=command(s,"skip");
+      await save(s);
+      localStorage.setItem("bd-language",lang);
+    },language);
+    await page.goto(base+"#career/match");await page.reload();
+    await button("openmatch").click();await button("skip").click();
+    const primary=page.locator(".career-next .primary");
+    assert.equal(await primary.innerText(),language==="ko"?"올스타 휴식기":"All-Star break");
+    await primary.click();
+    const desk=page.locator(".all-star-office"),scout=desk.locator("a");
+    for(const action of [scout,desk.locator('[data-act="openmatch"]')]){
+      const box=await action.boundingBox();assert(box && box.x>=0 && box.y>=0 && box.x+box.width<=width+1 && box.y+box.height<=height);
+    }
+    const before=await page.evaluate(async()=>(await (await import("/src/storage.js")).load("career")).coins);
+    const cost=Number((await desk.locator("a+small").innerText()).match(/\d+/g).at(language==="ko"?1:0));
+    await scout.click();
+    const boost=page.locator('input[data-filter]:checked');
+    assert.equal(await page.locator("#machine").inputValue(),"enhanced");
+    assert.equal(await boost.count(),1);
+    const selected=await boost.getAttribute("data-filter");
+    const oneDraw=page.locator('[data-act="draw"][data-count="1"]');
+    assert((await oneDraw.innerText()).includes(String(cost)));
+    assert.equal(await page.evaluate(async()=>(await (await import("/src/storage.js")).load("career")).coins),before);
+    await page.reload();
+    assert.equal(await boost.getAttribute("data-filter"),selected);
+    const drawBox=await oneDraw.boundingBox();assert(drawBox && drawBox.y>=0 && drawBox.y+drawBox.height<=height);
+    await page.locator('nav a[href$="/home"]').click();
+    await desk.locator('[data-act="openmatch"]').click();
+    await page.locator(".live-match").waitFor();
+    await page.locator('nav a[href$="/home"]').click();
+    assert.equal(await desk.count(),0);
+  }
   assert.deepEqual(errors,[]);
   console.log("Mobile Legendary rotation saved after three matches; career promise settled and reload verified.");
 }finally{await browser?.close();await server.close();}

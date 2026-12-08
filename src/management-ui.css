@@ -64,3 +64,11 @@
 .career-next {margin:6px 0;padding-block:4px;border-bottom:1px solid #87958b}
 .career-next>.actions {margin:3px 0}
 .career-next>.actions>* {min-height:44px}
+.teamRecoveryReceipt .recoveredPlayer {display:inline-block;max-width:calc(100% - 11em);overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
+.fixture .teamRecoveryReceipt {display:block;white-space:nowrap;min-width:0;grid-column:1/-1;padding:4px 8px;background:#254b50;color:var(--cream);line-height:1.3}
+.all-star-office>div {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;align-items:center;padding:6px 8px}
+.all-star-office>div>small:first-child,.all-star-office>div>strong,.all-star-office .emergencyContract {grid-column:1/-1}
+.all-star-office>div>a,.all-star-office>div>button {min-height:44px}
+.all-star-office>div>a {grid-column:1}
+.all-star-office>div>small:not(:first-child) {grid-column:1;font-size:12px}
+.all-star-office>div>button {grid-column:2;grid-row:3/5}
