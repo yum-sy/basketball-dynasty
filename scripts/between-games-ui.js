@@ -131,8 +131,14 @@ try{
     await page.locator('[data-act="finalStats"]').waitFor();
     const report=await page.evaluate(async()=>(await (await import("/src/storage.js")).load("career")).clubIssues.lastResult);
     assert.equal(report.kind,issue.kind);
+    const score=await page.locator(".career-final header").boundingBox(),recap=await page.locator(".career-final .desk-recap").boundingBox();
+    const prepare=page.locator(".career-next .career-prepare");
+    const navigation=await prepare.boundingBox();
+    assert(score && recap && navigation && score.y<recap.y && recap.y<navigation.y && navigation.y+navigation.height<=640);
+    assert.match(await prepare.getAttribute("class"),/primary/);
+    assert.equal(await button("openmatch").count(),1);
     assert((await page.locator(".desk-recap").first().innerText()).includes(report.detail[language]));
-    await page.locator('nav a[href$="/home"]').click();
+    await prepare.click();
     await page.locator(".club-issue-receipt summary").click();
     assert((await page.locator(".club-issue-receipt").innerText()).includes(report.detail[language]));
     const records=page.locator('nav a[href$="/records"]');
@@ -170,6 +176,43 @@ try{
   const localizedReceipt=await page.evaluate(async text=>(await import("/src/i18n.js")).localize(text),parent.detail.en);
   assert((await thread.innerText()).includes(localizedReceipt));
   assert.equal(await page.locator(".club-issue-source a").count(),1);
+  await close();
+  await page.goto(base+"#career/match");
+  assert((await page.locator(".career-next").innerText()).includes("New club issue"));
+  await page.locator(".career-next [data-act=openmatch]").click();
+  await page.locator(".live-match").waitFor();
+  await button("skip").click();
+  await page.locator(".career-final").waitFor();
+  // Play to the last game of a season, then through a new season and a bankruptcy.
+  const ending=await page.evaluate(async()=>{
+    const {createGame,command}=await import("/src/game.js"),{assemble}=await import("/src/league.js"),{save}=await import("/src/storage.js");
+    let s=createGame("career","ATL",12345);
+    s.roster=assemble(s,s.team,s.season);
+    s.money=1000;
+    while(["regular","playoffs"].includes(s.phase))s=command(s,"skip");
+    await save(s);
+    return s.phase;
+  });
+  assert.equal(ending,"offseason");
+  await page.goto(base+"#career/match");await page.reload();
+  await page.locator(".career-final header").waitFor();
+  assert.equal(await page.locator(".career-final [data-act=nextSeason]").count(),1);
+  assert.equal(await page.locator(".career-prepare,[data-act=openmatch]").count(),0);
+  await button("nextSeason").click();
+  await page.locator(".career-final").waitFor({state:"detached"});
+  await page.reload();
+  assert.equal(await page.locator(".career-final").count(),0);
+  const bankruptcy=await page.evaluate(async()=>{
+    const {load,save}=await import("/src/storage.js"),{command}=await import("/src/game.js");
+    let s=await load("career");
+    s.money=-500;s.crisisDay=s.day-(await import("/data/economy.js")).economy.crisisDeadlineDays+1;
+    s=command(s,"skip");await save(s);
+    return s.reason;
+  });
+  assert.equal(bankruptcy,"bankruptcy");
+  await page.goto(base+"#career/match");await page.reload();
+  await page.locator(".career-final [data-act=newsetup]").waitFor();
+  assert.equal(await page.locator(".career-prepare,[data-act=openmatch]").count(),0);
   assert.deepEqual(errors,[]);
   console.log("Mobile Legendary rotation saved after three matches; career promise settled and reload verified.");
 }finally{await browser?.close();await server.close();}

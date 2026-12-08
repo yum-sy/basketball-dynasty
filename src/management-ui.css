@@ -57,3 +57,10 @@
 .club-issue-source {margin-top:8px;border-top:1px solid #87958b}
 .club-issue-source summary {cursor:pointer;padding:5px 0;font-size:.9em}
 .club-issue-source p {margin:2px 0;line-height:1.4}
+.career-final>header {display:grid;grid-template-columns:auto 1fr;align-items:center;gap:1px 10px;background:var(--navy);color:var(--cream);padding:6px 10px}
+.career-final>header h2 {margin:0;color:var(--orange);font-size:clamp(18px,4vw,26px)}
+.career-final>header strong {font-size:clamp(26px,6vw,38px);line-height:1.1;font-variant-numeric:tabular-nums}
+.career-final>header small {grid-column:1/-1}
+.career-next {margin:6px 0;padding-block:4px;border-bottom:1px solid #87958b}
+.career-next>.actions {margin:3px 0}
+.career-next>.actions>* {min-height:44px}

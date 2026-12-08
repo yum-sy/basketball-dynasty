@@ -21,6 +21,38 @@ const {
   assists,
   boards,
 } = matchBalance;
+function schemeUsed(match,side,scheme) {
+  const period=match.instructionSchemes;
+  return period?.quarter===match.quarter && period.used[side].includes(scheme);
+}
+function markSchemeUsed(match,side,scheme) {
+  if(match.instructionSchemes?.quarter!==match.quarter)
+    match.instructionSchemes={quarter:match.quarter,used:[[],[]]};
+  match.instructionSchemes.used[side].push(scheme);
+  match.continuedBoost??=[null,null];
+  match.continuedBoost[side]=scheme;
+}
+
+// Use the complete pre-edit plan so reversing edits before the shot cannot
+// create preparation. Old saves can still spend their already-pending bonus.
+function planKey(tactics,side){
+  return JSON.stringify(side===0 ?
+    [tactics.offense,tactics.focusId??null,tactics.tempo??0,tactics.outside??0] :
+    [tactics.defense,Object.entries(tactics.matchups??{}).sort(([a],[b])=>a.localeCompare(b))]);
+}
+export function updateInstruction(match,side,previous,next){
+  if(!match || match.instructions?.[side]===2)return;
+  const before=planKey(previous,side),after=planKey(next,side);
+  if(before===after)return;
+  if(match.instructions?.[side]===1 && !match.instructionOrigins?.[side])return;
+  match.instructionOrigins??=[null,null];
+  const origin=match.instructionOrigins[side]??before;
+  const changed=origin!==after;
+  match.instructionOrigins[side]=changed?origin:null;
+  const scheme=side===0?next.offense:next.defense;
+  match.instructions??=[0,0];
+  match.instructions[side]=Number(changed && !schemeUsed(match,side,scheme));
+}
 export function prepareInstruction(match,side,timeout=false){
   if(!match)return;
   match.instructions??=[0,0];
@@ -257,7 +289,9 @@ export function possession(s, m) {
   const tactics = preparedOffense(m,k,calledTactics,call);
   const baseDefense = (d === 0 ? s.tactics : s.aiTactics).defense;
   const defense = call && d === 0 ? call : baseDefense;
-  const changedSet = call && call !== (k === 0 ? baseTactics.offense : baseDefense);
+  const scheme=k===0?tactics.offense:defense;
+  if(m.continuedBoost && m.continuedBoost[k]!==scheme)m.continuedBoost[k]=null;
+  const changedSet=call && call!==(k===0?baseTactics.offense:baseDefense) && call!==m.continuedBoost?.[k];
   if(call)m.playCalls[k]=null;
   let instruction = 0;
   const p = scorer(s, atk, tactics.offense, tactics.focusId);
@@ -466,7 +500,15 @@ export function possession(s, m) {
         accuracy.max,
       );
       const attempt=!fouled || shooting;
-      if(attempt)instruction=Math.max(m.instructions?.[k] ?? 0, changedSet ? 1 : 0);
+      if(attempt){
+        const directed=m.instructions?.[k]??0;
+        if(directed===2)instruction=2;
+        else if((directed===1 || changedSet) && !schemeUsed(m,k,scheme)){
+          instruction=1;
+          markSchemeUsed(m,k,scheme);
+        }
+        if(m.instructionOrigins)m.instructionOrigins[k]=null;
+      }
       const coached=instructedAccuracy(chance,k,instruction);
       if(attempt && m.instructions)m.instructions[k]=0;
       const made = attempt && random(s) < coached * (shooting ? fouls.andOne : 1);

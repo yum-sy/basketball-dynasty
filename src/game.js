@@ -16,7 +16,7 @@ import {profileName,players,teams,draw,drawCost,opponentOptions,rollRecruitFilte
 import {advanceBracket,assemble,beginPlayoffs,finishRound,generated,grant,openingLegendRoster,poolFor,ranking,recruitFranchiseAlumnus,seedLeague,setOpponent,snapshot} from './league.js';
 import {rotationSlots,rosterAssignments,autoAssignments,setRosterPlan} from './roster-plan.js';
 import {coachPlan} from './ai.js';
-import {openMatch,possession,prepareInstruction} from './match.js';
+import {openMatch,possession,prepareInstruction,updateInstruction} from './match.js';
 import {clamp,luxuryTax,positions,random,rules,salaryFor,initialContractYears,shuffle} from './rules.js';
 export {luxuryTax,salaryFor,initialContractYears,rules,ranking};
 const check=(condition,message)=>{if(!condition)throw new Error(message);};
@@ -635,8 +635,8 @@ export function command(state,type,o={}){
       s.tactics={...previous,offense:attack,defense};
       if(o.focusId!==undefined)s.tactics.focusId=o.focusId?findPlayer(s,o.focusId).id:undefined;
       for(const key of ['tempo','outside'])if(Number.isFinite(o[key]))s.tactics[key]=clamp(o[key],-1,1);
-      if(['offense','focusId','tempo','outside'].some(key=>(previous[key]??0)!==(s.tactics[key]??0)))prepareInstruction(s.match,0);
-      if(previous.defense!==defense)prepareInstruction(s.match,1);
+      updateInstruction(s.match,0,previous,s.tactics);
+      updateInstruction(s.match,1,previous,s.tactics);
       break;
     }
     case 'rotation':{
@@ -649,8 +649,9 @@ export function command(state,type,o={}){
     case 'matchup':{
       check(s.match,'경기 중 수비 매치업을 설정할 수 있습니다.');
       const defender=findPlayer(s,o.id);check(s.match.sides[1].some(p=>p.id===o.opponentId),'상대 선수를 확인하세요.');
-      if(s.tactics.matchups?.[o.opponentId]!==defender.id)prepareInstruction(s.match,1);
-      s.tactics.matchups={...s.tactics.matchups,[o.opponentId]:defender.id};break;
+      const previous=s.tactics;
+      s.tactics={...previous,matchups:{...previous.matchups,[o.opponentId]:defender.id}};
+      updateInstruction(s.match,1,previous,s.tactics);break;
     }
     case 'autoLineup':setRosterPlan(s,autoAssignments(s,o.mode));break;
     case 'assignRole':{

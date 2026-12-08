@@ -150,3 +150,49 @@ test('reaffirming the base play leaves odds and RNG identical to watching',()=>{
     assert.equal(manual.rng,watched.rng);
   }
 });
+
+test('ordinary execution rewards each actual scheme once per side per period, even with alternating calls',()=>{
+  let s=start();
+  const calls=['Five Out','Post Up'].filter(t=>t!==s.tactics.offense);
+  if(calls.length<2)calls.push('Isolation');
+  const expected=new Set(calls), rewarded=[];
+  for(let i=0;i<60 && s.match.quarter===1;i++){
+    if(s.match.ball===0){
+      const t=calls[i%2];
+      s=command(s,'callPlay',{side:0,tactic:t});
+    }
+    s=command(s,'step');
+    if(s.match.last.side===0 && s.match.last.court.instruction===1)
+      rewarded.push(s.match.last.court.offense);
+  }
+  assert.deepEqual(new Set(rewarded),expected);
+  assert.equal(rewarded.length,expected.size);
+});
+
+test('held play does not earn another bonus at a quarter break or after save and restore',()=>{
+  let s=start(),count=0;
+  const tactic=s.tactics.offense==='Five Out'?'Post Up':'Five Out';
+  while(s.match.quarter<3){
+    if(s.match.ball===0)s=command(s,'callPlay',{side:0,tactic});
+    s=command(s,'step');
+    if(s.match.last.side===0 && s.match.last.court.instruction===1)count++;
+    if(s.match.quarter===2 && s.match.clock===720)s=importSave(exportSave(s));
+  }
+  assert.equal(count,1);
+});
+
+test('reversing edits cancels unspent ordinary coaching, repeated slider changes cannot farm the scheme, and timeout still works',()=>{
+  let s=start();
+  const original=s.tactics.tempo??0,alternate=original===1?-1:1;
+  s=command(command(s,'tactics',{tempo:alternate}),'tactics',{tempo:original});
+  assert.equal(s.match.instructions[0],0);
+  s=command(s,'tactics',{tempo:alternate});
+  while(!s.match.last?.court.instruction)s=command(s,'step');
+  assert.equal(s.match.last.court.instruction,1);
+  s=importSave(exportSave(s));
+  s=command(s,'tactics',{tempo:original});
+  assert.equal(s.match.instructions[0],0);
+  s=command(s,'tactics',{outside:.5});assert.equal(s.match.instructions[0],0);
+  s=command(s,'timeout');assert.deepEqual(s.match.instructions,[2,2]);
+  s=command(s,'tactics',{outside:.7});assert.deepEqual(s.match.instructions,[2,2]);
+});
