@@ -75,3 +75,8 @@ export function allStarBreakReport(state){
   if(report.position || report.available<9)return {...report,kind:"depth"};
   return {...compared,kind:count===15?"keep":"limited"};
 }
+
+export function halfSeasonTarget(report){
+  if(report.kind==="depth")return report.position??"style-sixth";
+  return {rebounds:"style-rebounder",turnovers:"style-playmaker",perimeter:"attr-threePoint"}[report.kind]??null;
+}

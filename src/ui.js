@@ -1,4 +1,4 @@
-import {allStarBreakReport} from "./all-star-break.js";
+import {allStarBreakReport,halfSeasonTarget} from "./all-star-break.js";
 import {openingRecruitment,recoveryPreview} from "./squad-preview.js";
 import {getRematchNote} from "./rematch.js";
 import {available} from "./health.js";
@@ -918,10 +918,6 @@ function recoveryReceipt(){
     r.lessStressed?rosterText("부담 완화 "+r.lessStressed+"명",r.lessStressed+" less stressed"):
     rosterText("모두 회복 상태","Squad already rested");
   return '<small class="teamRecoveryReceipt" aria-label="'+h(label)+'">'+h(label+" · "+detail)+'</small>';
-}
-function halfSeasonTarget(report){
-  if(report.kind==="depth")return report.position??"style-sixth";
-  return {rebounds:"style-rebounder",turnovers:"style-playmaker",perimeter:"attr-threePoint"}[report.kind]??null;
 }
 function allStarOffice(report){
   const title=rosterText("올스타 휴식기","All-Star break");
@@ -2299,6 +2295,30 @@ function transferSummary(card,player) {
     return '<div class="transferStat"><b>'+h(localize(attrNames[change.key]))+'</b><strong>'+h(transferGain(change))+'</strong><small>'+h(rating)+'</small></div>';
   }).join("");
 }
+function recommendationComparison(p){
+  const target=state.pendingOfficeTarget;
+  const filter=data.filterCatalog.find(f=>f.id===target);
+  if(!isCareer() || !filter)return "";
+  const depth=data.positions.includes(target);
+  const position=depth?target:p.pos;
+  const assignments=rosterAssignments(state);
+  const slots=target==="style-sixth"?["sixth","backup-"+position,"starter-"+position,...rotationSlots]:["starter-"+position,"backup-"+position,...rotationSlots];
+  const peers=slots.map(slot=>state.roster.find(v=>v.id===assignments[slot])).filter(v=>v && available(v) && v.minutes!==0);
+  const peer=peers[0];
+  const keys=({
+    "style-rebounder":["defensiveRebound","offensiveRebound"],
+    "style-playmaker":["ballHandling","passing"],
+    "attr-threePoint":["threePoint"],
+    "style-sixth":["ovr","stamina"]
+  })[target]??["ovr","stamina"];
+  const title=depth?localize(target)+" "+rosterText("보강","depth"):localize(filter.label);
+  const status=filter.matches(p)?rosterText("추천 일치","Match"):rosterText("추천 빗나감","Miss");
+  const header=peer?rotationLabel(playerSlot(assignments,peer.id))+" · "+localize(peer.name):rosterText("비교할 출전 선수 없음","No active rotation player");
+  const value=(player,k)=>k==="ovr"?player?.ovr:player?.attributes?.[k];
+  const meter=v=>'<span class="compareMeter"><i style="width:'+Math.max(0,Math.min(100,v??0))+'%"></i><b>'+num(v)+'</b></span>';
+  return '<section class="officeComparison"><strong>'+h(title)+'</strong><small>'+h(status)+'</small><div class="compareGrid"><span></span><b>'+rosterText("후보","Candidate")+'</b><b>'+h(header)+'</b>'+
+    keys.map(k=>'<span>'+h(k==="ovr"?rosterText("종합","OVR"):localize(attrNames[k]))+'</span>'+meter(value(p,k))+meter(value(peer,k))).join("")+'</div></section>';
+}
 function results(tray) {
   const i = tray.slots.indexOf(tray.selected),
     p = state.pending[i];
@@ -2320,7 +2340,8 @@ function results(tray) {
       "Last matchup · "+lastLine.pts+" PTS "+lastLine.reb+" REB "+lastLine.ast+" AST");
     tags.unshift('<span class="scoutHonor">'+h(line)+'</span>');
   }
-  const stats=representativeRatings(p,Object.entries(ratings));
+  const comparison=recommendationComparison(p);
+  const stats=comparison || representativeRatings(p,Object.entries(ratings));
   const detailRating=key=>playerSkillRow(p,key,ratings[key]);
   const details='<details class="scoutDetails"><summary>'+
     scoutingText("상세 능력치","Detailed ratings")+" · "+Object.keys(ratings).length+"</summary>"+ratingLegend()+
@@ -3050,7 +3071,7 @@ async function click(a) {
   }
   if (act === "draw") {
     if (
-      await apply("draw", { ...poolOptions(), count: Number(a.dataset.count) }, false)
+      await apply("draw", { ...poolOptions(), officeRecommendation: location.hash==="#career/gacha/all-star", count: Number(a.dataset.count) }, false)
     ) {
       animateDraw();
     }

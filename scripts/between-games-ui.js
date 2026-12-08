@@ -254,5 +254,38 @@ try{
     assert.equal(await desk.count(),0);
   }
   assert.deepEqual(errors,[]);
+  // Stage each office diagnosis, then buy through the ordinary controls.
+  const outcomes=new Set();
+  for(const [language,width,height] of [["ko",320,568],["en",360,640]]){
+    await page.setViewportSize({width,height});
+    for(const kind of ["perimeter","turnovers","rebounds","bench","position"]){
+      await page.evaluate(async({kind,language})=>{
+        const {createGame}=await import("/src/game.js"),{assemble}=await import("/src/league.js");
+        const {save}=await import("/src/storage.js");
+        const s=createGame("career","ATL",kind==="perimeter"?281:561);
+        s.games=15;s.roster=assemble(s,s.team,s.season);
+        const side={reb:500,tov:180,threeMade:120,threeAtt:400};
+        s.firstHalfStats={season:s.season,count:15,lastGame:15,sides:[{...side},{...side}]};
+        const opponent=s.firstHalfStats.sides[1];
+        if(kind==="perimeter")opponent.threeMade+=50;
+        if(kind==="turnovers")opponent.tov-=60;
+        if(kind==="rebounds")opponent.reb+=140;
+        if(kind==="bench")s.roster=["PG","SG","SF","PF","C"].map(pos=>s.roster.find(p=>p.pos===pos));
+        if(kind==="position")s.roster=s.roster.filter(p=>p.pos!=="C" && !p.secondaryPositions?.includes("C")).slice(0,6);
+        await save(s);localStorage.setItem("bd-language",language);
+      },{kind,language});
+      await page.goto(base+"#career/home");await page.reload();
+      await page.locator(".all-star-office a").click();
+      await page.locator('[data-act="draw"][data-count="1"]').click();
+      const comp=page.locator(".officeComparison");
+      await comp.waitFor();await page.reload();await comp.waitFor();
+      outcomes.add(await comp.locator("small").innerText());
+      for(const el of [comp.locator(".compareMeter").last(),page.locator(".scoutActions button").first()]){
+        assert(await el.evaluate(e=>{const r=e.getBoundingClientRect();return r.width>0 && r.top>=0 && r.bottom<=innerHeight && e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}),kind+" "+language+" clipped");
+      }
+      console.log(language,kind,(await comp.innerText()).replaceAll("\n"," / "));
+    }
+  }
+  assert(outcomes.has("추천 빗나감") && outcomes.has("추천 일치"));
   console.log("Mobile Legendary rotation saved after three matches; career promise settled and reload verified.");
 }finally{await browser?.close();await server.close();}

@@ -1,4 +1,4 @@
-import {recordHalfGame} from "./all-star-break.js";
+import {recordHalfGame,allStarBreakReport,halfSeasonTarget} from "./all-star-break.js";
 import {finishMatchPrep,selectMatchPrep,startMatchPrep} from './match-prep.js';
 import {finishRoleGame,manageRoleTrial,reconcileRoleTrial,startRoleGame} from './role-trial.js';
 import {rememberClubIssueAtTipoff,respondToClubIssue,settleClubIssue} from './club-issues.js';
@@ -201,6 +201,10 @@ function drawPlayers(s,o){
   const cost=drawCost(opts,count);check(s.coins>=cost,'코인이 부족합니다.');
   const result=draw(opts,count,()=>random(s));
   check(result.length===count,'유효한 선수가 부족합니다.');
+  const report=o.officeRecommendation && allStarBreakReport(s);
+  const target=report && halfSeasonTarget(report);
+  if(target)s.pendingOfficeTarget=target;
+  else delete s.pendingOfficeTarget;
   s.coins-=cost;s.pending=result;
 }
 function removeFromRoster(s,p){
@@ -247,6 +251,7 @@ function sign(s,o){
     exchangeCard(s,p,target);
   }else check(action==='pass','선택을 확인하세요.');
   s.pending.splice(index,1);
+  if(!s.pending.length)delete s.pendingOfficeTarget;
 }
 function applyRewardTraining(player,category,amount){
   if(category==='general'){
