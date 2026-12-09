@@ -31,6 +31,29 @@ try{
       await playback.click();
       await speed.hover();await page.mouse.down();await rate(3);
       await page.mouse.move(5,5);await page.mouse.up();await rate(1);
+      // Check the edges of projected text, not just the untransformed column.
+      await playback.click();
+      for(const [w,h] of [[600,900],[844,390],[390,844]]){
+        await page.setViewportSize({width:w,height:h});
+        const fits=await frame.evaluate(el=>{
+          const animation=el.getAnimations()[0], viewport=el.parentElement.getBoundingClientRect();
+          const range=document.createRange();
+          for(let percent=0;percent<100;percent+=4){
+            animation.currentTime=animation.effect.getTiming().duration*percent/100;
+            for(const paragraph of el.children){
+              range.selectNodeContents(paragraph);
+              for(const line of range.getClientRects()){
+                if(line.top>viewport.top+viewport.height*.12 && line.bottom<viewport.bottom-viewport.height*.04 &&
+                  (line.left<viewport.left-1 || line.right>viewport.right+1))return false;
+              }
+            }
+          }
+          animation.currentTime=0;
+          return true;
+        });
+        assert(fits,"Crawl text clipped at "+w+"×"+h);
+      }
+      await playback.click();
       await speed.focus();await page.keyboard.down("Space");await rate(3);
       await page.keyboard.up("Space");await rate(1);
       const touch=await page.context().newCDPSession(page),box=await speed.boundingBox();

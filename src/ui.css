@@ -335,7 +335,7 @@ body:not(.in-game):has(.entrance) main{position:relative;align-content:center;ma
 }
 .entryPile,.entryEgg{position:absolute;pointer-events:none}
 .entryPile{inset:0;background:url('/capsule-cover.webp') center/100% 100%;clip-path:ellipse(13.7% 19.5% at 50% 37%);opacity:0}
-.entryEgg{left:45.5%;top:77%;width:9%;aspect-ratio:1;opacity:0;border-radius:50%;background:url('/capsule-cover.webp') 56.02% 19.77% / 1066.67% 711.11%;clip-path:ellipse(49% 49%);filter:brightness(.95)}
+.entryEgg{left:45.5%;top:77%;width:9%;aspect-ratio:1;opacity:0;border-radius:50%;background:url('/entrance-okc-zero.png') center/contain no-repeat;filter:brightness(.95)}
 body:not(.reduced) .entrance.turning{animation:gateExit 1.55s both}
 body:not(.reduced) .turning .entryPile{animation:pileShake .45s .16s}
 body:not(.reduced) .turning .entryEgg{animation:gateDrop .94s .47s both}
@@ -362,7 +362,7 @@ body:not(.reduced) .turning .entryEgg{animation:gateDrop .94s .47s both}
 body:has(.leagueStory)>header{display:none}
 .leagueStory{position:fixed;inset:0;isolation:isolate;overflow:hidden;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 88%,#1e302e 0,#101c24 37%,#080f17 75%);color:#ffe2a2}
 .storySky{position:absolute;inset:0;z-index:-1;background-image:radial-gradient(1px 1px at 22px 15px,#adc9c1 98%,transparent),radial-gradient(1px 1px at 73px 48px,#a89774 98%,transparent);background-size:119px 83px,157px 137px;opacity:.56}
-.storyWindow{position:absolute;inset:5% 0 max(64px,12%);overflow:hidden;perspective:640px;mask-image:linear-gradient(transparent,#000 12%,#000 97%,transparent)}
+.storyWindow{position:absolute;inset:5% 0 max(64px,12%);overflow:hidden;perspective:max(640px,200dvh);mask-image:linear-gradient(transparent,#000 12%,#000 97%,transparent)}
 .storyFrame{width:min(90%,640px);margin:auto;position:relative;top:68%;transform-origin:50% 0;animation:leagueCrawl var(--crawl-time,48s) linear both;word-break:keep-all;text-wrap:pretty}
 .storyFrame h1{font-size:clamp(23px,5vw,40px);color:#ffc268;margin:0 0 .7em;text-align:center}
 .storyFrame p{font-size:clamp(17px,3vw,23px);line-height:1.65;margin:0 0 1em}
