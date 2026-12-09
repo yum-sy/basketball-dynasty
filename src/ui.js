@@ -52,6 +52,26 @@ import { playSound, getVolume, setVolume } from "./audio.js";
 import {paintReward} from "./reward-art.js";
 import { arena, portrait, badge, capsuleDial, capsuleMachine } from "./art.js";
 
+// These native actions also originate in dialogs and dynamically rendered screens.
+for(const type of ["contextmenu","selectstart","copy","cut","paste","dragstart","dragover","drop","gesturestart","gesturechange"]){
+  document.addEventListener(type,event=>event.preventDefault(),{capture:true,passive:false});
+}
+document.addEventListener("wheel",event=>{
+  if(event.ctrlKey || event.metaKey)event.preventDefault();
+},{capture:true,passive:false});
+document.addEventListener("keydown",event=>{
+  if((event.ctrlKey || event.metaKey) && ["+","=","-","_","0","a","c","x","v"].includes(event.key.toLowerCase())){
+    event.preventDefault();
+  }
+},true);
+document.addEventListener("select",event=>{
+  const field=event.target;
+  if((field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) &&
+    field.selectionStart!==null && field.selectionStart!==field.selectionEnd){
+    field.setSelectionRange(field.selectionEnd,field.selectionEnd);
+  }
+},true);
+
 function periodLabel(quarter) {
   const korean = getLanguage() === "ko";
   if (quarter > 4) return (korean ? "연장 " : "OT ") + (quarter - 4);
@@ -441,38 +461,45 @@ function playStory(){
   let hold=null;
   function release(){
     if(!hold)return;
-    hold.abort();
+    clearTimeout(hold.timer);
+    hold.listeners.abort();
     hold=null;
     frame.getAnimations()[0]?.updatePlaybackRate(1);
     speed.setAttribute("aria-pressed","false");
   }
-  function accelerate(){
+  function startHold(source,id,delay){
     if(hold)return;
-    hold=new AbortController();
-    const options={signal:hold.signal};
+    hold={id,listeners:new AbortController()};
+    const options={signal:hold.listeners.signal};
     window.addEventListener("blur",release,options);
     window.addEventListener("hashchange",release,options);
     document.addEventListener("visibilitychange",release,options);
-    speed.addEventListener("blur",release,options);
+    source.addEventListener("blur",release,options);
     frame.addEventListener("animationcancel",release,options);
-    frame.getAnimations()[0]?.updatePlaybackRate(3);
-    speed.setAttribute("aria-pressed","true");
+    const accelerate=()=>{
+      frame.getAnimations()[0]?.updatePlaybackRate(3);
+      speed.setAttribute("aria-pressed","true");
+    };
+    if(delay)hold.timer=setTimeout(accelerate,delay);
+    else accelerate();
   }
-  speed.onpointerdown=event=>{
-    if(!event.isPrimary || event.button!==0 || hold)return;
-    speed.setPointerCapture(event.pointerId);
-    accelerate();
-  };
-  speed.onpointerup=speed.onpointercancel=speed.onlostpointercapture=event=>{
-    if(event.isPrimary)release();
-  };
+  for(const source of [speed,frame.parentElement]){
+    source.onpointerdown=event=>{
+      if(!event.isPrimary || event.button!==0 || hold)return;
+      source.setPointerCapture(event.pointerId);
+      startHold(source,event.pointerId,source===speed?0:250);
+    };
+    source.onpointerup=source.onpointercancel=source.onlostpointercapture=event=>{
+      if(hold?.id===event.pointerId)release();
+    };
+  }
   speed.onkeydown=event=>{
     if(event.key!==" " && event.key!=="Enter")return;
     event.preventDefault();
-    if(!event.repeat)accelerate();
+    if(!event.repeat)startHold(speed,event.key,0);
   };
   speed.onkeyup=event=>{
-    if(event.key===" " || event.key==="Enter")release();
+    if(hold?.id===event.key)release();
   };
 }
 function finishStory(){

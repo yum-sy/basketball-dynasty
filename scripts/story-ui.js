@@ -60,6 +60,11 @@ try{
       await touch.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x:box.x+box.width/2,y:box.y+box.height/2}]});
       await rate(3);
       await touch.send("Input.dispatchTouchEvent",{type:"touchCancel",touchPoints:[]});await rate(1);
+      const bodyPoint=[{x:viewport.x+viewport.width/2,y:viewport.y+viewport.height/2}];
+      await touch.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:bodyPoint});
+      await rate(3);
+      assert.equal(await speed.getAttribute("aria-pressed"),"true");
+      await touch.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});await rate(1);
       await touch.detach();
       await frame.evaluate(e=>e.getAnimations()[0].finish());
       await page.locator(".modeSelection").waitFor();

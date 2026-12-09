@@ -362,12 +362,12 @@ body:not(.reduced) .turning .entryEgg{animation:gateDrop .94s .47s both}
 body:has(.leagueStory)>header{display:none}
 .leagueStory{position:fixed;inset:0;isolation:isolate;overflow:hidden;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 88%,#1e302e 0,#101c24 37%,#080f17 75%);color:#ffe2a2}
 .storySky{position:absolute;inset:0;z-index:-1;background-image:radial-gradient(1px 1px at 22px 15px,#adc9c1 98%,transparent),radial-gradient(1px 1px at 73px 48px,#a89774 98%,transparent);background-size:119px 83px,157px 137px;opacity:.56}
-.storyWindow{position:absolute;inset:5% 0 max(64px,12%);overflow:hidden;perspective:max(640px,200dvh);mask-image:linear-gradient(transparent,#000 12%,#000 97%,transparent)}
-.storyFrame{width:min(90%,640px);margin:auto;position:relative;top:68%;transform-origin:50% 0;animation:leagueCrawl var(--crawl-time,48s) linear both;word-break:keep-all;text-wrap:pretty}
+.storyWindow{position:absolute;inset:5% 0 max(64px,12%);overflow:hidden;perspective:100dvh;perspective-origin:50% 15%;mask-image:linear-gradient(transparent,#000 12%,#000 97%,transparent)}
+.storyFrame{width:min(90%,640px);margin:auto;position:relative;top:100%;transform-origin:50% 0;animation:leagueCrawl var(--crawl-time,48s) linear both;word-break:keep-all;text-wrap:pretty}
 .storyFrame h1{font-size:clamp(23px,5vw,40px);color:#ffc268;margin:0 0 .7em;text-align:center}
 .storyFrame p{font-size:clamp(17px,3vw,23px);line-height:1.65;margin:0 0 1em}
 .leagueStory footer{position:absolute;bottom:max(12px,env(safe-area-inset-bottom));right:6%}
-@keyframes leagueCrawl{from{transform:rotateX(34deg) translateY(0)}to{transform:rotateX(34deg) translateY(calc(-100% - 80dvh))}}
+@keyframes leagueCrawl{from{transform:rotateX(42deg) translateY(-24dvh)}to{transform:rotateX(42deg) translateY(calc(-100% - 150dvh))}}
 .storyWindow.staticStory{overflow:auto;mask-image:none}
 .staticStory .storyFrame{top:0;animation:none}
 /* A single tab row keeps the full schedule of screens within tablet widths. */
@@ -424,3 +424,14 @@ body:has(.leagueStory)>header{display:none}
 .recruitTarget:has([data-transfer-preview]){width:100%;min-width:0}
 
 #storySpeed{touch-action:none;user-select:none;-webkit-touch-callout:none}
+
+/* Keep single-finger panning available inside the game's scrollable panels. */
+html,body,body *{
+  touch-action:pan-x pan-y;
+  user-select:none;
+  -webkit-user-select:none;
+  -webkit-touch-callout:none;
+  -webkit-user-drag:none;
+}
+
+.storyWindow:not(.staticStory){touch-action:none}
