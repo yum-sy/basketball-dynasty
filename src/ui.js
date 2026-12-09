@@ -48,7 +48,7 @@ import * as data from "./data.js";
 import { franchiseMilestones } from "./milestones.js";
 import { specialOptions } from "./special.js";
 import { load, save, exportSave, importSave } from "./storage.js";
-import { playSound, getVolume, setVolume } from "./audio.js";
+import { playSound, getVolume, setVolume, setMusicScene } from "./audio.js";
 import {paintReward} from "./reward-art.js";
 import { arena, portrait, badge, capsuleDial, capsuleMachine } from "./art.js";
 
@@ -244,6 +244,8 @@ function restorePlayback(){
         ?Math.max(350,seconds*1000/clip.clockStop):clip.detailed?Math.max(1250,Math.min(3200,seconds*170)):clip.mode==="FAST"?500:650;
       clipTime=timeAt(clip,Math.min(1,Math.max(0,Number(stored.elapsed)||0)/oldDuration));
     }
+    clip.soundProgress=progressAt(clip,clipTime);
+    clip.pointsHeard=moment(clip,clip.soundProgress).score[clip.event.side]-clip.score[clip.event.side];
   }catch{}
 }
 function go(to) {
@@ -312,7 +314,16 @@ function paintScore(root,progress){
   const v=moment(clip,progress), score=root.querySelector(".score");
   clip.court.clock=v.clock;clip.court.score=v.score;
   const pointsShown=v.score[clip.event.side]-clip.score[clip.event.side];
-  if(watching && pointsShown>(clip.pointsHeard??0))playSound("score");
+  if(watching && pointsShown>(clip.pointsHeard??0))playSound("net");
+  const prior=clip.soundProgress??0;
+  if(watching && progress>prior){
+    const crossed=phase=>prior<phase && progress>=phase;
+    const liveBall=clip.event.type!=="free" || clip.event.court?.andOne;
+    if(liveBall && crossed(.30) && clip.attackSound)playSound("dribble");
+    if(liveBall && crossed(.52) && clip.index%4===1)playSound("sneaker");
+    if(clip.highlight && crossed(.90))playSound("crowd");
+  }
+  clip.soundProgress=progress;
   clip.pointsHeard=pointsShown;
   root.dataset.watchDetailed=String(clip.detailed);
   root.dataset.watchSide=String(clip.event.side);
@@ -575,6 +586,7 @@ function focusContent(){
   ($("gameContent")??$("main")).focus({preventScroll:true});
 }
 function render() {
+  setMusicScene(state?"game":"title");
   const gameTitle=rosterText("바스켓볼 다이너스티","Basketball Dynasty");
   const screenTitle=state?localize(screens[page])+" · "+localize(teamLabel(state.team)):
     location.hash==="#modes"?rosterText("모드 선택","Select mode"):location.hash==="#story"?rosterText("프롤로그","Prologue"):"";
@@ -2697,6 +2709,9 @@ async function apply(type, payload = {}, refresh = true, projected = null) {
 }
 function prepareCourt(){
   const end=clip.next.match??clip.next.lastMatch;
+  const previous=end.events.at(-2);
+  clip.attackSound=clip.event.court?.offense==="Run and Gun" || previous?.type==="steal" ||
+    ["layup","dunk"].includes(clip.event.shotType);
   clip.court={...end,quarter:clip.event.quarter,clock:clip.startClock,score:clip.score,last:clip.event};
 }
 function startClip(){
@@ -2736,7 +2751,7 @@ async function finishClip(continuePlay=false){
   try{sessionStorage.removeItem("bd-watch-"+state.mode);}catch{}
   rememberPlayback();
   if(!state.match){stop();clearPlayback();playSound("buzzer");}
-  else if(!completed.event.points && completed.detailed)playSound("dribble");
+  else if(completed.event.quarter!==state.match.quarter)playSound("buzzer");
   if(continuePlay && watching && state.match)startClip();
   else render();
   return true;
@@ -2879,7 +2894,6 @@ async function click(a) {
     machine = "general";
     machineTeam = next.team;
     go(m + "/home");
-    playSound("whistle");
     return;
   }
   if(act==="importPicker"){$("importFile").click();return;}
@@ -2909,10 +2923,11 @@ async function click(a) {
     return;
   }
   if (act === "openmatch") {
-    if (!state.match && !(await apply("startMatch", {}, false))) return;
+    const tipoff=!state.match;
+    if (tipoff && !(await apply("startMatch", {}, false))) return;
     playOnArrival = a.dataset.autoplay === "true";
     go(state.mode + "/match");
-    playSound("whistle");
+    if(tipoff){playSound("whistle");playSound("crowd");}
     return;
   }
   if(act==="watchMode" && Object.hasOwn(watchLabels,m)){
@@ -2929,7 +2944,7 @@ async function click(a) {
     if(act==="timeout"){
       if(!(await apply("timeout")))return;
       startSidelineCue("timeout");
-      playSound("whistle");
+      playSound("buzzer");
     }
     openCallSheet(state.match.ball,act==="timeout");return;
   }
@@ -2967,10 +2982,11 @@ async function click(a) {
     const finishingCurrent=!!clip && clip.before===state;
     if(!(await finishClip()) || !state.match)return;
     if(act==="step" && finishingCurrent)return;
-    if (await apply(act))
-      playSound(
-        state.match ? "dribble" : "buzzer",
-      );
+    const period=state.match.quarter;
+    if(await apply(act)){
+      if(!state.match || state.match.quarter!==period)playSound("buzzer");
+      if(act==="step" && (state.match??state.lastMatch)?.last?.points)playSound("net");
+    }
     return;
   }
   if (act === "rotationEdit") {
