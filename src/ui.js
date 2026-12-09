@@ -407,9 +407,17 @@ const openingStory={
     "No one knows what happened that night. In the days that followed, more players appeared in the capsules, each wearing the jersey of a different season. When word spread that they would face each other on the same court, requests to carry the opener came in from beyond Earth. The thirty clubs agreed to draw lots for the first chance to offer each new arrival a contract.",
     "Tonight, the 2020–21 season opens. In the tunnel, a sterile capsule opens. A long shadow falls across the hardwood. The arena announcer lifts the mic. “Born in Brooklyn. Out of the University of North Carolina.” Here and there in the stands, people whisper the same name. “A first-round draft pick. A superstar. Ladies and gentlemen, give it up for… M..."]
 };
+function crawlIcon(shape){
+  const paths={
+    pause:"M2 2h3v10H2z M8 2h3v10H8z",
+    play:"M3 1h2v2h3v2h3v3H8v2H5v2H3z",
+    fast:"M0 2h2v2h2v2h2v2H4v2H2v2H0z M7 2h2v2h2v2h2v2h-2v2H9v2H7z"
+  };
+  return '<svg aria-hidden="true" viewBox="0 0 14 14" fill="currentColor" shape-rendering="crispEdges"><path d="'+paths[shape]+'"/></svg>';
+}
 function storyScreen(){
   const en=getLanguage()==="en",[title,...lines]=openingStory[en?"en":"ko"];
-  return `<section class="leagueStory"><div class="storySky" aria-hidden="true"></div><div class="storyWindow" tabindex="0"><article class="storyFrame"><h1>${title}</h1>${lines.map(line=>"<p>"+line+"</p>").join("")}</article></div><footer><div class="storyControls"><button type="button" class="compact" id="storyPlayback">${en?"Pause":"일시정지"}</button>${btn("finishStory",en?"Skip intro →":"건너뛰기 →","compact")}</div></footer></section>`;
+  return `<section class="leagueStory"><div class="storySky" aria-hidden="true"></div><div class="storyWindow" tabindex="0"><article class="storyFrame"><h1>${title}</h1>${lines.map(line=>"<p>"+line+"</p>").join("")}</article></div><footer><div class="storyControls"><button type="button" id="storyPlayback" aria-label="${en?"Pause":"일시정지"}" title="${en?"Pause":"일시정지"}">${crawlIcon("pause")}</button><button type="button" id="storySpeed" aria-pressed="false" aria-label="${en?"Double speed":"두 배속"}" title="${en?"Double speed":"두 배속"}">${crawlIcon("fast")}</button>${btn("finishStory",en?"SKIP":"건너뛰기")}</div></footer></section>`;
 }
 function playStory(){
   const frame=document.querySelector(".storyFrame"),toggle=$("storyPlayback");
@@ -418,13 +426,22 @@ function playStory(){
   if(reduced){
     frame.parentElement.classList.add("staticStory");
     toggle.hidden=true;
+    $("storySpeed").hidden=true;
     document.querySelector('[data-act="finishStory"]').textContent=rosterText("모드 선택 →","Select mode →");
     return;
   }
   frame.addEventListener("animationend",finishStory,{once:true});
   toggle.onclick=()=>{
     const paused=document.querySelector(".leagueStory").classList.toggle("storyPaused");
-    toggle.textContent=paused?rosterText("계속 보기","Resume"):rosterText("일시정지","Pause");
+    toggle.innerHTML=crawlIcon(paused?"play":"pause");
+    toggle.title=paused?rosterText("계속 보기","Resume"):rosterText("일시정지","Pause");
+    toggle.setAttribute("aria-label",toggle.title);
+  };
+  const speed=$("storySpeed");
+  speed.onclick=()=>{
+    const fast=speed.getAttribute("aria-pressed")!=="true";
+    frame.getAnimations()[0]?.updatePlaybackRate(fast?2:1);
+    speed.setAttribute("aria-pressed",String(fast));
   };
 }
 function finishStory(){

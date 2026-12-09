@@ -367,7 +367,7 @@ body:has(.leagueStory)>header{display:none}
 .storyFrame h1{font-size:clamp(23px,5vw,40px);color:#ffc268;margin:0 0 .7em;text-align:center}
 .storyFrame p{font-size:clamp(17px,3vw,23px);line-height:1.65;margin:0 0 1em}
 .leagueStory footer{position:absolute;bottom:max(12px,env(safe-area-inset-bottom));right:6%}
-@keyframes leagueCrawl{from{transform:rotateX(12deg) translateY(0)}to{transform:rotateX(12deg) translateY(calc(-100% - 80dvh))}}
+@keyframes leagueCrawl{from{transform:rotateX(34deg) translateY(0)}to{transform:rotateX(34deg) translateY(calc(-100% - 80dvh))}}
 .storyWindow.staticStory{overflow:auto;mask-image:none}
 .staticStory .storyFrame{top:0;animation:none}
 /* A single tab row keeps the full schedule of screens within tablet widths. */
@@ -399,7 +399,12 @@ body:has(.leagueStory)>header{display:none}
  .game-page .live-match .match-floor .court{height:clamp(190px,calc(100dvh - 400px),62dvh)}
 }
 
-.storyControls{display:flex;gap:6px}
+.storyControls{display:flex;align-items:center;gap:2px}
+.storyControls button,.storyControls button:hover,.storyControls button:active:not(:disabled){min-width:44px;min-height:44px;padding:0 9px;border:0;border-radius:0;background:none;box-shadow:none;transform:none;color:#b5ae98;font:inherit;font-size:12px}
+.storyControls svg{width:15px;height:15px;vertical-align:middle}
+.storyControls button:is(:hover,:focus-visible,[aria-pressed=true]){color:#ffcf82}
+.storyControls button:focus-visible{outline:1px dashed currentColor;outline-offset:-5px}
+.storyControls button[hidden]{display:none}
 .storyPaused .storyFrame{animation-play-state:paused}
 @media(min-width:901px) and (min-height:511px){
  .game-page .live-match{grid-template-columns:minmax(0,1fr) clamp(275px,24vw,330px)}

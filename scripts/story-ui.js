@@ -7,7 +7,7 @@ let browser;
 try{
   await server.listen();
   browser=await chromium.launch(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{});
-  for(const [lang,width,height] of [["ko",360,640],["en",640,360],["ko",390,844]]){
+  for(const [lang,width,height] of [["ko",360,640],["en",640,360],["ko",390,844],["en",390,844]]){
     const page=await browser.newPage({viewport:{width,height},reducedMotion:width===390?"no-preference":"reduce"});
     await page.addInitScript(lang=>localStorage.setItem("bd-language",lang),lang);
     await page.goto(server.resolvedUrls.local[0]);
@@ -23,7 +23,13 @@ try{
       const playback=page.locator("#storyPlayback");
       await playback.click();
       assert.equal(await frame.evaluate(e=>getComputedStyle(e).animationPlayState),"paused");
+      const speed=page.locator("#storySpeed");
+      await speed.click();
+      assert.equal(await speed.getAttribute("aria-pressed"),"true");
       await playback.click();
+      await page.waitForFunction(()=>document.querySelector(".storyFrame").getAnimations()[0].playbackRate===2);
+      await speed.click();
+      await page.waitForFunction(()=>document.querySelector(".storyFrame").getAnimations()[0].playbackRate===1);
       await frame.evaluate(e=>e.getAnimations()[0].finish());
       await page.locator(".modeSelection").waitFor();
       await page.goBack();
