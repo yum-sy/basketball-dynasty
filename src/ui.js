@@ -397,15 +397,15 @@ function homeTitle() {
 }
 const openingStory={
   ko:["겨울의 개막전",
-    "2020년 3월, 리그가 멈췄다. 서른 구장에 남은 마지막 경기 시계는 저마다 다른 초를 가리키고 있었다. 겨울이 와도 중앙 기록실의 계기판에는 그 서른 개의 불이 꺼지지 않았다.",
-    "2020–21시즌 개막을 사흘 앞두고, 원정 선수용 격리 캡슐 한 대가 빈 터널에 도착했다. 안쪽 유리에는 손바닥 자국이 서려 있었다. 탑승 명부에 적힌 시즌은 1991–92. 기록실에서 그날의 경기 필름을 돌리자, 터널 저편에서 같은 버저가 울렸다.",
-    "그 뒤로 구장의 시계를 옛 경기의 마지막 초에 맞출 때마다 길이 열렸다. 선수들은 자신이 뛰던 시즌의 몸으로 그 길을 건넜다. 어느 구단도 먼저 문을 독차지할 수 없도록, 서른 구단은 도착하는 캡슐의 행선지를 추첨에 맡겼다.",
-    "오늘 밤, 다시 불을 켠 홈 코트에 첫 캡슐이 도착한다. 기록실에는 아직 끝나지 않은 경기가 수천 개 남아 있다."],
+    "2020년 3월, 코로나19로 리그가 멈췄다. 그해 겨울, 서른 구단은 마침내 개막일을 잡았다. 원정 선수들이 안전하게 입장할 수 있도록 각 구장 선수 통로에는 멸균 캡슐을 마련했다.",
+    "개막 사흘 전, 전력 분석 코치는 오랜만에 보고 싶은 경기가 있다며 1991–92시즌 영상을 틀었다. 곁에서는 경기장 관리인이 버저를 점검하려고 전광판의 경기 시계를 돌렸다. 화면 속 선수의 손끝에서 공이 떠났다. 영상 속 버저와 경기장의 버저가 꼭 한 소리처럼 울렸다. 두 사람은 서로를 보고 웃었다. 웃음이 잦아들자 빈 선수 통로에서 유리 두드리는 소리가 들렸다. 멸균 캡슐 안에서 방금 그 슛을 던진 선수가 어리둥절한 얼굴로 두 사람을 바라보고 있었다.",
+    "그날 밤 무슨 일이 일어났는지는 아직 아무도 모른다. 다만 그 뒤로 캡슐 안에서 저마다 다른 시즌의 유니폼을 입은 선수들이 발견됐다. 서로 다른 시대의 선수들이 한 코트에서 맞붙는다는 소식에 개막 중계 요청이 지구 너머에서까지 들어왔다. 서른 구단은 새 선수가 도착할 때마다 어느 구단이 먼저 계약을 제안할지 추첨으로 정하기로 했다.",
+    "오늘 밤, 2020–21시즌 개막전. 선수 통로에서 멸균 캡슐의 문이 열린다. 코트 위로 긴 그림자가 뻗는다. 장내 아나운서가 마이크를 든다. “브루클린 태생. 노스캐롤라이나 대학교 출신.” 관중석 여기저기서 같은 이름이 들린다. “드래프트 1라운드 지명에 빛나는 슈퍼스타! 신사 숙녀 여러분, 그의 이름은 바로… 마..."],
   en:["Winter Tip-Off",
-    "In March 2020 the league fell silent. Thirty game clocks stopped, each on a different second. By winter, all thirty lights were still burning on the board in the central archive.",
-    "Three nights before the 2020–21 opener, a travel isolation capsule arrived in an empty arena tunnel. A palm print misted the glass from within. The season on its manifest was 1991–92. When the archivist ran the film from that night, the same buzzer sounded at the far end of the tunnel.",
-    "Soon the crews could open a passage by setting an arena clock to the final second of an old game. Players crossed as they were in the season they left. To keep any one club from claiming the tunnels, all thirty agreed to draw lots for each arriving capsule.",
-    "Tonight the lights come up on your home floor. The first capsule is due. Down in the archive, thousands of games are still on the clock."]
+    "In March 2020, COVID-19 brought the league to a halt. That winter, the thirty clubs finally set a date for opening night. Each arena installed sterile capsules in its players’ tunnel so visiting teams could enter safely.",
+    "Three nights before the opener, a video coach put on a game from the 1991–92 season. He hadn’t seen it in years. Beside him, the arena caretaker started the scoreboard clock to test the buzzer. On screen, the ball left the shooter’s fingertips. The two buzzers sounded as one. The men exchanged a grin. As their laughter faded, a knock on glass echoed up the empty tunnel. Inside a sterile capsule stood the man who had just taken the shot, looking as bewildered as they were.",
+    "No one knows what happened that night. In the days that followed, more players appeared in the capsules, each wearing the jersey of a different season. When word spread that they would face each other on the same court, requests to carry the opener came in from beyond Earth. The thirty clubs agreed to draw lots for the first chance to offer each new arrival a contract.",
+    "Tonight, the 2020–21 season opens. In the tunnel, a sterile capsule opens. A long shadow falls across the hardwood. The arena announcer lifts the mic. “Born in Brooklyn. Out of the University of North Carolina.” Here and there in the stands, people whisper the same name. “A first-round draft pick. A superstar. Ladies and gentlemen, give it up for… M..."]
 };
 function storyScreen(){
   const en=getLanguage()==="en",[title,...lines]=openingStory[en?"en":"ko"];
