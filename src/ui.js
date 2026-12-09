@@ -417,7 +417,7 @@ function crawlIcon(shape){
 }
 function storyScreen(){
   const en=getLanguage()==="en",[title,...lines]=openingStory[en?"en":"ko"];
-  return `<section class="leagueStory"><div class="storySky" aria-hidden="true"></div><div class="storyWindow" tabindex="0"><article class="storyFrame"><h1>${title}</h1>${lines.map(line=>"<p>"+line+"</p>").join("")}</article></div><footer><div class="storyControls"><button type="button" id="storyPlayback" aria-label="${en?"Pause":"일시정지"}" title="${en?"Pause":"일시정지"}">${crawlIcon("pause")}</button><button type="button" id="storySpeed" aria-pressed="false" aria-label="${en?"Double speed":"두 배속"}" title="${en?"Double speed":"두 배속"}">${crawlIcon("fast")}</button>${btn("finishStory",en?"SKIP":"건너뛰기")}</div></footer></section>`;
+  return `<section class="leagueStory"><div class="storySky" aria-hidden="true"></div><div class="storyWindow" tabindex="0"><article class="storyFrame"><h1>${title}</h1>${lines.map(line=>"<p>"+line+"</p>").join("")}</article></div><footer><div class="storyControls"><button type="button" id="storyPlayback" aria-label="${en?"Pause":"일시정지"}" title="${en?"Pause":"일시정지"}">${crawlIcon("pause")}</button><button type="button" id="storySpeed" aria-pressed="false" aria-label="${en?"Hold for 3× speed":"누르는 동안 3배속"}" title="${en?"Hold for 3× speed":"누르는 동안 3배속"}">${crawlIcon("fast")}</button>${btn("finishStory",en?"SKIP":"건너뛰기")}</div></footer></section>`;
 }
 function playStory(){
   const frame=document.querySelector(".storyFrame"),toggle=$("storyPlayback");
@@ -438,10 +438,41 @@ function playStory(){
     toggle.setAttribute("aria-label",toggle.title);
   };
   const speed=$("storySpeed");
-  speed.onclick=()=>{
-    const fast=speed.getAttribute("aria-pressed")!=="true";
-    frame.getAnimations()[0]?.updatePlaybackRate(fast?2:1);
-    speed.setAttribute("aria-pressed",String(fast));
+  let hold=null;
+  function release(){
+    if(!hold)return;
+    hold.abort();
+    hold=null;
+    frame.getAnimations()[0]?.updatePlaybackRate(1);
+    speed.setAttribute("aria-pressed","false");
+  }
+  function accelerate(){
+    if(hold)return;
+    hold=new AbortController();
+    const options={signal:hold.signal};
+    window.addEventListener("blur",release,options);
+    window.addEventListener("hashchange",release,options);
+    document.addEventListener("visibilitychange",release,options);
+    speed.addEventListener("blur",release,options);
+    frame.addEventListener("animationcancel",release,options);
+    frame.getAnimations()[0]?.updatePlaybackRate(3);
+    speed.setAttribute("aria-pressed","true");
+  }
+  speed.onpointerdown=event=>{
+    if(!event.isPrimary || event.button!==0 || hold)return;
+    speed.setPointerCapture(event.pointerId);
+    accelerate();
+  };
+  speed.onpointerup=speed.onpointercancel=speed.onlostpointercapture=event=>{
+    if(event.isPrimary)release();
+  };
+  speed.onkeydown=event=>{
+    if(event.key!==" " && event.key!=="Enter")return;
+    event.preventDefault();
+    if(!event.repeat)accelerate();
+  };
+  speed.onkeyup=event=>{
+    if(event.key===" " || event.key==="Enter")release();
   };
 }
 function finishStory(){

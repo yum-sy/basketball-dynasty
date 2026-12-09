@@ -8,7 +8,7 @@ try{
   await server.listen();
   browser=await chromium.launch(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{});
   for(const [lang,width,height] of [["ko",360,640],["en",640,360],["ko",390,844],["en",390,844]]){
-    const page=await browser.newPage({viewport:{width,height},reducedMotion:width===390?"no-preference":"reduce"});
+    const page=await browser.newPage({viewport:{width,height},hasTouch:true,reducedMotion:width===390?"no-preference":"reduce"});
     await page.addInitScript(lang=>localStorage.setItem("bd-language",lang),lang);
     await page.goto(server.resolvedUrls.local[0]);
     await page.locator(".entryGate").click();
@@ -24,12 +24,20 @@ try{
       await playback.click();
       assert.equal(await frame.evaluate(e=>getComputedStyle(e).animationPlayState),"paused");
       const speed=page.locator("#storySpeed");
-      await speed.click();
-      assert.equal(await speed.getAttribute("aria-pressed"),"true");
+      const rate=value=>page.waitForFunction(v=>document.querySelector(".storyFrame").getAnimations()[0].playbackRate===v,value);
+      await speed.tap();
+      assert.equal(await speed.getAttribute("aria-pressed"),"false");
+      assert.equal(await frame.evaluate(e=>getComputedStyle(e).animationPlayState),"paused");
       await playback.click();
-      await page.waitForFunction(()=>document.querySelector(".storyFrame").getAnimations()[0].playbackRate===2);
-      await speed.click();
-      await page.waitForFunction(()=>document.querySelector(".storyFrame").getAnimations()[0].playbackRate===1);
+      await speed.hover();await page.mouse.down();await rate(3);
+      await page.mouse.move(5,5);await page.mouse.up();await rate(1);
+      await speed.focus();await page.keyboard.down("Space");await rate(3);
+      await page.keyboard.up("Space");await rate(1);
+      const touch=await page.context().newCDPSession(page),box=await speed.boundingBox();
+      await touch.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x:box.x+box.width/2,y:box.y+box.height/2}]});
+      await rate(3);
+      await touch.send("Input.dispatchTouchEvent",{type:"touchCancel",touchPoints:[]});await rate(1);
+      await touch.detach();
       await frame.evaluate(e=>e.getAnimations()[0].finish());
       await page.locator(".modeSelection").waitFor();
       await page.goBack();
