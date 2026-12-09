@@ -335,12 +335,12 @@ body:not(.in-game):has(.entrance) main{position:relative;align-content:center;ma
 }
 .entryPile,.entryEgg{position:absolute;pointer-events:none}
 .entryPile{inset:0;background:url('/capsule-cover.webp') center/100% 100%;clip-path:ellipse(13.7% 19.5% at 50% 37%);opacity:0}
-.entryEgg{left:48%;top:82%;width:4%;aspect-ratio:1;border-radius:50%;background:linear-gradient(#ffe7b0 44%,#21383c 45% 54%,#ed8c3e 55%);border:2px solid #253a37;opacity:0}
-body:not(.reduced) .entrance.turning{animation:gateExit 1.13s both}
+.entryEgg{left:45.5%;top:77%;width:9%;aspect-ratio:1;opacity:0;border-radius:50%;background:url('/capsule-cover.webp') 56.02% 19.77% / 1066.67% 711.11%;clip-path:ellipse(49% 49%);filter:brightness(.95)}
+body:not(.reduced) .entrance.turning{animation:gateExit 1.55s both}
 body:not(.reduced) .turning .entryPile{animation:pileShake .45s .16s}
-body:not(.reduced) .turning .entryEgg{animation:gateDrop .52s .51s both}
+body:not(.reduced) .turning .entryEgg{animation:gateDrop .94s .47s both}
 @keyframes pileShake{0%,100%{opacity:0}15%,65%{opacity:1;transform:translateX(.4%) rotate(.6deg)}40%,85%{opacity:1;transform:translateX(-.4%) rotate(-.6deg)}}
-@keyframes gateDrop{0%{opacity:0;transform:translateY(-40%) scale(.4)}25%{opacity:1}70%{transform:translateY(85%) rotate(70deg)}100%{opacity:1;transform:translateY(62%) rotate(85deg)}}
+@keyframes gateDrop{0%{opacity:0;transform:translateY(-4%) scale(.34) rotate(-28deg);filter:brightness(.35)}18%{opacity:1}51%{transform:translateY(47%) scale(.88,.81) rotate(9deg);filter:brightness(1)}74%{transform:translateY(23%) scale(.98) rotate(-5deg)}100%{opacity:1;transform:translateY(34%) scale(1) rotate(0)}}
 @keyframes gateExit{0%,88%{opacity:1}100%{opacity:0}}
 .scoutActions[hidden]{display:none}
 .recruitTarget .actions{display:flex;gap:4px}
@@ -362,23 +362,14 @@ body:not(.reduced) .turning .entryEgg{animation:gateDrop .52s .51s both}
 body:has(.leagueStory)>header{display:none}
 .leagueStory{position:fixed;inset:0;isolation:isolate;overflow:hidden;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 88%,#1e302e 0,#101c24 37%,#080f17 75%);color:#ffe2a2}
 .storySky{position:absolute;inset:0;z-index:-1;background-image:radial-gradient(1px 1px at 22px 15px,#adc9c1 98%,transparent),radial-gradient(1px 1px at 73px 48px,#a89774 98%,transparent);background-size:119px 83px,157px 137px;opacity:.56}
-.storyWindow{width:min(85vw,550px);text-align:center;perspective:480px}
-.storyFrame{animation:leagueCrawl 8.5s linear both;transform-origin:50% 70%;word-break:keep-all;text-wrap:pretty}
-.storyFrame[hidden]{display:none}
-.storyFrame h1{font-size:clamp(21px,4.8vw,38px);color:#ffc268;margin:0 0 .65em}
-.storyFrame p{font-size:clamp(16px,3.8vw,23px);line-height:1.65;margin:0}
-.leagueStory footer{position:absolute;bottom:max(12px,env(safe-area-inset-bottom));left:6%;right:6%;display:flex;align-items:center;justify-content:space-between}
-.storyProgress{font-size:12px;color:#e2b365;letter-spacing:3px}
-@keyframes leagueCrawl{0%{opacity:0;transform:translateY(12vh) rotateX(8deg)}9%{opacity:1}85%{opacity:1}100%{opacity:0;transform:translateY(-6vh) rotateX(13deg)}}
-body.reduced .storyFrame{animation:none}
-@media(prefers-reduced-motion:reduce){.storyFrame{animation:none}}
-@media(max-height:450px) and (orientation:landscape){
- .storyWindow{width:min(86vw,690px);margin-bottom:34px}
- .storyFrame h1{font-size:22px}
- .storyFrame p{font-size:16px;line-height:1.48}
-}
-.storyFrame .storyDialogue{margin-top:.55em;color:#ffe6b5;font-weight:700}
-
+.storyWindow{position:absolute;inset:5% 0 max(64px,12%);overflow:hidden;perspective:640px;mask-image:linear-gradient(transparent,#000 12%,#000 97%,transparent)}
+.storyFrame{width:min(84%,580px);margin:auto;position:relative;top:68%;transform-origin:50% 0;animation:leagueCrawl var(--crawl-time,48s) linear both;word-break:keep-all;text-wrap:pretty}
+.storyFrame h1{font-size:clamp(23px,5vw,40px);color:#ffc268;margin:0 0 .7em;text-align:center}
+.storyFrame p{font-size:clamp(17px,3vw,23px);line-height:1.65;margin:0 0 1em}
+.leagueStory footer{position:absolute;bottom:max(12px,env(safe-area-inset-bottom));right:6%}
+@keyframes leagueCrawl{from{transform:rotateX(12deg) translateY(0)}to{transform:rotateX(12deg) translateY(calc(-100% - 80dvh))}}
+.storyWindow.staticStory{overflow:auto;mask-image:none}
+.staticStory .storyFrame{top:0;animation:none}
 /* A single tab row keeps the full schedule of screens within tablet widths. */
 @media(min-width:701px) and (max-width:1199px){
  .tabs a{flex:1 1 0;min-width:0;flex-direction:column;padding:4px 2px;gap:2px;font-size:12px}

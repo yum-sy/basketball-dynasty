@@ -395,57 +395,39 @@ function homeTitle() {
   return `<section class="hero entrance"><div class="heroCopy entryCopy"><h1>${ko?'바스켓볼<br><em>다이너스티</em>':'Basketball<br><em>Dynasty</em>'}</h1></div>
     <button class="entryArt entryGate" type="button" data-act="enterClub" aria-label="${ko?'레버 돌려 입장':'Turn to enter'}"><span class="machineStage"><img src="${import.meta.env.BASE_URL}capsule-cover.webp" alt=""><span class="entryPile" aria-hidden="true"></span><span class="entryEgg" aria-hidden="true"></span><span class="entryLever"><canvas class="crankArm" aria-hidden="true"></canvas></span></span></button></section><small class="entryCredit">© 2026 Basketball Dynasty</small>`;
 }
-let storyTimer;
-const openingStory = [
-  ["마지막 테이프", "The last tape",
-    "코로나19로 리그가 멈춘 밤, 덴버의 장비 담당자는 마지막 경기 테이프에 ‘2020년 3월’이라고 적었다. 그해 겨울, 개막전 마이크에 다시 불이 들어왔다.",
-    "The night COVID-19 shut the league down, Denver’s equipment manager wrote “March 2020” on the last game tape. That winter, the opening-night mic lit up again."],
-  ["1991년에서 온 무전", "Denver calling, 1991",
-    "드래프트장은 아직 닫혀 있었다. 중계실에서 원정용 멸균 캡슐을 점검하던 그가 1991년 경기 테이프를 틀었다. 캡슐 안에서 운동화 끄는 소리가 났다.",
-    "The draft hall was still locked. Testing a sterile travel capsule in the booth, he put on a game from 1991. Sneakers squeaked inside the capsule.",
-    "“여기 덴버. 원정 한 자리 남았어요?”", "“Denver here. Got room for one more on that road trip?”"],
-  ["첫 추첨", "The first draw",
-    "소문을 들은 선수들이 저마다 뛰던 시즌에서 캡슐에 올랐다. 개막 추첨은 서른 구단에 한 번씩. 당신이 손잡이를 잡자, 캡슐 너머에서 목소리가 들렸다.",
-    "Word spread. Players boarded capsules in their own seasons. Each of the thirty clubs got one opening draw. As you reached for the crank, a voice came through from the other side.",
-    "“감독님, 저 오늘도 선발입니까?”", "“Coach, am I starting again tonight?”"],
-];
-function storyScreen() {
-  const en=getLanguage()==="en";
-  const frames=openingStory.map(([koTitle,enTitle,koText,enText,koLine,enLine],i)=>
-    `<article class="storyFrame" ${i?'hidden':''}><h1>${en?enTitle:koTitle}</h1><p>${en?enText:koText}</p>${koLine?`<p class="storyDialogue">${en?enLine:koLine}</p>`:""}</article>`).join("");
-  return `<section class="leagueStory"><div class="storySky" aria-hidden="true"></div><div class="storyWindow" aria-live="polite">${frames}</div><footer><span class="storyProgress" aria-hidden="true">● ○ ○</span><div class="storyControls"><button type="button" class="compact" id="storyPlayback">${en?"Pause":"일시정지"}</button>${btn("finishStory",en?"Skip intro →":"건너뛰기 →","compact")}</div></footer></section>`;
+const openingStory={
+  ko:["겨울의 개막전",
+    "2020년 3월, 리그가 멈췄다. 서른 구장에 남은 마지막 경기 시계는 저마다 다른 초를 가리키고 있었다. 겨울이 와도 중앙 기록실의 계기판에는 그 서른 개의 불이 꺼지지 않았다.",
+    "2020–21시즌 개막을 사흘 앞두고, 원정 선수용 격리 캡슐 한 대가 빈 터널에 도착했다. 안쪽 유리에는 손바닥 자국이 서려 있었다. 탑승 명부에 적힌 시즌은 1991–92. 기록실에서 그날의 경기 필름을 돌리자, 터널 저편에서 같은 버저가 울렸다.",
+    "그 뒤로 구장의 시계를 옛 경기의 마지막 초에 맞출 때마다 길이 열렸다. 선수들은 자신이 뛰던 시즌의 몸으로 그 길을 건넜다. 어느 구단도 먼저 문을 독차지할 수 없도록, 서른 구단은 도착하는 캡슐의 행선지를 추첨에 맡겼다.",
+    "오늘 밤, 다시 불을 켠 홈 코트에 첫 캡슐이 도착한다. 기록실에는 아직 끝나지 않은 경기가 수천 개 남아 있다."],
+  en:["Winter Tip-Off",
+    "In March 2020 the league fell silent. Thirty game clocks stopped, each on a different second. By winter, all thirty lights were still burning on the board in the central archive.",
+    "Three nights before the 2020–21 opener, a travel isolation capsule arrived in an empty arena tunnel. A palm print misted the glass from within. The season on its manifest was 1991–92. When the archivist ran the film from that night, the same buzzer sounded at the far end of the tunnel.",
+    "Soon the crews could open a passage by setting an arena clock to the final second of an old game. Players crossed as they were in the season they left. To keep any one club from claiming the tunnels, all thirty agreed to draw lots for each arriving capsule.",
+    "Tonight the lights come up on your home floor. The first capsule is due. Down in the archive, thousands of games are still on the clock."]
+};
+function storyScreen(){
+  const en=getLanguage()==="en",[title,...lines]=openingStory[en?"en":"ko"];
+  return `<section class="leagueStory"><div class="storySky" aria-hidden="true"></div><div class="storyWindow" tabindex="0"><article class="storyFrame"><h1>${title}</h1>${lines.map(line=>"<p>"+line+"</p>").join("")}</article></div><footer><div class="storyControls"><button type="button" class="compact" id="storyPlayback">${en?"Pause":"일시정지"}</button>${btn("finishStory",en?"Skip intro →":"건너뛰기 →","compact")}</div></footer></section>`;
 }
 function playStory(){
-  clearTimeout(storyTimer);
-  const frames=[...document.querySelectorAll(".storyFrame")];
-  const toggle=$("storyPlayback"),duration=8500;
-  let index=0,paused=false,remaining=duration,started=performance.now();
-  function schedule(){
-    started=performance.now();
-    storyTimer=setTimeout(advance,remaining);
+  const frame=document.querySelector(".storyFrame"),toggle=$("storyPlayback");
+  const duration=Math.max(36000,(frame.offsetHeight+frame.parentElement.clientHeight*.68)*36);
+  frame.style.setProperty("--crawl-time",duration+"ms");
+  if(reduced){
+    frame.parentElement.classList.add("staticStory");
+    toggle.hidden=true;
+    document.querySelector('[data-act="finishStory"]').textContent=rosterText("모드 선택 →","Select mode →");
+    return;
   }
+  frame.addEventListener("animationend",finishStory,{once:true});
   toggle.onclick=()=>{
-    paused=!paused;
-    document.querySelector(".leagueStory").classList.toggle("storyPaused",paused);
+    const paused=document.querySelector(".leagueStory").classList.toggle("storyPaused");
     toggle.textContent=paused?rosterText("계속 보기","Resume"):rosterText("일시정지","Pause");
-    if(paused){
-      clearTimeout(storyTimer);
-      remaining=Math.max(0,remaining-(performance.now()-started));
-    }else schedule();
   };
-  function advance(){
-    if(location.hash!=="#story" || !frames[index]?.isConnected)return;
-    if(index===frames.length-1){finishStory();return;}
-    frames[index++].hidden=true;
-    frames[index].hidden=false;
-    document.querySelector(".storyProgress").textContent=frames.map((_,i)=>i===index?"●":"○").join(" ");
-    remaining=duration;
-    schedule();
-  }
-  schedule();
 }
 function finishStory(){
-  clearTimeout(storyTimer);
   location.replace("#modes");
 }
 function modeSelection() {
@@ -481,7 +463,6 @@ let beforeBreakMachine=null;
 function route(event) {
   sidelineCue=null;
   $("modal").removeAttribute("data-coach-on-close");
-  clearTimeout(storyTimer);
   close();
   stop();
   const [m, p, subpage] = location.hash.slice(1).split("/");
@@ -2746,7 +2727,7 @@ async function click(a) {
       cover.classList.add("turning");
       playSound("lever");
       if(!reduced)
-        await new Promise(resolve=>setTimeout(resolve,1130));
+        await new Promise(resolve=>setTimeout(resolve,1550));
       if(document.querySelector(".entrance")) go("story");
 
     }catch(error){cover.classList.remove("turning");throw error;}

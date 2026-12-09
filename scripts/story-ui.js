@@ -15,31 +15,27 @@ try{
     const frame=page.locator(".storyFrame:visible");
     await frame.waitFor();
     const skip=page.locator('[data-act="finishStory"]');
-    for(let i=0;i<3;i++){
-      assert.equal(await frame.count(),1);
-      const body=await frame.boundingBox(), control=await skip.boundingBox();
-      assert(body.y>=0 && body.y+body.height<=control.y,JSON.stringify({lang,i,body,control}));
-      assert.equal(/[가-힣]/.test(await frame.innerText()),lang==="ko");
-      if(i===0){
-        await page.clock.install();
-        await page.reload();
-        await frame.waitFor();
-        const playback=page.locator("#storyPlayback");
-        const opening=await frame.textContent();
-        await playback.click();
-        await page.clock.fastForward(21000);
-        assert.equal(await frame.textContent(),opening);
-        await playback.click();
-      }
-      await page.clock.fastForward(8500);
+    assert.equal(await frame.count(),1);
+    assert.equal(/[가-힣]/.test(await frame.innerText()),lang==="ko");
+    const viewport=await page.locator(".storyWindow").boundingBox(),control=await skip.boundingBox();
+    assert(viewport.y+viewport.height<=control.y);
+    if(width===390){
+      const playback=page.locator("#storyPlayback");
+      await playback.click();
+      assert.equal(await frame.evaluate(e=>getComputedStyle(e).animationPlayState),"paused");
+      await playback.click();
+      await frame.evaluate(e=>e.getAnimations()[0].finish());
+      await page.locator(".modeSelection").waitFor();
+      await page.goBack();
+      await page.locator(".entryGate").click();
+      await frame.waitFor();
+    }else{
+      assert(await page.locator(".storyWindow.staticStory").count());
+      await frame.locator("p").last().scrollIntoViewIfNeeded();
     }
-    await page.locator(".modeSelection").waitFor();
-    await page.goBack();
-    await page.locator(".entryGate").click();
-    await page.clock.runFor(1200);
     await skip.click();
     await page.locator(".modeSelection").waitFor();
     await page.close();
   }
-  console.log("Three story frames, automatic transition, skip, history and small-screen layout verified in both languages.");
+  console.log("Continuous crawl and static reading mode, automatic transition, skip, history and small-screen layout verified in both languages.");
 }finally{await browser?.close();await server.close();}
