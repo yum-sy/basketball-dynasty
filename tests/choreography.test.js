@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { courtFrame } from '../src/choreography.js';
+import { courtFrame, dribbleTroughs, reducedCourtProgress, shotArrivalPhase } from '../src/choreography.js';
+import { moment } from '../src/watch-playback.js';
 import { rules } from '../src/rules.js';
 
 const active = [['a','b','c','d','e'],['f','g','h','i','j']];
@@ -133,4 +134,53 @@ test('scouted three-two closeout sends perimeter defenders out and holds the bac
   const close=courtFrame({...event,court:{...court,closeOut:true}},.48).players.filter(p=>p.side===1);
   assert.deepEqual(zone.slice(3),close.slice(3));
   for(let i=0;i<3;i++)assert(Math.hypot(zone[i].x-close[i].x,zone[i].y-close[i].y)>.01);
+});
+
+test('made shots reach the drawn rim on each score change, including intermediate free throws and reduced motion',()=>{
+  for(const e of [
+    {...event,points:3},
+    {...event,type:'free',points:3,court:{active,andOne:true,freeThrows:[true]}},
+    {...event,type:'free',points:2,court:{active,freeThrows:[true,false,true]}},
+    {...event,type:'free',points:2,court:{active,freeThrows:[false,true,true]}},
+    {...event,side:1,type:'free',points:2,court:{active,freeThrows:[true,true]}},
+  ]){
+    const score=[40,40],ending=[...score];ending[e.side]+=e.points;
+    const play={...e,quarter:2,clock:121,score:ending};
+    const clip={event:play,score,startClock:135,clockStop:1};
+    const compare=(phase,made)=>{
+      const before=moment(clip,phase-1e-6).score[e.side];
+      const after=moment(clip,phase+1e-6).score[e.side];
+      assert.equal(after-before,made);
+      for(const pose of [phase+1e-6,reducedCourtProgress(play,phase+1e-6)]){
+        const ball=courtFrame(play,pose).ball;
+        const atRim=Math.abs(ball.x-(e.side===1?.047:.953))<1e-4 &&
+          Math.abs(ball.y-.5)<1e-4 && Math.abs(ball.z-.16)<1e-4;
+        assert.equal(atRim,Boolean(made),JSON.stringify({pose,play,ball}));
+      }
+    };
+    if(e.type==='make' || e.court.andOne)compare(shotArrivalPhase(play),e.points-(e.court.freeThrows??[]).filter(Boolean).length);
+    const throws=e.court.freeThrows??[];
+    throws.forEach((hit,i)=>{
+      const arrival=shotArrivalPhase(play,i+1);
+      compare(arrival,Number(hit));
+      if(hit && i<throws.length-1){
+        const linger=courtFrame(play,arrival+.012).ball;
+        assert(Math.abs(linger.x-(e.side===1?.047:.953))<1e-8);
+        assert(linger.z<=.16 && linger.z>=.135);
+      }
+    });
+  }
+});
+
+test('reduced-motion fast breaks and drives use the actual handling pose at each bounce',()=>{
+  const run={...event,quarter:1,court:{active,offense:'Run and Gun'}};
+  const previous={...event,quarter:1,side:1};
+  for(const e of [run,{...run,type:'free',court:{...run.court,andOne:true,freeThrows:[true]}}]){
+    for(const trough of dribbleTroughs){
+      const at=trough*(e.court.andOne?.60:1);
+      assert.deepEqual(courtFrame(e,reducedCourtProgress(e,at),previous),courtFrame(e,at,previous));
+    }
+  }
+  const free={...run,type:'free',court:{active,freeThrows:[true,true]}};
+  assert.equal(reducedCourtProgress(free,dribbleTroughs[0]),.125);
 });

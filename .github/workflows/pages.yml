@@ -32,6 +32,7 @@ jobs:
           node scripts/between-games-ui.js
           node scripts/mobile-gameplay.js
           node scripts/roster-training-ui.js
+          node scripts/broadcast-sound-ui.js
           node scripts/broadcast-ui.js
           node scripts/watch-resume.js
           node scripts/update-smoke.js

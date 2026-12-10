@@ -1,4 +1,4 @@
-import { courtFrame } from "./choreography.js";
+import { courtFrame, reducedCourtProgress } from "./choreography.js";
 // Original pixel artwork. All geometry is drawn on a fixed-resolution grid.
 const skins = [
   "#e9ab79",
@@ -415,7 +415,7 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
   const reduced = options.reducedMotion ?? globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   const previous = match?.events?.at(-2);
   // A few still poses keep the ball and the clock in sync with reduced motion.
-  const pose = reduced ? Math.floor(progress * 8) / 8 : progress;
+  const pose = reduced ? reducedCourtProgress(event,progress) : progress;
   const frame = event ? courtFrame(event, pose,
     previous?.quarter === event.quarter ? previous : undefined) : demoFrame;
   const side = event?.side === 1 ? 1 : 0;

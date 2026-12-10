@@ -48,7 +48,8 @@ import * as data from "./data.js";
 import { franchiseMilestones } from "./milestones.js";
 import { specialOptions } from "./special.js";
 import { load, save, exportSave, importSave } from "./storage.js";
-import { playSound, getVolume, setVolume, setMusicScene } from "./audio.js";
+import {broadcastSoundCues} from "./broadcast-sound.js";
+import { playSound, stopCourtSounds, getVolume, setVolume, setMusicScene } from "./audio.js";
 import {paintReward} from "./reward-art.js";
 import { arena, portrait, badge, capsuleDial, capsuleMachine } from "./art.js";
 
@@ -112,7 +113,7 @@ const list = (label, value) =>
 const link = (page, label) =>
   `<a class="button" href="#${state.mode}/${page}">${h(label)}</a>`;
 const pending = () => state?.pending?.length || 0;
-let playOnArrival = false;
+let playOnArrival = false, tipoffOnArrival=null;
 let state = null,
   saves = {},
   page = "home",
@@ -213,6 +214,10 @@ function rememberPlayback() {
   }catch{}
 }
 function stop(){
+  stopCourtSounds();
+  pausePlayback();
+}
+function pausePlayback(){
   pauseGeneration++;
   quickSelection=null;
   watching=false;
@@ -245,7 +250,6 @@ function restorePlayback(){
       clipTime=timeAt(clip,Math.min(1,Math.max(0,Number(stored.elapsed)||0)/oldDuration));
     }
     clip.soundProgress=progressAt(clip,clipTime);
-    clip.pointsHeard=moment(clip,clip.soundProgress).score[clip.event.side]-clip.score[clip.event.side];
   }catch{}
 }
 function go(to) {
@@ -309,22 +313,25 @@ const courtObserver=new IntersectionObserver(entries=>{
   }
   scheduleCourts();
 });
+function emitClipSounds(current,progress,instant=false){
+  // A jump to the result has no dribbling or shoe movement. Slow frames
+  // crossing several contacts should not stack identical voices at one instant.
+  const pending=new Set();
+  for(const cue of current.sounds){
+    if(cue.phase<=(current.soundProgress??0) || cue.phase>progress)continue;
+    if(instant && (cue.name==="dribble" || cue.name==="sneaker"))continue;
+    pending.add(cue.name);
+  }
+  for(const name of pending)playSound(name);
+  current.soundProgress=progress;
+}
 function paintScore(root,progress){
   if(!root||!clip)return;
   const v=moment(clip,progress), score=root.querySelector(".score");
   clip.court.clock=v.clock;clip.court.score=v.score;
-  const pointsShown=v.score[clip.event.side]-clip.score[clip.event.side];
-  if(watching && pointsShown>(clip.pointsHeard??0))playSound("net");
-  const prior=clip.soundProgress??0;
-  if(watching && progress>prior){
-    const crossed=phase=>prior<phase && progress>=phase;
-    const liveBall=clip.event.type!=="free" || clip.event.court?.andOne;
-    if(liveBall && crossed(.30) && clip.attackSound)playSound("dribble");
-    if(liveBall && crossed(.52) && clip.index%4===1)playSound("sneaker");
-    if(clip.highlight && crossed(.90))playSound("crowd");
+  if(watching && progress>(clip.soundProgress??0)){
+    emitClipSounds(clip,progress);
   }
-  clip.soundProgress=progress;
-  clip.pointsHeard=pointsShown;
   root.dataset.watchDetailed=String(clip.detailed);
   root.dataset.watchSide=String(clip.event.side);
   root.dataset.watchEvent=String(clip.index);
@@ -581,6 +588,10 @@ function route(event) {
     watching = true;
     startClip();
   } else playOnArrival = false;
+  if(tipoffOnArrival && tipoffOnArrival===state?.match && page==="match"){
+    playSound("whistle");playSound("crowd");
+  }
+  tipoffOnArrival=null;
 }
 function focusContent(){
   ($("gameContent")??$("main")).focus({preventScroll:true});
@@ -2710,8 +2721,7 @@ async function apply(type, payload = {}, refresh = true, projected = null) {
 function prepareCourt(){
   const end=clip.next.match??clip.next.lastMatch;
   const previous=end.events.at(-2);
-  clip.attackSound=clip.event.court?.offense==="Run and Gun" || previous?.type==="steal" ||
-    ["layup","dunk"].includes(clip.event.shotType);
+  clip.sounds=broadcastSoundCues(clip,previous);
   clip.court={...end,quarter:clip.event.quarter,clock:clip.startClock,score:clip.score,last:clip.event};
 }
 function startClip(){
@@ -2733,7 +2743,7 @@ function startClip(){
   render();
   scheduleCourts();
 }
-async function finishClip(continuePlay=false){
+async function finishClip(continuePlay=false,action=""){
   if(!clip || clip.before!==state)return true;
   const completed=clip;
   clipTime=completed.duration;
@@ -2750,8 +2760,9 @@ async function finishClip(continuePlay=false){
   }
   try{sessionStorage.removeItem("bd-watch-"+state.mode);}catch{}
   rememberPlayback();
-  if(!state.match){stop();clearPlayback();playSound("buzzer");}
-  else if(completed.event.quarter!==state.match.quarter)playSound("buzzer");
+  if(!state.match){pausePlayback();clearPlayback();}
+  if(continuePlay || action==="step")emitClipSounds(completed,1,true);
+  else if(!state.match && (completed.soundProgress??0)<completed.clockStop)playSound("buzzer");
   if(continuePlay && watching && state.match)startClip();
   else render();
   return true;
@@ -2926,8 +2937,8 @@ async function click(a) {
     const tipoff=!state.match;
     if (tipoff && !(await apply("startMatch", {}, false))) return;
     playOnArrival = a.dataset.autoplay === "true";
+    if(tipoff)tipoffOnArrival=state.match;
     go(state.mode + "/match");
-    if(tipoff){playSound("whistle");playSound("crowd");}
     return;
   }
   if(act==="watchMode" && Object.hasOwn(watchLabels,m)){
@@ -2944,9 +2955,10 @@ async function click(a) {
     if(act==="timeout"){
       if(!(await apply("timeout")))return;
       startSidelineCue("timeout");
-      playSound("buzzer");
     }
-    openCallSheet(state.match.ball,act==="timeout");return;
+    openCallSheet(state.match.ball,act==="timeout");
+    if(act==="timeout")playSound("buzzer");
+    return;
   }
   if(act==="callSide" && state.match){openCallSheet(Number(a.dataset.side),a.dataset.timeout==="1",a.dataset.automatic==="1");return;}
   if(act==="callPlay" && state.match){
@@ -2980,13 +2992,13 @@ async function click(a) {
     watching = false;
     stop();
     const finishingCurrent=!!clip && clip.before===state;
-    if(!(await finishClip()) || !state.match)return;
-    if(act==="step" && finishingCurrent)return;
-    const period=state.match.quarter;
-    if(await apply(act)){
-      if(!state.match || state.match.quarter!==period)playSound("buzzer");
-      if(act==="step" && (state.match??state.lastMatch)?.last?.points)playSound("net");
-    }
+    if(!(await finishClip(false,act)) || !state.match)return;
+    if(act==="step"){
+      if(finishingCurrent)return;
+      clip=planClip(state,watch,0,true);
+      prepareCourt();
+      await finishClip(false,"step");
+    }else if(await apply("skip"))playSound("buzzer");
     return;
   }
   if (act === "rotationEdit") {

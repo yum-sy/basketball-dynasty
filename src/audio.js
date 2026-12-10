@@ -1,6 +1,7 @@
 // Original scores and court Foley, rendered locally on the Web Audio clock.
-let context, musicBus, effectsBus, noiseBuffer, timer, nextTime=0, step=0, scene='title';
+let context, musicBus, effectsBus, courtBus, noiseBuffer, timer, nextTime=0, step=0, scene='title';
 const volume={music:.25,effects:.35};
+const courtVoices=new Set();
 try{
   for(const kind of Object.keys(volume)){
     const saved=localStorage.getItem('dynasty-volume-'+kind);
@@ -15,7 +16,9 @@ function voice(source,output,bus,time,length,level,attack=.006){
   env.gain.exponentialRampToValueAtTime(.0001,time+length);
   output.connect(env);env.connect(bus);
   source.start(time);source.stop(time+length+.005);
-  source.onended=()=>{source.disconnect();output.disconnect();env.disconnect();};
+  const active=bus===courtBus?{source,env,start:time}:null;
+  if(active)courtVoices.add(active);
+  source.onended=()=>{courtVoices.delete(active);source.disconnect();output.disconnect();env.disconnect();};
 }
 function tone(bus,time,hz,length,level,type='triangle',end=hz){
   const osc=context.createOscillator();osc.type=type;
@@ -73,6 +76,7 @@ function activate(){
     context=new Audio();musicBus=context.createGain();effectsBus=context.createGain();
     musicBus.gain.value=volume.music;effectsBus.gain.value=volume.effects;
     musicBus.connect(context.destination);effectsBus.connect(context.destination);
+    courtBus=context.createGain();courtBus.connect(effectsBus);
     noiseBuffer=context.createBuffer(1,context.sampleRate*2,context.sampleRate);
     const samples=noiseBuffer.getChannelData(0);
     for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
@@ -83,7 +87,7 @@ function activate(){
 }
 for(const event of ['click','keydown'])document.addEventListener(event,()=>{if(volume.music || volume.effects)activate();},{capture:true});
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden)context?.suspend().catch(()=>{});
+  if(document.hidden){stopCourtSounds();context?.suspend().catch(()=>{});}
   else if(context && (volume.music || volume.effects))activate();
 });
 export function setMusicScene(next){
@@ -91,19 +95,33 @@ export function setMusicScene(next){
   scene=next;step=0;
 }
 const machine={coin:[[1100,.05],[1600,.09]],lever:[[160,.06],[95,.06]],capsule:[[310,.04],[200,.05],[130,.08]],reveal:[[330,.09],[415,.09],[494,.09],[660,.19]]};
+export function stopCourtSounds(){
+  for(const {source,env,start} of courtVoices){
+    const now=context.currentTime;
+    if(now<=start || document.hidden){
+      source.stop(now);
+    }else{
+      if(env.gain.cancelAndHoldAtTime)env.gain.cancelAndHoldAtTime(now);
+      else env.gain.cancelScheduledValues(now);
+      env.gain.setTargetAtTime(.0001,now,.003);
+      source.stop(now+.012);
+    }
+  }
+  courtVoices.clear();
+}
 export function playSound(name){
   if(!volume.effects || document.hidden || !activate())return;
-  const t=context.currentTime+.005,b=effectsBus;
+  const t=context.currentTime+.005,b=courtBus;
   switch(name){
     case 'whistle':tone(b,t,2030,.29,.23,'sine',2260);tone(b,t+.015,2450,.25,.09,'sine',2510);break;
     case 'crowd':noise(b,t,970,.5,1.18,.8,.19);noise(b,t+.08,1710,.8,.94,.48,.20);break;
     case 'sneaker':tone(b,t,1250,.105,.15,'triangle',2380);tone(b,t+.105,1800,.075,.1,'sine',990);break;
     case 'net':noise(b,t,4050,.8,.17,.85);noise(b,t+.04,1820,1.2,.12,.37);break;
     case 'buzzer':tone(b,t,122,.57,.24,'sawtooth');tone(b,t,183,.55,.11,'square');break;
-    case 'dribble':for(const offset of [0,.23]){tone(b,t+offset,155,.115,.48,'sine',49);noise(b,t+offset,760,.9,.038,.24);}break;
+    case 'dribble':tone(b,t,155,.115,.48,'sine',49);noise(b,t,760,.9,.038,.24);break;
     default:{
       let at=t;
-      for(const [pitch,length] of machine[name]??[]){tone(b,at,pitch,length,.12);at+=length*.88;}
+      for(const [pitch,length] of machine[name]??[]){tone(effectsBus,at,pitch,length,.12);at+=length*.88;}
     }
   }
 }
@@ -113,6 +131,7 @@ export function setVolume(kind,value){
   volume[kind]=Math.max(0,Math.min(1,Number(value)));
   try{localStorage.setItem('dynasty-volume-'+kind,String(volume[kind]));}catch{/* Session volume still applies. */}
   if(!activate())return;
+  if(kind==="effects" && !volume.effects)stopCourtSounds();
   (kind==='music'?musicBus:effectsBus).gain.setTargetAtTime(volume[kind],context.currentTime,.015);
   if(!volume.music && timer){clearInterval(timer);timer=undefined;}
 }

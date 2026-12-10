@@ -83,6 +83,34 @@ function flight(from,to,t,arc,endZ) {
   const [x,y] = blend(from,to,t);
   return {x,y,z:.09+(endZ-.09)*t+Math.sin(Math.PI*t)*arc};
 }
+// Low points of the carried ball's cos(t*42) motion, after the opening gather.
+export const dribbleTroughs=[3,5,7].map(n=>n*Math.PI/42);
+// Attempt zero is the field goal; free throws are numbered from one.
+export function shotArrivalPhase(event,attempt=0){
+  const fieldEnd=event.court?.andOne ? .60 : 1;
+  if(attempt===0)return fieldEnd*.90;
+  const setup=event.court?.andOne ? .60 : 0;
+  const count=event.court?.freeThrows?.length || 1;
+  return setup+(1-setup)*(.68+.22*attempt/count);
+}
+export function reducedCourtProgress(event,progress){
+  let pose=Math.floor(progress*8)/8;
+  if(!event)return pose;
+  const pin=arrival=>{
+    if(progress+1e-9>=arrival)pose=Math.max(pose,arrival);
+  };
+  if(event.type!=='free' || event.court?.andOne){
+    const fieldEnd=event.court?.andOne ? .60 : 1;
+    for(const trough of dribbleTroughs)pin(trough*fieldEnd);
+  }
+  // A still pose at each landing keeps the ball at the hoop on the scoreboard tick.
+  if(event.type!=='free' || event.court?.andOne)pin(shotArrivalPhase(event));
+  if(event.type==='free'){
+    const count=event.court?.freeThrows?.length || 1;
+    for(let attempt=1;attempt<=count;attempt++)pin(shotArrivalPhase(event,attempt));
+  }
+  return pose;
+}
 const endings = new WeakMap();
 function endFrame(event) {
   if (!endings.has(event)) endings.set(event,courtFrame(event,1));
@@ -179,11 +207,25 @@ export function courtFrame(event = {}, progress = 0, previousEvent = null) {
     const n = free && throws?.length ? throws.length : 1;
     const sequence = clamp((t-.68)/.22)*n;
     const attempt = Math.min(n-1,Math.floor(sequence));
-    const fraction = Math.min(1,sequence-attempt);
+    let fraction = Math.min(1,sequence-attempt);
     const miss = free ? throws ? !throws[attempt] : !!event.rebounderId : event.type !== 'make';
     const end = event.type === 'block' ? defense[guard] : miss ? near(hoop,-.008,.014) : hoop;
     phase = free ? 'freeThrow' : 'shot';
-    ball = flight(attack[shooter],end,fraction,event.type === 'block' ? .10 : .19,.16);
+    // Use the beginning of the next attempt for the last result and the return
+    // to the line. This preserves the recorded landing time of every attempt.
+    if(free && attempt>0 && fraction<.40){
+      const made=throws[attempt-1];
+      const last=made ? hoop : near(hoop,-.008,.014);
+      const caughtZ=made ? .135 : .16;
+      const handoff=interval(fraction,.24,.40);
+      const [x,y]=blend(last,attack[shooter],handoff);
+      const z=.16+(caughtZ-.16)*interval(fraction,0,.24)+(.09-caughtZ)*handoff;
+      ball={x,y,z};
+      phase=made && fraction<.24 ? 'finish' : 'freeThrow';
+    }else{
+      if(free && attempt>0)fraction=clamp((fraction-.40)/.60);
+      ball = flight(attack[shooter],end,fraction,event.type === 'block' ? .10 : .19,.16);
+    }
     if(t >= .90) {
       phase = miss ? 'rebound' : 'finish';
       const finish = miss ? boardIndex >= 0 ? target[boardIndex] : loose : hoop;

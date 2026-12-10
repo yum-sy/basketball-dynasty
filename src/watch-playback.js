@@ -1,4 +1,5 @@
 import {command,rules} from "./game.js";
+import {shotArrivalPhase} from "./choreography.js";
 
 export const watchLabels={FAST:"빠른 진행",SMART:"하이라이트",CLUTCH:"클러치 관전"};
 export const watchDescriptions={
@@ -158,7 +159,8 @@ export function playTimeline(event,previous,gameSeconds,detailed){
   const inbound=afterMadeBasket(event,previous);
   const crossing=previous?.quarter!==event.quarter || previous?.side!==event.side;
   const pace=Math.max(0,Math.min(1,gameSeconds/24));
-  const fastBreak=event.court?.offense==="Run and Gun" || previous?.type==="steal";
+  const fastBreak=event.court?.offense==="Run and Gun" ||
+    (previous?.type==="steal" && previous.quarter===event.quarter && previous.side!==event.side);
   const approachScale=detailed?1:.30, actionScale=detailed?1:.64;
   const andOne=!!event.court?.andOne;
   const free=event.type==="free";
@@ -189,7 +191,7 @@ export function playTimeline(event,previous,gameSeconds,detailed){
     add(mark(.36),andOne?160:650+250*pace);
     add(mark(.68),andOne?240:440+180*pace);
     const attempts=event.court?.freeThrows?.length||1;
-    for(let i=1;i<=attempts;i++)add(mark(.68+.22*i/attempts),610,actionScale);
+    for(let i=1;i<=attempts;i++)add(shotArrivalPhase(event,i),610,actionScale);
     add(1,event.rebounderId?245:115,actionScale);
   }
   return knots;
@@ -213,14 +215,13 @@ export function moment(clip,progress){
   const score=[...clip.score];
   const throws=event.court?.freeThrows;
   if(event.type==="free" && Array.isArray(throws) && throws.length){
-    const setup=event.court.andOne?0.60:0;
     const fieldPoints=event.points-throws.filter(Boolean).length;
-    if(t>=setup*.90)score[event.side]+=fieldPoints;
+    if(!event.court.andOne || t>=shotArrivalPhase(event))score[event.side]+=fieldPoints;
     throws.forEach((made,i)=>{
-      const arrival=setup+(1-setup)*(.68+.22*(i+1)/throws.length);
+      const arrival=shotArrivalPhase(event,i+1);
       if(made && t+1e-9>=arrival)score[event.side]++;
     });
-  }else if(t>=.90)score[event.side]+=event.points;
+  }else if(t>=shotArrivalPhase(event))score[event.side]+=event.points;
   const clockStart=clip.clockStart??0;
   const clockStop=clip.clockStop??1;
   const at=phase=>clip.timeline?timeAt(clip,phase):phase;
