@@ -127,9 +127,10 @@ export function playSound(name,texture){
     case 'dribble':{
       const accent=[1,.78,.90][bounceIndex++%3];
       tone(b,t,155,.115*accent,.48*accent,'sine',49);
-      // Shift the contact band while retaining its bandwidth, envelope and gain.
-      const contact=texture==='transition' ? 1560 : texture==='drive' ? 660 : 760;
-      noise(b,t,contact*accent,.9*contact/760,.038,.24*accent);break;
+      // Keep the contact bandwidth and gain. A crisp midrange tap carries the break;
+      // the drive keeps more of the low knock under the shared ball tone.
+      const contact=texture==='transition' ? 2100 : texture==='drive' ? 540 : 760;
+      noise(b,t,contact*accent,.9*contact/760,.038,.24*accent,texture==='transition' ? .010 : .006);break;
     }
     default:{
       let at=t;
