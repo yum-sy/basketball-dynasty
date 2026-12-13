@@ -34,7 +34,7 @@ try {
       await page.locator('nav a[href$="/'+route+'"]').click();
       await controlFits(".recruitBeforeTipoff");
       assert.equal(await act("openmatch").count(),0);
-      assert.match(await page.locator(".matchRosterNote").innerText(),/0\/12/);
+      assert.match(await page.locator(".matchRosterNote").innerText(),/0\/5/);
     }
     await page.locator(".recruitBeforeTipoff").click();
     await page.locator('[data-act="draw"][data-count="1"]').click();
@@ -42,13 +42,18 @@ try {
     await page.locator('nav a[href$="/home"]').click();
     for(let signed=1;signed<5;signed++){
       assert.equal(await act("openmatch").count(),0);
-      assert((await page.locator(".matchRosterNote").innerText()).includes(signed+"/12"));
+      assert((await page.locator(".matchRosterNote").innerText()).includes(signed+"/5"));
       await page.locator('nav a[href$="/roster"]').click();
       await act("emergencyEdit").click();await act("emergency").click();
       await page.locator('nav a[href$="/home"]').click();
     }
     await page.locator(".fixture .recruitBeforeTipoff.primary").waitFor();
     assert.match(await act("openmatch").innerText(),/5/);
+    await controlFits(".benchPreview");
+    assert.match(await page.locator(".benchPreview").innerText(),lang==="ko"?/벤치 0명/:/bench: 0/);
+    await act("benchCoverage").click();
+    assert.equal(await page.locator(".coverageList li").count(),5);
+    await page.locator(".dialoghead button").click();
     await controlFits('[data-act="openmatch"]');
     await act("openmatch").click();
     await page.waitForFunction(()=>document.querySelector(".score strong")?.textContent && document.querySelector(".score strong").textContent!=="12:00");
@@ -119,11 +124,27 @@ try {
     await controlFits('[data-act="openmatch"]');
     for(let signed=5;signed<12;signed++){
       assert((await act("openmatch").innerText()).includes(String(signed)));
+      await controlFits(".benchPreview");
+      assert((await page.locator(".benchPreview strong").innerText()).includes(String(signed-5)));
       await page.locator(".recruitBeforeTipoff").click();await act("emergency").click();
       await page.waitForFunction(n=>document.querySelector(".matchRosterNote")?.textContent.includes(n+"/12") || (n===12 && !document.querySelector(".matchRosterNote")),signed+1);
     }
     assert.equal(await page.locator(".recruitBeforeTipoff").count(),0);
     await controlFits('[data-act="openmatch"].primary');
+    await page.evaluate(async()=>{
+      const {load,save}=await import("/src/storage.js");
+      const s=await load("career");
+      for(const p of s.roster.slice(4)){p.injury=2;if(p.health)p.health.playThrough=false;}
+      await save(s);
+    });
+    await page.reload();
+    for(const route of ["home","match"]){
+      await page.locator('nav a[href$="/'+route+'"]').click();
+      await controlFits(".matchRosterNote");
+      assert((await page.locator(".matchRosterNote").innerText()).includes("4/5"));
+      assert.equal(await act("openmatch").count(),0);
+      assert.equal(await page.locator(".benchPreview").count(),0);
+    }
     await context.close();
   }
   console.log("360×640 Korean and English: first signing, five-player tip-off guard, emergency signing, tip-off, live coaching, scouting and resume passed.");

@@ -51,7 +51,8 @@ test('franchise dynasty requires three complete championship seasons of exclusiv
 });
 test('award ballots span both conferences, persist across seasons, and leave historical awards untouched', () => {
   const initial = players.map((p) => JSON.stringify(p.awards));
-  let state = signStartingFive(createGame('career', 'BOS', 1001));
+  let state = createGame('career', 'BOS', 1001);
+  while(state.roster.length<12)state=command(state,'emergency');
   for (let i = 0; i < 28; i++) state = command(state, 'skip');
   assert.equal(state.seasonAwards, undefined);
   const resumed = JSON.parse(JSON.stringify(state));

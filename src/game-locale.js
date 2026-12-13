@@ -110,6 +110,7 @@ const messages = {
   '게임 모드 또는 구단을 확인하세요.':'Select a valid game mode and franchise.',
   '선수단이 가득 찼습니다.':'The roster is full.',
   '포지션을 확인하세요.':'Select a valid position.',
+  '출전 가능한 선수가 5명 이상 필요합니다.':'Five available players are required for tip-off.',
   '경기를 시작하려면 선수가 5명 이상 필요합니다.':'Sign at least five players before starting a game.',
   '이전 경기 또는 영입 결과를 먼저 처리하세요.':'Finish the current match or resolve the pending recruitment first.',
   '시즌 전환이 필요합니다.':'Advance to the next season first.',

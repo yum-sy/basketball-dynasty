@@ -197,7 +197,7 @@ export function preparedGuard(m,attackers,defenders,scorer,manual){
   if(prep?.plan!=='matchup')return null;
   const their=attackers.findIndex(p=>p.id===prep.targetId);
   const ours=defenders.findIndex(p=>p.id===prep.playerId);
-  if(their<0 || ours<0 || manual?.[prep.targetId] || manual?.[attackers[ours].id] ||
+  if(their<0 || ours<0 || manual?.[prep.targetId] || manual?.[attackers[ours]?.id] ||
     Object.values(manual??{}).includes(prep.playerId))return null;
   if(scorer.id===prep.targetId)return defenders[ours];
   if(scorer===attackers[ours])return defenders[their];

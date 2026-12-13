@@ -38,7 +38,7 @@ test('Manual roles swap uniquely, survive a reload and govern the five who take 
 
 test('Sparse manual squads replace absent and injured starters with distinct eligible players',()=>{
   let s=createGame('legendary','BOS',701);
-  s.roster=s.roster.slice(0,5);
+  s.roster=s.roster.slice(0,6);
   s=command(s,'autoLineup',{mode:'balanced'});
   const pg=s.rotationPlan['starter-PG'];
   s=command(s,'assignRole',{id:pg,slot:'backup-PG'});
@@ -48,11 +48,11 @@ test('Sparse manual squads replace absent and injured starters with distinct eli
   assert.equal(new Set(s.match.active[0]).size,5);
   assert(s.match.active[0].includes(pg));
   assert(!s.match.active[0].includes(s.rotationPlan['starter-C']));
-  assert(s.match.active[0].some(id=>id.startsWith('reserve-')));
+  assert(s.match.active[0].every(id=>s.roster.some(p=>p.id===id)));
   s.match.box[0][pg].pf=6;s.match.dead=true;
   s=command(s,'autoLineup',{mode:'overall'});
   s=command(s,'step');
-  assert.equal(new Set(s.match.active[0]).size,5);
+  assert.equal(new Set(s.match.active[0]).size,4);
   assert(!s.match.active[0].includes(pg));
 });
 

@@ -9,7 +9,7 @@ import {applyTrainingGrowth,naturalAttributeCeiling,trainingRoom} from './traini
 import {trainingSession} from './training.js';
 import {bookGame,closeAccounts,financialClock,planClub} from './finance.js';
 import {applyTeamRecovery} from './squad-preview.js';
-import {afterGame,intervalDays,treatment,ageHealth,setAvailability} from './health.js';
+import {available,afterGame,intervalDays,treatment,ageHealth,setAvailability} from './health.js';
 import {recordMilestones,finishFranchiseSeason,onSigning,reviewClubMilestones} from './milestones.js';
 import {collectAwardGame,issueSeasonAwards,finalsAward} from './season-awards.js';
 import {issueEvent,resolveEvent} from './events.js';
@@ -18,7 +18,7 @@ import {profileName,players,teams,draw,drawCost,opponentOptions,rollRecruitFilte
 import {advanceBracket,assemble,beginPlayoffs,finishRound,generated,grant,openingLegendRoster,poolFor,ranking,recruitFranchiseAlumnus,seedLeague,setOpponent,snapshot} from './league.js';
 import {rotationSlots,rosterAssignments,autoAssignments,setRosterPlan} from './roster-plan.js';
 import {coachPlan} from './ai.js';
-import {openMatch,possession,prepareInstruction,updateInstruction} from './match.js';
+import {wonMatch,openMatch,possession,prepareInstruction,updateInstruction} from './match.js';
 import {clamp,luxuryTax,positions,random,rules,salaryFor,initialContractYears,shuffle} from './rules.js';
 export {luxuryTax,salaryFor,initialContractYears,rules,ranking};
 const check=(condition,message)=>{if(!condition)throw new Error(message);};
@@ -91,6 +91,7 @@ function startMatch(s){
   check(!s.match&&!s.pending.length&&!s.reward,'이전 경기 또는 영입 결과를 먼저 처리하세요.');
   check(['regular','playoffs','tower'].includes(s.phase),'시즌 전환이 필요합니다.');
   check(s.roster.length>=5,'경기를 시작하려면 선수가 5명 이상 필요합니다.');
+  check(s.roster.filter(available).length>=5,'출전 가능한 선수가 5명 이상 필요합니다.');
   rememberClubIssueAtTipoff(s);
   if(s.phase==='playoffs')setOpponent(s);
   const team=s.opponent;
@@ -134,7 +135,7 @@ export function matchupTotals(box) {
   }),{reb:0,tov:0,ast:0}));
 }
 function settle(s){
-  const m=s.match,won=m.score[0]>m.score[1],opponent=s.opponent;
+  const m=s.match,won=wonMatch(m),opponent=s.opponent;
   s.lastMatch=m;s.match=null;s.trainingDay++;s.familiarity=Math.min(100,(s.familiarity??0)+1);
   if(s.mode==='career'){
     recordHalfGame(s,m);
@@ -147,10 +148,15 @@ function settle(s){
   stats(s,m);
   collectAwardGame(s,m);recordMilestones(s,m);
   s.history.push({season:s.season,phase:s.phase,opponent,
-    ...(s.mode==='legendary'?{opponentYear:s.opponentYear}:{}),score:[...m.score],won,quarter:m.quarter});
+    ...(s.mode==='legendary'?{opponentYear:s.opponentYear}:{}),...(m.forfeitSide!=null?{forfeitSide:m.forfeitSide}:{}),score:[...m.score],won,quarter:m.quarter});
   for(const p of s.roster){
     const mins=m.box[0][p.id].seconds/60;
-    afterGame(p,s,mins,won);
+    const played=m.sides[0].find(player=>player.id===p.id);
+    if(played?.health){
+      p.health=structuredClone(played.health);
+      p.injury=played.injury;
+    }
+    afterGame(p,s,mins,won,true);
     if(!p.injury&&p.age<29&&p.ovr<(p.potential??100)&&random(s)<mins/180)develop(p,.3,s.mode);
   }
   settleRelationship(s,m);
@@ -158,7 +164,7 @@ function settle(s){
   s.medicalDay=(s.medicalDay??s.day??0)+intervalDays(s);
   if(s.phase==='regular'){
     s.games++;if(won)s.wins++;else s.losses++;
-    finishRound(s,m.score);
+    finishRound(s,m.score,m.forfeitSide);
     if(won)achievement(s,'첫 승리',3);
     if(s.mode==='career'){
       bookGame(s,won);
@@ -601,6 +607,15 @@ export function command(state,type,o={}){
     case 'roleTrial':manageRoleTrial(s,o);break;
     case 'clubIssue':respondToClubIssue(s,o);break;
     case 'relationship':respondToRelationship(s,o);break;
+    case 'waitForFive':{
+      const ready=s.roster.filter(available).length;
+      check(s.mode==='legendary' && !s.reward && !s.pending.length && ready<5 && s.roster.length>=5,'출전 가능한 선수가 5명 이상 필요합니다.');
+      const returns=s.roster.filter(p=>!available(p)).map(p=>p.health?.daysRemaining || p.injury*intervalDays(s)).sort((a,b)=>a-b);
+      const days=Math.ceil(returns[4-ready]);
+      for(const p of s.roster)treatment(p,s,days);
+      s.medicalDay=(s.medicalDay??0)+days;
+      break;
+    }
     case 'startMatch':startMatch(s);break;
     case 'skip':
     case 'step':{

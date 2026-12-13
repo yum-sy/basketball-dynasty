@@ -26,6 +26,7 @@ test('career calendar faces every opponent once, settles finances, and continues
     s=command(s,'emergency');
   }
   assert.equal(command(s,'startMatch').roster.length,5);
+  while(s.roster.length<12)s=command(s,'emergency');
   for(let i=0;i<29;i++)s=command(s,'skip');
   assert.equal(new Set(s.history.map(m=>m.opponent)).size,29);
   assert.ok(Object.values(s.table).every(row=>row.w+row.l===29));

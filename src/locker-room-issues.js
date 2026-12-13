@@ -1,7 +1,7 @@
 // A heavy loss can leave one preparation slot for either a player meeting or a coaches' review.
 export function addLockerRoomIssue(state,active,add){
   const previous=state.history.at(-1);
-  if(previous?.won!==false || !previous.score?.every(Number.isFinite) || previous.score.length!==2)return;
+  if(previous?.won!==false || previous.forfeitSide!=null || !previous.score?.every(Number.isFinite) || previous.score.length!==2)return;
   const deficit=previous.score[1]-previous.score[0];
   if(deficit<18)return;
   const veteran=active.filter(p=>p.age>=28).sort((a,b)=>b.age-a.age)[0];

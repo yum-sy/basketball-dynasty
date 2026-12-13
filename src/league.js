@@ -168,14 +168,18 @@ export function seedLeague(s){
   }
   s.calendar=calendar(s);s.round=0;s.games=0;s.wins=0;s.losses=0;s.playoffs=null;
 }
-function record(s,home,away,margin){
-  for(const [t,delta] of [[home,margin],[away,-margin]]){const row=s.table[t];row[delta>0?'w':'l']++;row.diff+=delta;}
+function record(s,home,away,margin,homeWon=margin>0){
+  for(const [team,delta,won] of [[home,margin,homeWon],[away,-margin,!homeWon]]){
+    const row=s.table[team];
+    row[won?'w':'l']++;
+    row.diff+=delta;
+  }
 }
 function aiMargin(s,a,b){
   const difference=(s.aiStrength[a]-s.aiStrength[b])*.72+1.6;
   return Math.round(difference+(random(s)+random(s)+random(s)-1.5)*22)||1;
 }
-export function finishRound(s,score){
+export function finishRound(s,score,forfeitSide=null){
   const pairs=s.calendar[s.round%s.calendar.length];
   const userPair=pairs.find(pair=>pair.includes(s.team));
   const scheduled=userPair.find(team=>team!==s.team);
@@ -186,8 +190,10 @@ export function finishRound(s,score){
   }
   for(const pair of pairs){
     const [a,b]=pair.map(opponentSwap);
-    const margin=a===s.team||b===s.team?(a===s.team?1:-1)*(score[0]-score[1]):aiMargin(s,a,b);
-    record(s,a,b,margin);
+    const userGame=a===s.team || b===s.team;
+    const margin=userGame?(a===s.team?1:-1)*(score[0]-score[1]):aiMargin(s,a,b);
+    const homeWon=userGame && forfeitSide!=null?(a===s.team)===(forfeitSide===1):margin>0;
+    record(s,a,b,margin,homeWon);
   }
   s.round++;
 

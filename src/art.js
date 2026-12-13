@@ -369,17 +369,25 @@ function sidelineCoach(c,x,y,facing,arm,walking=0){
 }
 function drawTimeout(c,width,match,frame,endsFlipped,progress,reduced){
   const t=reduced?1:unit(progress), walking=t<.9;
-  const players=frame.players.map((player,index)=>{
-    const i=index%5, side=player.side;
+  const players=[0,1].flatMap(side=>{
+    const actors=frame.players.filter(p=>p.side===side);
+    const ids=match?.active?.[side];
+    if(!ids?.length)return actors;
+    return ids.map((id,i)=>actors.find(p=>p.id===id) ?? {...(actors[i]??demoPlayers[side*5+i]),id});
+  });
+  const slots=[0,0];
+  const movingPlayers=players.map(player=>{
+    const side=player.side, i=slots[side]++;
     const move=smooth((t-i*.035)/.77);
     const fromX=endsFlipped?1-player.x:player.x;
     const [dx,dy]=huddleSpots[i];
     const targetX=benchCenters[side]+dx;
-    return {side,id:match?.active?.[side]?.[i]??player.id,
+    return {side,id:player.id,
       x:fromX+(targetX-fromX)*move, y:player.y+(dy-player.y)*move,
       moving:move>0 && move<1, facing:(move<.95?targetX-fromX:-dx)>=0?1:-1};
   });
-  const homeX=players.filter(p=>p.side===0).reduce((sum,p)=>sum+project(p.x,p.y)[0],0)/5;
+  const homePlayers=movingPlayers.filter(p=>p.side===0);
+  const homeX=homePlayers.length ? homePlayers.reduce((sum,p)=>sum+project(p.x,p.y)[0],0)/homePlayers.length : project(benchCenters[0],0)[0];
   const zoom=1.2+smooth(t)*1.65, shot=width/zoom;
   const offset=Math.max(0,Math.min(arenaWidth-shot,homeX-shot/2));
   // Ease into the bench close-up without moving the team between courts.
@@ -391,8 +399,8 @@ function drawTimeout(c,width,match,frame,endsFlipped,progress,reduced){
     const [x,y]=project(center,-.008);
     sidelineCoach(c,x,y,side?-1:1,t>.5?1:0);
   });
-  players.sort((a,b)=>a.y-b.y);
-  for(const p of players){
+  movingPlayers.sort((a,b)=>a.y-b.y);
+  for(const p of movingPlayers){
     const [x,y]=project(p.x,p.y);
     const seed=match?.sides?.[p.side]?.find(v=>v.id===p.id)?.identityId??p.id;
     ellipse(c,x+1,y,6,2,"#967c62");

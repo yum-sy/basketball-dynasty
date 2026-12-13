@@ -1,3 +1,4 @@
+import {wonMatch} from './match.js';
 import {players} from './data.js';
 import {random} from './rules.js';
 import {specialBalance as b,themes} from '../data/special.js';
@@ -15,7 +16,7 @@ function winAchievement(s,name,coins){
   if(!s.achievements.includes(name)){s.achievements.push(name);s.coins+=coins;}
 }
 function matchMilestones(s){
-  const box=Object.values(s.lastMatch.box[0]),won=s.lastMatch.score[0]>s.lastMatch.score[1];
+  const box=Object.values(s.lastMatch.box[0]),won=wonMatch(s.lastMatch);
   const sum=stat=>box.reduce((n,r)=>n+r[stat],0);
   for(const [stat,thresholds,label] of [['pts',[30,40,50,60],'득점'],['reb',[15,20,25],'리바운드'],['ast',[12,15,20],'어시스트'],['stl',[5,7,10],'스틸'],['blk',[5,7,10],'블록']]){
     const top=Math.max(...box.map(p=>p[stat]));

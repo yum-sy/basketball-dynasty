@@ -20,7 +20,7 @@ const interval = (t,a,b) => ease((t-a)/(b-a));
 const near = (p,dx,dy) => [clamp(p[0]+dx),clamp(p[1]+dy)];
 function five(event, side) {
   const ids = event.court?.active?.[side];
-  if (ids?.length === 5) return ids;
+  if (ids?.length >= 3 && ids.length <= 5) return ids;
   const named = side === (event.side ?? 0) ? [event.playerId,event.assistId] : [event.defenderId];
   if (event.reboundSide === side) named.push(event.rebounderId);
   const line = [...new Set(named.filter(Boolean))];
@@ -67,12 +67,12 @@ function offensePoint(play,i,shooter,shot,free,t,handler,screener) {
   return blend(advance,cut,interval(t,.32,.68));
 }
 function defensePoint(play,i,guard,shooter,attack,t,free) {
-  const mark = attack[i], ball = attack[shooter];
+  const mark = attack[i % attack.length], ball = attack[shooter];
   let spot = near(mark,.043,-.028);
   if(zones[play]) spot = blend(zones[play][i],ball,.12);
   if(play === 'Full Court Press') spot = near(mark,.028,-.045);
   if(play === 'Double Team' && i === (guard+1)%5) spot = near(ball,.018,-.042);
-  if(play === 'Switch Defense') spot = blend(spot,near(attack[(i+1)%5],.03,0),interval(t,.28,.52));
+  if(play === 'Switch Defense') spot = blend(spot,near(attack[(i+1)%attack.length],.03,0),interval(t,.28,.52));
   if(play === 'Drop Coverage' && i === 4) spot = [.90,.50];
   if(i === guard) spot = blend(spot,near(ball,.042,-.042),interval(t,.50,.73));
   if(free) spot = blend(spot,[[.90,.39],[.90,.61],[.84,.39],[.84,.61],[.64,.52]][i],interval(t,.30,.55));
@@ -132,7 +132,7 @@ export function courtFrame(event = {}, progress = 0, previousEvent = null) {
   const shot = free ? 'free' : event.shotType ?? (['make','miss','block','offReb','teamBoard'].includes(event.type) ? 'midrange' : null);
   const play = event.court?.offense;
   const handlerIndex = passer >= 0 ? passer : shooter;
-  const screener = passer >= 0 ? shooter : handlerIndex === 4 ? 3 : 4;
+  const screener = passer >= 0 ? shooter : handlerIndex === home.length-1 ? home.length-2 : home.length-1;
   const attack = home.map((_,i)=>offensePoint(play,i,shooter,shot,free,t,handlerIndex,screener));
   const defense = away.map((_,i)=>defensePoint(event.court?.defense,i,guard,shooter,attack,t,free));
   if (!free && event.court?.closeOut && event.court.defense === '3-2 Zone') {
@@ -146,7 +146,7 @@ export function courtFrame(event = {}, progress = 0, previousEvent = null) {
     }
   }
   if (!free && play === 'Pick and Roll') {
-    const screened = passer >= 0 && shooter !== handlerIndex ? (guard+1)%5 : guard;
+    const screened = passer >= 0 && shooter !== handlerIndex ? (guard+1)%away.length : guard;
     const position = [.739,.451];
     const engagement = interval(t,.20,.33)*(1-interval(t,.51,.66));
     defense[screened] = blend(defense[screened],position,engagement);
@@ -166,7 +166,7 @@ export function courtFrame(event = {}, progress = 0, previousEvent = null) {
       const distance = Math.hypot((side ? 1-actor.x : actor.x)-gather[0], (actor.y-gather[1])*.53);
       if (distance < nearest) { nearest = distance; inbounder = index; }
     }
-    inbounder ??= handlerIndex === 4 ? 3 : 4;
+    inbounder ??= handlerIndex === home.length-1 ? home.length-2 : home.length-1;
   }
   if (previous) {
     const destination = courtFrame(event,.28);

@@ -100,8 +100,10 @@ export function planClip(before,mode,through=0,manual=false,reviewSides=[],stopA
   const lookahead=continuous || pendingSides.length?(mode==="SMART"?2:1):mode==="FAST"?5:12;
   let next=command(before,"step",{count:lookahead});
   const events=matchAfter(next).events.slice(prior);
+  // A resumed game can be decided at the dead ball before another play occurs.
+  if(!events.length && matchAfter(next).forfeitSide!=null)return {before,next,event:null,count:0};
   // Never elide a quarter-ending or game-ending play.
-  const boundary=events.findIndex(e=>e.clock===0 || stopAtClutchBench && clutchBenchWindow(e) || e.court?.prepMoment || e.highlights?.some(isTrialAttempt));
+  const boundary=events.findIndex(e=>e.clock===0 || e.injuries?.length || stopAtClutchBench && clutchBenchWindow(e) || e.court?.prepMoment || e.highlights?.some(isTrialAttempt));
   const span=boundary<0?events:events.slice(0,boundary+1);
   let count=continuous || pendingSides.length?1:span.length, detailed=continuous || pendingSides.includes(span[0].side);
   let beat="";

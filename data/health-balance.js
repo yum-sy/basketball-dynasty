@@ -18,5 +18,4 @@ export const healthBalance = {
     [100, 1],
   ],
   maxHistory: 12,
-  reserveRating: 44,
 };

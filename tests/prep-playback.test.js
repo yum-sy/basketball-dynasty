@@ -14,7 +14,7 @@ const attempt=e=>made(e) || ['miss','block','teamBoard','offReb'].includes(e.typ
 const cueNames={security:'prepSecurity',spacing:'prepSpacing',spark:'prepSpark'};
 
 function preparedFixture(plan) {
-  const [seed,games]={security:[1,9],spark:[1,17],spacing:[2,1]}[plan];
+  const [seed,games]={security:[1,2],spark:[1,17],spacing:[2,1]}[plan];
   let state=createGame('legendary','BOS',seed);
   for(let i=0;i<games;i++){
     state=command(state,'skip');

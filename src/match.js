@@ -2,8 +2,7 @@ import {applyPrepShift,markPrepMoment,preparedGuard,preparedOffense,preparedOuts
 import {applyTrialShift,recordTrialShot,trialShotPreference} from './role-trial.js';
 import {playerHighlights} from "./player-highlights.js";
 import {autoAssignments,rosterAssignments,roleMinutes} from './roster-plan.js';
-import { available, fitness } from './health.js';
-import { healthBalance } from '../data/health-balance.js';
+import { available, fitness, liveInjury } from './health.js';
 import { matchBalance } from '../data/match-balance.js';
 import {coachingAttention, scoutingDepth, intervalAdjustment, scoutedGuard} from './ai.js';
 import { clamp, positions, random, rules } from './rules.js';
@@ -93,6 +92,37 @@ const messages = {
   block: '블록',
   clock: '공격 제한 시간 위반',
 };
+function applyHomeSlots(s,side){
+  if(s.rotationPlan){
+    const plan=rosterAssignments(s);
+    for(const [slot,id] of Object.entries(plan)){
+      const player=side.find(p=>p.id===id);
+      if(player)player.rotationSlot=slot;
+    }
+  }
+}
+
+// A pregame snapshot uses the same selection as tip-off. Each absence is
+// independent, with fresh box scores and no changes to the saved rotation.
+export function benchCoverage(s){
+  if(s.roster.filter(available).length<5)return {bench:[],cover:[]};
+  const side=s.roster.map(p=>({...p}));
+  applyHomeSlots(s,side);
+  function fiveWithout(absentId){
+    const players=[...side];
+    const rows=Object.fromEntries(players.map(p=>[p.id,{seconds:0,pf:p.id===absentId?6:0}]));
+    const ids=rotation({team:s.team,sides:[players],box:[rows]},0);
+    return ids.map(id=>players.find(p=>p.id===id));
+  }
+  const five=fiveWithout(null);
+  const bench=side.filter(p=>available(p) && !five.some(starter=>starter.id===p.id));
+  const cover=five.map((starter,i)=>{
+    const next=bench.length?fiveWithout(starter.id):[];
+    return {position:positions[i],starter,backup:next.find(p=>bench.some(b=>b.id===p.id))};
+  });
+  return {bench,cover};
+}
+
 export function openMatch(s, opponents) {
   const sides = [s.roster, opponents].map((roster) =>
     roster.map((p) => ({
@@ -101,13 +131,7 @@ export function openMatch(s, opponents) {
       matchFitness: fitness(p),
     })),
   );
-  if(s.rotationPlan){
-    const plan=rosterAssignments(s);
-    for(const [slot,id] of Object.entries(plan)){
-      const player=sides[0].find(p=>p.id===id);
-      if(player)player.rotationSlot=slot;
-    }
-  }
+  applyHomeSlots(s,sides[0]);
   const depth = scoutingDepth(s);
   // Read the seed without consuming a roll. A small change in preparation
   // changes the fraction of prepared opponents instead of rerolling every game.
@@ -168,35 +192,12 @@ export function openMatch(s, opponents) {
 function rotation(m, k) {
   const rows = m.box[k],
     side = m.sides[k];
-  const eligible = side.filter((p) => available(p) && rows[p.id].pf < 6);
+  const eligible = side.filter((p) => !p.temporary && available(p) && rows[p.id].pf < 6);
   const pool = eligible.filter(p => p.minutes !== 0);
-  // A rested player can cover a short-handed five before a hardship reserve is needed.
   if (pool.length < 5) pool.push(...eligible.filter(p => p.minutes === 0).slice(0,5-pool.length));
-  // Match-only hardship players have no contract, recruitment or development value.
-  while (pool.length < 5) {
-    const pos = positions.find((pos) => !pool.some((p) => p.pos === pos)) ?? positions[pool.length];
-    const id = 'reserve-' + k + '-' + side.length;
-    const reserve = {
-      id,
-      identityId: id,
-      pos,
-      name: '임시 ' + pos,
-      team: k === 0 ? m.team : m.opponent,
-      temporary: true,
-      emergency: true,
-      ovr: healthBalance.reserveRating,
-      age: 24,
-      matchFitness: 1,
-      fatigue: 0,
-      injury: 0,
-    };
-    side.push(reserve);
-    pool.push(reserve);
-    rows[id] = { id, name: reserve.name, ...blankStats() };
-  }
-  const elapsed = rows[side[0].id]
-    ? Object.values(rows).reduce((n, row) => n + row.seconds, 0) / 5
-    : 0;
+  // Every eligible player stays on court when there is no bench.
+  if(pool.length<5)return pool.map(p=>p.id);
+  const elapsed = Object.values(rows).reduce((n, row) => n + row.seconds, 0) / 5;
   const selected = [];
   for (const pos of positions) {
     const assigned=pool.find(p=>p.rotationSlot==='starter-'+pos);
@@ -267,15 +268,30 @@ function finishPeriod(s, m) {
   if (m.quarter > 4) m.timeouts = [2, 2];
   intervalAdjustment(s, m);
 }
+function updateLineups(m){
+  m.active=[rotation(m,0),rotation(m,1)];
+  const short=m.active.findIndex(line=>line.length<3);
+  if(short!==-1){
+    m.forfeitSide=short;
+    m.done=true;
+  }
+}
+export function wonMatch(m){
+  return m.forfeitSide==null?m.score[0]>m.score[1]:m.forfeitSide===1;
+}
 export function possession(s, m) {
   if (m.done) return;
-  if (m.dead) {
+  if (m.dead || m.active.some((ids,k)=>ids.some(id=>{
+    const p=m.sides[k].find(p=>p.id===id);
+    return p.temporary || !available(p) || m.box[k][id].pf>=6;
+  }))) {
     if (m.quarter <= 4 && m.clock <= rules.quarter/2 && m.scoutedQuarter !== m.quarter && scoutingDepth(s)>0) {
       m.scoutedQuarter=m.quarter;
       const readiness=((m.preparation ?? 0) + m.quarter * .61803398875) % 1;
       if (readiness < scoutingDepth(s)) intervalAdjustment(s,m);
     }
-    m.active = [rotation(m, 0), rotation(m, 1)];
+    updateLineups(m);
+    if(m.done)return;
     m.starters ??= m.active.map((ids) => [...ids]);
   }
   const k = m.ball,
@@ -297,7 +313,7 @@ export function possession(s, m) {
   const p = scorer(s, atk, tactics.offense, tactics.focusId);
   const guard =
     (d===1 && s.aiTactics.primaryThreat?scoutedGuard(def,atk,atk.indexOf(p),s.aiTactics.primaryThreat):
-      def.find((other) => d === 0 && other.id === s.tactics.matchups?.[p.id])) ?? (d===0?preparedGuard(m,atk,def,p,s.tactics.matchups):null) ?? def[atk.indexOf(p)];
+      def.find((other) => d === 0 && other.id === s.tactics.matchups?.[p.id])) ?? (d===0?preparedGuard(m,atk,def,p,s.tactics.matchups):null) ?? def[atk.indexOf(p)%def.length];
   const outsidePlan=preparedOutside(m,k,calledTactics,call,p.id);
   const b = m.box[k][p.id],
     g = m.box[d][guard.id];
@@ -572,11 +588,11 @@ export function possession(s, m) {
           random(s) <
           clamp(
             boards.offensive +
-              (tendency(atk[4], 'reboundingAggression') -
-                tendency(def[4], 'reboundingAggression')) *
+              (tendency(atk.at(-1), 'reboundingAggression') -
+                tendency(def.at(-1), 'reboundingAggression')) *
                 boards.aggression +
               (atk.some((x) => x.legendary && x.passive === 'Worm') ? traits.worm : 0) +
-              (skill(atk[4], 'offensiveRebound') - skill(def[4], 'defensiveRebound')) *
+              (skill(atk.at(-1), 'offensiveRebound') - skill(def.at(-1), 'defensiveRebound')) *
                 boards.skill,
             boards.min,
             boards.max,
@@ -641,5 +657,25 @@ export function possession(s, m) {
   m.ball = change ? d : k;
   m.dead = dead;
   m.shotClock = remainingClock;
+  if(b.pf>=6 || g.pf>=6){
+    updateLineups(m);
+    if(m.done)return;
+  }
+  // Keep medical rolls independent of the play-by-play RNG and save their cursor.
+  const medical={rng:m.medicalRng??((s.rng^0x9e3779b9)>>>0),mode:s.mode,phase:s.phase,medicalDay:s.medicalDay};
+  for(const [side,players] of active.entries()){
+    for(const player of players){
+      if(m.box[side][player.id].pf<6 && liveInjury(player,medical,elapsed,side===0?s.buildings?.medical??1:1)){
+        (m.last.injuries??=[]).push({side,id:player.id,name:player.name});
+        m.dead=true;
+        updateLineups(m);
+        if(m.done){
+          m.medicalRng=medical.rng;
+          return;
+        }
+      }
+    }
+  }
+  m.medicalRng=medical.rng;
   finishPeriod(s, m);
 }

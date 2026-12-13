@@ -9,7 +9,6 @@ import {
   intervalDays,
   treatment,
 } from '../src/health.js';
-import { openMatch, possession } from '../src/match.js';
 
 function injured(p, kind, days) {
   p.health = freshHealth(p);
@@ -39,32 +38,38 @@ test('same duration heals in calendar days and legacy absences stay meaningful',
   assert.equal(cp.health.kind, null);
   assert.equal(cp.injury, 0);
 });
-test('severe absences receive match-only replacements, restore deterministically, and earn no player records', () => {
-  let s = createGame('legendary', 'BOS', 550);
-  for (const p of s.roster) injured(p, 'severe', 90);
-  const ids = s.roster.map((p) => p.id);
-  let step = command(s, 'startMatch');
-  step = command(step, 'step', { count: 12 });
-  assert.ok(step.match.active[0].every((id) => id.startsWith('reserve-')));
-  assert.ok(ids.every((id) => step.match.box[0][id].seconds === 0));
-  const skipped = command(s, 'skip');
-  const restored = command(JSON.parse(JSON.stringify(step)), 'skip');
-  assert.deepEqual(restored, skipped);
-  assert.equal(skipped.roster.length, 12);
-  assert.equal(Object.keys(skipped.records).length, 0);
-  for (const p of skipped.roster) assert.equal(p.health.kind, 'severe');
+test('severe absences block tipoff and legendary medical wait restores only the required five', () => {
+  const s=createGame('legendary','BOS',550);
+  s.roster.forEach((p,i)=>injured(p,'severe',30+i));
+  for(const action of ['startMatch','step','skip'])assert.throws(()=>command(s,action),/출전 가능한 선수/);
+  const waited=command(s,'waitForFive');
+  assert.equal(waited.roster.filter(available).length,5);
+  assert.equal(waited.games,0);
+  assert.equal(waited.medicalDay,34);
+  assert.throws(()=>command(waited,'waitForFive'));
+  assert(command(waited,'startMatch').match);
 });
-test('six fouls and severe injuries cannot put an ineligible player back on court', () => {
-  const s = createGame('legendary', 'ATL', 921);
-  const opponents = structuredClone(s.roster);
-  const m = openMatch(s, opponents);
-  for (const [index, p] of m.sides[0].entries()) {
-    if (index < 6) m.box[0][p.id].pf = 6;
-    else injured(p, 'severe', 70);
+test('either side plays short and forfeits at two even with a score lead', () => {
+  for(const side of [0,1]){
+    let s=command(createGame('legendary','ATL',921),'startMatch');
+    for(const n of [4,3,2]){
+      const m=s.match;
+      const players=m.sides[side];
+      for(const p of players.slice(n))m.box[side][p.id].pf=6;
+      m.dead=true;
+      m.score[side]=100;
+      s=command(s,'step');
+      if(n>=3){
+        assert.equal(s.match.active[side].length,n);
+        assert(s.match.active[side].every(id=>players.slice(0,n).some(p=>p.id===id)));
+      }else{
+        assert.equal(s.lastMatch.forfeitSide,side);
+        assert.equal(s.history.at(-1).won,side===1);
+        assert.equal(s.table[s.team][side===1?'w':'l'],1);
+        assert.equal(s.reward.won,side===1);
+      }
+    }
   }
-  possession(s, m);
-  assert.equal(new Set(m.active[0]).size, 5);
-  assert.ok(m.active[0].every((id) => m.sides[0].find((p) => p.id === id).temporary));
 });
 test('minor injury opt-in is explicit and readiness efficiency stays bounded', () => {
   const s = createGame('legendary', 'MIA', 1),
@@ -94,4 +99,40 @@ test('seeded controlled load produces simulated illness and recurrent injury wit
   assert.ok(p.health.residualDurability < p.health.baseDurability);
   assert.ok(p.health.history.length <= 12);
   assert.ok(p.health.history.every((h) => h.provenance === 'GAME_DESIGN' && h.duration > 0));
+});
+
+test('live injury removes the player from subsequent possessions and persists after settlement',()=>{
+  const s=createGame('legendary','ATL',77);
+  const done=command(s,'skip');
+  const events=done.lastMatch.events;
+  const index=events.findIndex(e=>e.injuries?.some(hit=>hit.side===0));
+  assert(index>=0 && index<events.length-1);
+  const id=events[index].injuries.find(hit=>hit.side===0).id;
+  assert(events.slice(index+1).every(e=>!e.court.active[0].includes(id)));
+  assert.equal(done.roster.find(p=>p.id===id).health.incidents,1);
+  const live=command(s,'step',{count:index+1});
+  assert.equal(live.match.active[0].includes(id),false);
+  assert.deepEqual(command(JSON.parse(JSON.stringify(live)),'skip'),done);
+});
+
+test('the sixth foul on the third remaining player ends that possession without consuming another clock tick',()=>{
+  const s=command(createGame('legendary','ATL',8),'startMatch');
+  s.match.sides[0].forEach((p,i)=>{s.match.box[0][p.id].pf=i<3?5:6;});
+  const result=command(s,'step');
+  assert.equal(result.lastMatch.forfeitSide,0);
+  assert.equal(result.lastMatch.events.length,1);
+  assert.equal(result.lastMatch.active[0].length,2);
+  assert.equal(result.lastMatch.clock,result.lastMatch.last.clock);
+});
+
+test('a live injury ends a three-on-three game at the first unavailable player',()=>{
+  const s=command(createGame('legendary','ATL',8),'startMatch');
+  for(const [side,players] of s.match.sides.entries()){
+    for(const p of players.slice(3))s.match.box[side][p.id].pf=6;
+  }
+  s.match.medicalRng=634785765; // Next medical draw is zero, forcing the first on-court injury.
+  const result=command(s,'step');
+  assert.equal(result.lastMatch.forfeitSide,0);
+  assert.deepEqual(result.lastMatch.active.map(ids=>ids.length),[2,3]);
+  assert.equal(result.lastMatch.last.injuries.length,1);
 });

@@ -211,3 +211,13 @@ test("optional bench stop ends the compressed clip at the first close-game decis
     }
   }
 });
+test("a dead-ball forfeit ends every watch mode without inventing a play",()=>{
+  const s=started();
+  for(const player of s.match.sides[0].slice(2))s.match.box[0][player.id].pf=6;
+  for(const mode of ["FAST","SMART","CLUTCH"]){
+    const clip=planClip(s,mode);
+    assert.equal(clip.event,null);
+    assert.equal(clip.next.lastMatch.events.length,0);
+    assert.equal(clip.next.lastMatch.forfeitSide,0);
+  }
+});

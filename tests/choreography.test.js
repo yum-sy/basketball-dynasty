@@ -184,3 +184,20 @@ test('reduced-motion fast breaks and drives use the actual handling pose at each
   const free={...run,type:'free',court:{active,freeThrows:[true,true]}};
   assert.equal(reducedCourtProgress(free,dribbleTroughs[0]),.125);
 });
+
+test('short-handed possessions animate only the eligible actors through the inbound and set',()=>{
+  for(const a of [3,4,5])for(const b of [3,4,5]){
+    const line=[active[0].slice(0,a),active[1].slice(0,b)];
+    const previous={...event,quarter:2,court:{active:line}};
+    for(const defense of rules.defense){
+      const next={...event,quarter:2,side:1,playerId:'f',assistId:'h',defenderId:'a',
+        court:{active:line,offense:'Pick and Roll',defense,closeOut:true}};
+      for(const t of [.09,.18,.45,.8,1]){
+        const frame=courtFrame(next,t,previous);
+        assert.deepEqual(new Set(frame.players.map(p=>p.id)),new Set(line.flat()));
+        assert(frame.players.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)));
+        assert(Object.values(frame.ball).every(Number.isFinite));
+      }
+    }
+  }
+});

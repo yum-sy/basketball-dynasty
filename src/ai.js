@@ -78,7 +78,7 @@ export function scoutedGuard(defenders, attackers, index, threat) {
   const target = attackers[star];
   const defenseSkill = ['PF','C'].includes(target.pos) ? 'interiorDefense' : 'perimeterDefense';
   const score = p => get(p,defenseSkill) - 5 * Math.abs(positions.indexOf(p.pos) - positions.indexOf(target.pos)) - (p.fatigue ?? 0) * .1;
-  const best = defenders.reduce((pick,p,i) => score(p) > score(defenders[pick]) ? i : pick, star);
+  const best = defenders.reduce((pick,p,i) => score(p) > score(defenders[pick]) ? i : pick, Math.min(star,defenders.length-1));
   if (index === star) return defenders[best];
   return defenders[index === best ? star : index];
 }

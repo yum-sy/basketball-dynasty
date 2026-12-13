@@ -112,7 +112,19 @@ function updateCondition(p) {
     100,
   );
 }
-export function afterGame(p, s, minutes, won) {
+function gameInjuryRisk(p,facility){
+  const durability=p.health?.residualDurability??attribute(p,'durability');
+  return ((0.0035+p.fatigue*0.00016)*clamp(1.6-durability*0.008,0.6,1.5))/(1+facility*0.1);
+}
+// Scale the former per-game risk to exposure over a typical 24-minute rotation.
+export function liveInjury(p,s,seconds,facility){
+  const risk=p.health?.kind==='minor' && p.health.playThrough?0.06:gameInjuryRisk(p,facility);
+  if(random(s)>=1-Math.pow(1-risk,seconds/1440))return false;
+  const h=health(p,s);
+  incident(p,s,h.kind==='minor'?'moderate':injuryKind(p,s));
+  return true;
+}
+export function afterGame(p, s, minutes, won, liveMedical=false) {
   const h = health(p, s),
     days = intervalDays(s),
     facility = s.buildings?.medical ?? 1;
@@ -141,15 +153,12 @@ export function afterGame(p, s, minutes, won) {
     100,
   );
   p.chemistry = clamp((p.chemistry ?? 20) + (minutes > 0 ? 1 : 0), 0, 100);
-  const injuryRisk =
-    ((0.0035 + p.fatigue * 0.00016) * clamp(1.6 - h.residualDurability * 0.008, 0.6, 1.5)) /
-    (1 + facility * 0.1);
-  if (h.kind === 'minor' && h.playThrough && minutes > 0 && random(s) < 0.06)
+  if (!liveMedical && h.kind === 'minor' && h.playThrough && minutes > 0 && random(s) < 0.06)
     incident(p, s, 'moderate');
   else if (!h.kind) {
     const illnessRisk = days * 0.00024 * clamp((120 - attribute(p, 'immunity')) / 55, 0.4, 1.8);
     if (random(s) < illnessRisk) incident(p, s, 'illness');
-    else if (minutes > 0 && random(s) < injuryRisk) incident(p, s, injuryKind(p, s));
+    else if (!liveMedical && minutes > 0 && random(s) < gameInjuryRisk(p,facility)) incident(p, s, injuryKind(p, s));
   }
   const recoveryRate = clamp(
     0.82 + attribute(p, 'recovery') * 0.0025 + facility * 0.018,

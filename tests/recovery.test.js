@@ -22,11 +22,11 @@ test('a damaged current snapshot falls back to the preceding atomic draw',async(
   assert.deepEqual(importSave(exportSave(state)).pending,state.pending);
   db.close();
 });
-test('match-only replacements survive a real save export and resume',()=>{
-  let s=createGame('legendary','ATL',12);
-  for(const p of s.roster)p.injury=10;
+test('a three-player lineup survives a real save export and resume',()=>{
+  let s=command(createGame('legendary','ATL',12),'startMatch');
+  for(const p of s.match.sides[0].slice(3))s.match.box[0][p.id].pf=6;
   s=command(s,'step',{count:4});
-  assert(s.match.sides[0].some(p=>p.temporary));
+  assert.equal(s.match.active[0].length,3);
   const restored=importSave(exportSave(s));
   assert.deepEqual(command(restored,'skip'),command(s,'skip'));
 });

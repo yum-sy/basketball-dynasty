@@ -435,3 +435,10 @@ html,body,body *{
 }
 
 .storyWindow:not(.staticStory){touch-action:none}
+
+.benchPreview{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 8px;padding:5px 8px;border-top:1px solid #41645e;line-height:1.25}
+.benchPreview strong,.benchPreview small,.benchPreview span{grid-column:1;overflow-wrap:anywhere}
+.benchPreview span{font-size:12px}
+.benchPreview button{grid-column:2;grid-row:1/4}
+.coverageList{padding:0;list-style:none}
+.coverageList li{padding:4px 0}

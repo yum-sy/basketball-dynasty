@@ -14,5 +14,5 @@ export function getRematchNote(s) {
     if(last.won!==game.won)break;
     streak++;
   }
-  return last?{won:last.won,score:[...last.score],gamesAgo,streak}:null;
+  return last?{won:last.won,score:[...last.score],...(last.forfeitSide!=null?{forfeitSide:last.forfeitSide}:{}),gamesAgo,streak}:null;
 }
