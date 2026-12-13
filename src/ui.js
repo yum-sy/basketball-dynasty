@@ -316,13 +316,13 @@ const courtObserver=new IntersectionObserver(entries=>{
 function emitClipSounds(current,progress,instant=false){
   // A jump to the result has no dribbling or shoe movement. Slow frames
   // crossing several contacts should not stack identical voices at one instant.
-  const pending=new Set();
+  const pending=new Map();
   for(const cue of current.sounds){
     if(cue.phase<=(current.soundProgress??0) || cue.phase>progress)continue;
     if(instant && (cue.name==="dribble" || cue.name==="sneaker"))continue;
-    pending.add(cue.name);
+    pending.set(cue.name,cue.texture);
   }
-  for(const name of pending)playSound(name);
+  for(const [name,texture] of pending)playSound(name,texture);
   current.soundProgress=progress;
 }
 function paintScore(root,progress){

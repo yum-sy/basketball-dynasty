@@ -115,7 +115,7 @@ export function stopCourtSounds(){
   }
   courtVoices.clear();
 }
-export function playSound(name){
+export function playSound(name,texture){
   if(!volume.effects || document.hidden || !activate())return;
   const t=context.currentTime+.005,b=courtBus;
   switch(name){
@@ -127,7 +127,9 @@ export function playSound(name){
     case 'dribble':{
       const accent=[1,.78,.90][bounceIndex++%3];
       tone(b,t,155,.115*accent,.48*accent,'sine',49);
-      noise(b,t,760*accent,.9,.038,.24*accent);break;
+      // Shift the contact band while retaining its bandwidth, envelope and gain.
+      const contact=texture==='transition' ? 1560 : texture==='drive' ? 660 : 760;
+      noise(b,t,contact*accent,.9*contact/760,.038,.24*accent);break;
     }
     default:{
       let at=t;

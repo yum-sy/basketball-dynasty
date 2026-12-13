@@ -58,7 +58,10 @@ export function broadcastSoundCues(clip,previousEvent){
         if(!transition && t<.36)continue;
         const phase=t*field;
         const pose=courtFrame(event,phase,previousEvent);
-        if(pose.holder?.side===event.side && pose.ball.z<=.03 && ["advance","set"].includes(pose.phase))add(phase,"dribble");
+        if(pose.holder?.side===event.side && pose.ball.z<=.03 && ["advance","set"].includes(pose.phase)){
+          const texture=transition && (!drive || pose.phase==="advance") ? "transition" : "drive";
+          cues.push({phase,name:"dribble",texture});
+        }
       }
     }
     if(clip.index%4===1)add(.52*field,"sneaker");
