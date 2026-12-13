@@ -336,7 +336,7 @@ try {
   await page.evaluate(async()=>{
     const {createGame,command,rewardExchangeTargets}=await import("/src/game.js");
     const {save}=await import("/src/storage.js");
-    const state=command(command(createGame("legendary","BOS",17),"skip"),"reward",{choice:"draw"});
+    const state=command(command(createGame("legendary","BOS",10),"skip"),"reward",{choice:"draw"});
     if(rewardExchangeTargets(state).length)throw new Error("Expected a draw with no learner");
     await save(state);
   });
