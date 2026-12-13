@@ -296,7 +296,7 @@ function frameCourts(time){
     }
   }
   // Let the scorer or record holder register before cutting to the next play.
-  if(watching && clip && clipTime>=clip.duration+(clip.highlight?950:0) && !writingGame)void finishClip(true);
+  if(watching && clip && clipTime>=clip.duration+(clip.event.exits?.length?1800:clip.highlight?950:0) && !writingGame)void finishClip(true);
   if(!reduced || watching || sidelineCue?.kind==="instruction")scheduleCourts();
 }
 function scheduleCourts(){if(frameId===null&&!document.hidden)frameId=requestAnimationFrame(frameCourts);}
@@ -361,12 +361,29 @@ function paintScore(root,progress){
     const attempt=settled?clip.event:clip.court.events.at(-2);
     call+=" · "+(attempt?.type==="make" || attempt?.court?.andOne ? rosterText("성공","Made") : rosterText("실패","Missed"));
   }
-  if(progress>=1 && clip.event.injuries?.length)call=medicalCall(clip.event);
+  if(progress>=1){
+    call=exitCall(clip.event) || call;
+    if(clip.event.exits?.length){
+      const counts=score.querySelector("[data-court-count]");
+      const lines=(clip.next.match??clip.next.lastMatch).active;
+      write(counts,courtCountLabel(lines));
+      counts.hidden=!counts.textContent;
+    }
+  }
   write(root.querySelector("[data-watch-call]"),call);
 }
-function medicalCall(event){
-  const names=event.injuries.map(p=>localize(p.name)).join(" · ");
-  return names+" · "+rosterText("부상으로 경기 이탈","Out injured");
+function courtCountLabel(lines){
+  if(!lines?.every(ids=>ids.length>0) || lines.every(ids=>ids.length===5))return "";
+  return rosterText("우리 "+lines[0].length+"명 · 상대 "+lines[1].length+"명","Us "+lines[0].length+" · Them "+lines[1].length);
+}
+function exitLabel(exit){
+  const reason=exit.reason==="fouls"?rosterText("6반칙 퇴장","Fouled out"):rosterText("부상 이탈","Out injured");
+  return localize(exit.name)+" · "+reason+" · "+rosterText("코트에 "+exit.remaining+"명",exit.remaining+" on court");
+}
+function exitCall(event){
+  if(event?.exits?.length)return event.exits.map(exitLabel).join(" / ");
+  if(event?.injuries?.length)return event.injuries.map(p=>localize(p.name)).join(" · ")+" · "+rosterText("부상 이탈","Out injured");
+  return "";
 }
 function broadcastCall(event,progress,previous){
   if(progress>=1) return localize(event.text);
@@ -705,7 +722,7 @@ function rosterProgress(){
 function matchRosterNote(){
   if(!needsMatchRoster())return "";
   const ready=state.roster.filter(available).length;
-  if(ready<5)return '<strong class="matchRosterNote" role="alert">'+h(rosterText("출전 가능 "+ready+"/5명 · 선수 "+(5-ready)+"명 필요",ready+"/5 available · "+(5-ready)+" more needed"))+'</strong><small>'+rosterProgress()+'</small>';
+  if(ready<5)return '<div class="rosterShortage"><strong class="matchRosterNote" role="alert">'+h(rosterText("출전 가능 "+ready+"/5명 · 선수 "+(5-ready)+"명 필요",ready+"/5 available · "+(5-ready)+" more needed"))+'</strong><small>'+rosterProgress()+'</small></div>';
   const missing=rules.rosterSize-state.roster.length;
   return '<small class="matchRosterNote">'+rosterProgress()+rosterText(" · "+missing+"명 더 영입 · 교대·부상 대비"," · "+missing+" spots for rotation and injury cover")+'</small>';
 }
@@ -1217,10 +1234,11 @@ function rewardPanel() {
 function legendScore(won, opponent) {
   const match=state.lastMatch, score=match?.score;
   const title=match?.forfeitSide===0 ? rosterText("몰수패","Forfeit loss") : match?.forfeitSide===1 ? rosterText("몰수승","Forfeit win") : won ? rosterText("승리","Victory") : rosterText("패배","Defeat");
-  return `<header><h2>${title}</h2><strong>${score?h(score.join(" – ")):""}</strong><small>${h(teamLabel(state.team))} · ${h(teamLabel(opponent))}</small>${forfeitNote(match)}</header>`;
+  return `<header><h2>${title}</h2><strong>${score?h(score.join(" – ")):""}</strong>${forfeitNote(match)}<small>${h(teamLabel(state.team))} · ${h(teamLabel(opponent))}</small></header>`;
 }
 function forfeitNote(m){
   if(m?.forfeitSide!==0 && m?.forfeitSide!==1)return "";
+  if(m.forfeitExit)return "<small>"+h(exitLabel(m.forfeitExit))+"</small>";
   const team=teamLabel(m.forfeitSide===0?state.team:m.opponent);
   return "<small>"+h(team)+" · "+rosterText("출전 가능 선수 3명 미만으로 경기 종료","Game ended with fewer than three eligible players")+"</small>";
 }
@@ -1304,8 +1322,8 @@ function matchScreen() {
   const reviewCue = reviewSide == null ? "" : tacticDescription(m.playCalls?.[reviewSide]??state.tactics[reviewKey]);
   const receipt=instructionReceipt(m.events);
   const lines=currentClip?.event.court?.active??m.active;
-  const shortSide=lines?.every(ids=>ids.length>0) && lines.some(ids=>ids.length<5);
-  const strength=shortSide ? "<small>"+rosterText("우리 "+lines[0].length+"명 · 상대 "+lines[1].length+"명","Us "+lines[0].length+" · Them "+lines[1].length)+"</small>" : "";
+  const countLabel=courtCountLabel(lines);
+  const strength='<small data-court-count'+(countLabel?'':' hidden')+'>'+countLabel+'</small>';
   const quickTactics = `<div class="match-tactics">
     ${field("공격 전술", "quickOffense", select(rules.offense, state.tactics.offense, tacticLabels))}
     ${field("수비 전술", "quickDefense", select(rules.defense, state.tactics.defense, tacticLabels))}
@@ -1313,7 +1331,7 @@ function matchScreen() {
   </div>`;
   return `<section class="live-match" data-watch-mode="${watch}" data-watch-event="${m.events.length}" data-watch-quarter="${m.quarter}" data-watch-clock="${m.clock}" data-watch-progress="1"><div class="score"><div>${h(teamLabel(state.team))}<b>${num(m.score[0])}</b></div><div><small>${periodLabel(m.quarter)}</small><strong>${clockLabel(m.clock)}</strong>${strength}</div><div>${h(teamLabel(m.opponent ?? state.opponent))}<b>${num(m.score[1])}</b></div></div>
     <div class="match-floor"><canvas data-arena="match" class="court" aria-label="포제션별 경기 상황"></canvas>${quickTactics}${reviewCue || receipt?`<div class="court-instruction" role="status">${receipt}${reviewCue?`${receipt?"<br>":""}<b>${nextSideLabel(reviewSide)}</b> ${h(reviewCue)}`:""}</div>`:""}</div>
-    <div class="call" aria-live="off"><small data-watch-beat></small> <span data-watch-call>${h(m.last?.injuries?.length?medicalCall(m.last):m.last?.text ?? "경기 시작을 기다립니다.")}</span></div>
+    <div class="call" aria-live="off"><small data-watch-beat></small> <span data-watch-call>${h(exitCall(m.last) || m.last?.text || "경기 시작을 기다립니다.")}</span></div>
     <div class="match-controls">${btn("play", !watching ? "▶ 관전" : "Ⅱ 일시정지", "primary")}${btn("benchCall",rosterText("작전 지시","Call play")+(signal?`<small class="bench-signal">${rosterText("벤치 보고","Bench note")}</small>`:""),"sideline-call")}${simple ? "" : btn("step", "다음 포제션")}${btn("watchOptions",watchLabels[watch],"watch-mode")}${btn("skip", "결과 보기")}</div>
     ${possessionPanel(currentClip ? {...m,ball:currentClip.event.side}:m)}
     <div class="match-sheets">${btn("matchStats", "박스 스코어")}${btn("matchPlayers", "라인업")}${btn("matchCoaching", "감독 전술")}</div></section>`;

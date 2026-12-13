@@ -657,8 +657,15 @@ export function possession(s, m) {
   m.ball = change ? d : k;
   m.dead = dead;
   m.shotClock = remainingClock;
+  function recordExit(side,player,reason){
+    const exit={side,id:player.id,name:player.name,reason,remaining:m.active[side].length};
+    (m.last.exits??=[]).push(exit);
+    if(m.forfeitSide===side)m.forfeitExit=exit;
+  }
   if(b.pf>=6 || g.pf>=6){
     updateLineups(m);
+    if(b.pf>=6)recordExit(k,p,"fouls");
+    if(g.pf>=6)recordExit(d,guard,"fouls");
     if(m.done)return;
   }
   // Keep medical rolls independent of the play-by-play RNG and save their cursor.
@@ -669,6 +676,7 @@ export function possession(s, m) {
         (m.last.injuries??=[]).push({side,id:player.id,name:player.name});
         m.dead=true;
         updateLineups(m);
+        recordExit(side,player,"injury");
         if(m.done){
           m.medicalRng=medical.rng;
           return;

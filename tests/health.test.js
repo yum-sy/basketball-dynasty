@@ -120,6 +120,8 @@ test('the sixth foul on the third remaining player ends that possession without 
   s.match.sides[0].forEach((p,i)=>{s.match.box[0][p.id].pf=i<3?5:6;});
   const result=command(s,'step');
   assert.equal(result.lastMatch.forfeitSide,0);
+  assert.equal(result.lastMatch.forfeitExit.reason,"fouls");
+  assert.equal(result.lastMatch.forfeitExit.remaining,2);
   assert.equal(result.lastMatch.events.length,1);
   assert.equal(result.lastMatch.active[0].length,2);
   assert.equal(result.lastMatch.clock,result.lastMatch.last.clock);
@@ -134,5 +136,6 @@ test('a live injury ends a three-on-three game at the first unavailable player',
   const result=command(s,'step');
   assert.equal(result.lastMatch.forfeitSide,0);
   assert.deepEqual(result.lastMatch.active.map(ids=>ids.length),[2,3]);
-  assert.equal(result.lastMatch.last.injuries.length,1);
+  assert.equal(result.lastMatch.forfeitExit.reason,"injury");
+  assert.equal(result.lastMatch.forfeitExit.id,result.lastMatch.last.injuries[0].id);
 });
