@@ -126,10 +126,11 @@ export function playSound(name,texture){
     case 'buzzer':tone(b,t,122,.57,.24,'sawtooth');tone(b,t,183,.55,.11,'square');break;
     case 'dribble':{
       const accent=[1,.78,.90][bounceIndex++%3];
-      tone(b,t,155,.115*accent,.48*accent,'sine',49);
-      // Keep the contact bandwidth and gain. A crisp midrange tap carries the break;
-      // the drive keeps more of the low knock under the shared ball tone.
-      const contact=texture==='transition' ? 2100 : texture==='drive' ? 540 : 760;
+      // A quiet descending resonance keeps the drive audible above a phone's bass cutoff.
+      const drive=texture==='drive';
+      tone(b,t,155,.115*accent,(drive ? .4798 : .48)*accent,'sine',49);
+      if(drive)tone(b,t,675,.115*accent,.012*accent,'sine',395);
+      const contact=texture==='transition' ? 2100 : drive ? 540 : 760;
       noise(b,t,contact*accent,.9*contact/760,.038,.24*accent,texture==='transition' ? .010 : .006);break;
     }
     default:{
