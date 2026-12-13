@@ -676,17 +676,27 @@ function financialWarning(){
     (page==="home"?'<div class="actions">'+link("club",rosterText("구단 재정 보기","View finances"))+'</div>':"")+'</section>';
 }
 function needsMatchRoster(){
-  return isCareer() && !state.match && state.roster.length<5;
+  return isCareer() && !state.match && state.roster.length<rules.rosterSize;
 }
-function tipoffButton(label,style,attributes=""){
-  if(needsMatchRoster() && !openingRecruitment(state).drawNow)return btn("emergencyEdit",rosterText("긴급 선수 영입","Sign a reserve"),"primary recruitBeforeTipoff");
-  if(needsMatchRoster())return '<a class="button primary recruitBeforeTipoff" href="#career/gacha">'+rosterText("선수 영입","Recruit players")+'</a>';
-  return btn("openmatch",label,style,attributes);
+function tipoffButton(label,style,attributes="",showRecruit=true){
+  if(!needsMatchRoster())return btn("openmatch",label,style,attributes);
+  const canDraw=openingRecruitment(state).drawNow>0;
+  const recruit=canDraw
+    ? '<a class="button primary recruitBeforeTipoff" href="#career/gacha">'+rosterText("선수 영입","Recruit players")+'</a>'
+    : btn("emergencyEdit",rosterText("긴급 선수 영입","Sign a reserve"),"primary recruitBeforeTipoff");
+  const count=state.roster.length;
+  const recruitAction=showRecruit || !canDraw ? recruit : "";
+  if(count<5)return recruitAction;
+  return recruitAction+btn("openmatch",rosterText(count+"명으로 출전","Play with "+count),"compact",attributes);
+}
+function rosterProgress(){
+  const count=state.roster.length, target=rules.rosterSize;
+  return rosterText("선수단 "+count+"/"+target+"명","Roster "+count+"/"+target);
 }
 function matchRosterNote(){
   if(!needsMatchRoster())return "";
-  const signed=state.roster.length, missing=5-signed;
-  return '<small class="matchRosterNote">'+rosterText("출전 최소 5명 · "+signed+"/5명 · "+missing+"명 더 영입","Roster "+signed+"/5 · Sign "+missing+" more to play")+'</small>';
+  const missing=rules.rosterSize-state.roster.length;
+  return '<small class="matchRosterNote">'+rosterProgress()+rosterText(" · "+missing+"명 더 영입 · 교대·부상 대비"," · "+missing+" spots for rotation and injury cover")+'</small>';
 }
 function prepTitle(brief){
   const t=brief.threat;
@@ -971,24 +981,11 @@ function trialEditor(t,eligible){
     btn("trialAction",rosterText("실험 종료","End trial"),"", 'data-choice="end"');
 }
 function openingRecruitNote(){
-  const {signed,openStarterSpots,openRosterSpots,missing,drawNow}=openingRecruitment(state);
-  const lines=[];
-  if(openStarterSpots){
-    const short=rosterText("선발 "+openStarterSpots+"자리 공석",openStarterSpots+" open starting spot"+(openStarterSpots===1?"":"s"));
-    lines.push(signed>=5?rosterText("출전 가능 선수 "+(5-openStarterSpots)+"/5명",(5-openStarterSpots)+"/5 starters available"):short);
-  }
-  if(!openRosterSpots){
-    lines.push(rosterText("선수단 12/12명","Full roster · 12/12"));
-    if(missing.length)lines.push(rosterText("본 포지션 보강 ","Primary gaps ")+missing.join(" / ")+rosterText(" · 교체 영입 가능"," · swaps available"));
-    else lines.push(rosterText("전 포지션 준비 완료","All positions ready"));
-  }else{
-    if(!openStarterSpots)lines.push(rosterText("벤치 "+openRosterSpots+"자리 남음",openRosterSpots+" open bench spot"+(openRosterSpots===1?"":"s")));
-    lines.push(drawNow?rosterText("지금 일반 캡슐 "+drawNow+"장 추첨","Draw "+drawNow+" random card"+(drawNow===1?"":"s")+" now"):rosterText("일반 추첨 코인 부족","No coins for a general draw"));
-    if(signed && missing.length)lines.push(rosterText("본 포지션 보강 ","Primary gaps ")+missing.join(" / "));
-    const signing=rosterText("영입은 추첨 후 선택","Pick signings after the draw");
-    lines.push(signing+(openStarterSpots?rosterText(" · 빈자리 "+openRosterSpots+"명"," · "+openRosterSpots+" roster spots open"):""));
-  }
-  return '<small class="openingRecruitNote">'+h(lines.join(" · "))+'</small>';
+  const {openRosterSpots,missing,drawNow}=openingRecruitment(state);
+  if(!openRosterSpots)return '<small class="openingRecruitNote">'+rosterProgress()+' · '+rosterText("개막 준비 완료","Ready for opening night")+'</small>';
+  if(!drawNow)return "";
+  const gaps=state.roster.length && missing.length ? " · "+missing.map(pos=>localize(pos)).join(" / ") : "";
+  return '<small class="openingRecruitNote">'+h(rosterText("일반 캡슐 "+drawNow+"장 추첨 가능","Draw up to "+drawNow+" general capsules")+gaps)+'</small>';
 }
 function recoveryReceipt(){
   const r=state.lastTeamRecovery;
@@ -1030,9 +1027,9 @@ function allStarOffice(report){
   const focus={rebounds:rosterText("리바운더","Rebounder"),turnovers:rosterText("플레이메이커","Playmaker"),perimeter:rosterText("외곽 슈터","Perimeter shooter"),depth:report.position?localize(report.position):rosterText("벤치 자원","Bench depth")}[report.kind];
   const recruit=focus?rosterText(focus+" 영입 살펴보기","Scout · "+focus):rosterText("선수 영입 살펴보기","Browse recruits");
   return '<section class="office-notes all-star-office"><h2>'+title+'</h2><div><small>'+h(sample+" · "+rosterText(state.wins+"승 "+state.losses+"패",state.wins+"W "+state.losses+"L")+" · "+rosterText("다음 ","Next ")+localize(teamLabel(state.opponent)))+
-    '</small><strong>'+h(evidence)+'</strong><a class="button'+(target?' primary':'')+'" href="#career/gacha/all-star">'+h(recruit)+'</a><small>'+
+    '</small><strong>'+h(evidence)+'</strong><a class="button'+(target || needsMatchRoster()?' primary':'')+'" href="#career/gacha/all-star">'+h(recruit)+'</a><small>'+
     h(rosterText("1회 "+cost+"코인 · 보유 "+num(state.coins)+"코인",cost+" coins per draw · "+num(state.coins)+" available"))+
-    '</small>'+tipoffButton(rosterText("16번째 경기 시작","Start game 16"),target?"":"primary",'data-autoplay="true"')+matchRosterNote()+'</div></section>';
+    '</small>'+tipoffButton(rosterText("16번째 경기 시작","Start game 16"),target?"":"primary",'data-autoplay="true"',false)+matchRosterNote()+'</div></section>';
 }
 function dashboard() {
   if (!isCareer() && state.reward) return rewardPanel();
@@ -2287,7 +2284,7 @@ function pendingMachine(tray) {
   const remaining = scoutingText("남은 영입 결정", "Decisions left");
   return (
     '<div class="trayHead"><h2>' +
-    scoutingText("영입 캡슐", "Recruitment capsules") +
+    (isCareer()?rosterProgress():scoutingText("영입 캡슐", "Recruitment capsules")) +
     "</h2><span>" +
     remaining +
     " <b>" +
@@ -2544,6 +2541,7 @@ function gachaScreen() {
   }
   return panel(
     "캡슐 영입 센터",
+    (state.games===0 && state.phase==="regular" && !state.match ? '<div class="actions">'+(needsMatchRoster()?matchRosterNote():rosterProgress()+tipoffButton(rosterText("첫 경기 시작","Play opening game"),"primary",'data-autoplay="true"'))+'</div>' : "")+
     `<div class="machineWrap"><div class="machine"><canvas data-machine aria-label="레트로 캡슐 머신"></canvas></div><div>${field(
       "머신 선택",
       "machine",
