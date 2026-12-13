@@ -235,18 +235,23 @@ try{
     for(const action of [scout,desk.locator('[data-act="openmatch"]')]){
       const box=await action.boundingBox();assert(box && box.x>=0 && box.y>=0 && box.x+box.width<=width+1 && box.y+box.height<=height);
     }
-    const before=await page.evaluate(async()=>(await (await import("/src/storage.js")).load("career")).coins);
+    const {before,target}=await page.evaluate(async()=>{
+      const s=await (await import("/src/storage.js")).load("career");
+      const {allStarBreakReport,halfSeasonTarget}=await import("/src/all-star-break.js");
+      return {before:s.coins,target:halfSeasonTarget(allStarBreakReport(s))};
+    });
     const cost=Number((await desk.locator("a+small").innerText()).match(/\d+/g).at(language==="ko"?1:0));
     await scout.click();
     const boost=page.locator('input[data-filter]:checked');
-    assert.equal(await page.locator("#machine").inputValue(),"enhanced");
-    assert.equal(await boost.count(),1);
-    const selected=await boost.getAttribute("data-filter");
+    assert.equal(await page.locator("#machine").inputValue(),target?"enhanced":"general");
+    assert.equal(await boost.count(),target?1:0);
+    if(target)assert.equal(await boost.getAttribute("data-filter"),target);
     const oneDraw=page.locator('[data-act="draw"][data-count="1"]');
     assert((await oneDraw.innerText()).includes(String(cost)));
     assert.equal(await page.evaluate(async()=>(await (await import("/src/storage.js")).load("career")).coins),before);
     await page.reload();
-    assert.equal(await boost.getAttribute("data-filter"),selected);
+    assert.equal(await boost.count(),target?1:0);
+    if(target)assert.equal(await boost.getAttribute("data-filter"),target);
     const drawBox=await oneDraw.boundingBox();assert(drawBox && drawBox.y>=0 && drawBox.y+drawBox.height<=height);
     await page.locator('nav a[href$="/home"]').click();
     await desk.locator('[data-act="openmatch"]').click();
