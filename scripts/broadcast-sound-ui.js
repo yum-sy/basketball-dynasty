@@ -95,7 +95,9 @@ try{
     // Save the true possession before Q1 expires and resolve it with a single step.
     const lastPlay=await page.evaluate(async mode=>{
       const {createGame,command}=await import("/src/game.js"),{save}=await import("/src/storage.js");
-      let s=command(createGame(mode,"ATL",19),"startMatch");
+      let s=createGame(mode,"ATL",19);
+      if(mode==="career")s=(await import("/tests/fixtures/match-roster.js")).signStartingFive(s);
+      s=command(s,"startMatch");
       for(;;){
         const next=command(s,"step");
         if(next.match.quarter===2){await save(s);return next.match.last;}

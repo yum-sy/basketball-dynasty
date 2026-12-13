@@ -16,7 +16,7 @@ try{
   const prior=await page.evaluate(async()=>{
     const {createGame,command}=await import("/src/game.js");
     const {save}=await import("/src/storage.js");
-    let s=command(createGame("career","BOS",77),"startMatch");
+    let s=command((await import("/tests/fixtures/match-roster.js")).signStartingFive(createGame("career","BOS",77)),"startMatch");
     while(s.match.quarter<3 || s.match.clock>29)s=command(s,"step");
     await save(s);localStorage.setItem("bd-watch-mode","CLUTCH");
     return s.match.events.length;

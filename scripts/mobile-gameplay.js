@@ -30,12 +30,24 @@ try {
     }
     await act("choose").click(); await act("start").click();
     await page.locator(".fixture").waitFor();
-    await controlFits('[data-act="openmatch"]');
-    await controlFits(".emergencyContract");
-    assert.match(await page.locator(".emergencyContract").textContent(),lang==="ko"?/125만 달러/:/1\.25 M/);
-    await page.locator('nav a[href$="/match"]').click();
-    assert.match(await page.locator(".emergencyContract").textContent(),lang==="ko"?/125만 달러/:/1\.25 M/);
+    for(const route of ["home","match"]){
+      await page.locator('nav a[href$="/'+route+'"]').click();
+      await controlFits(".recruitBeforeTipoff");
+      assert.equal(await act("openmatch").count(),0);
+      assert.match(await page.locator(".matchRosterNote").innerText(),/0\/5/);
+    }
+    await page.locator(".recruitBeforeTipoff").click();
+    await page.locator('[data-act="draw"][data-count="1"]').click();
+    await page.locator('[data-act="sign"][data-choice="sign"]').first().click();
     await page.locator('nav a[href$="/home"]').click();
+    for(let signed=1;signed<5;signed++){
+      assert.equal(await act("openmatch").count(),0);
+      assert((await page.locator(".matchRosterNote").innerText()).includes(signed+"/5"));
+      await page.locator('nav a[href$="/roster"]').click();
+      await act("emergencyEdit").click();await act("emergency").click();
+      await page.locator('nav a[href$="/home"]').click();
+    }
+    await controlFits('[data-act="openmatch"]');
     await act("openmatch").click();
     await page.waitForFunction(()=>document.querySelector(".score strong")?.textContent && document.querySelector(".score strong").textContent!=="12:00");
     await controlFits("#quickOffense"); await controlFits("#quickDefense");
@@ -93,9 +105,19 @@ try {
     assert.equal(await page.locator('.swapTable tbody tr').count(),27);
     await page.locator('.dialoghead button').click();
     await controlFits('[data-choice="sign"]');
+    await page.evaluate(async()=>{
+      const {load,save}=await import("/src/storage.js");
+      const s=await load("career");
+      s.pending=[];s.roster=s.roster.slice(0,4);s.coins=0;
+      await save(s);
+    });
+    await page.goto(server.resolvedUrls.local[0]+"#career/home");await page.reload();
+    await page.locator(".recruitBeforeTipoff").click();
+    await act("emergency").click();
+    await controlFits('[data-act="openmatch"]');
     await context.close();
   }
-  console.log("360×640 Korean and English: one-tap tip-off, live coaching, scouting and resume passed.");
+  console.log("360×640 Korean and English: first signing, five-player tip-off guard, emergency signing, tip-off, live coaching, scouting and resume passed.");
 } finally {
   await browser?.close();
   await server.close();

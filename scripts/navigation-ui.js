@@ -13,7 +13,7 @@ try{
   await page.goto(base);
   await page.evaluate(async()=>{
     const {createGame,command}=await import("/src/game.js"),{save}=await import("/src/storage.js");
-    const career=command(createGame("career","OKC",3),"startMatch");
+    const career=command((await import("/tests/fixtures/match-roster.js")).signStartingFive(createGame("career","OKC",3)),"startMatch");
     await save(career);
   });
   await page.goto(base+"#career/match");

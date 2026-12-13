@@ -293,7 +293,7 @@ try {
   await page.evaluate(async()=>{
     const {createGame}=await import("/src/game.js");
     const {save}=await import("/src/storage.js");
-    const current=createGame("career","BOS",12);
+    const current=(await import("/tests/fixtures/match-roster.js")).signStartingFive(createGame("career","BOS",12));
     current.day=725;current.crisisDay=0;current.money=-100;
     await save(current);
   });
@@ -311,7 +311,7 @@ try {
   await audit("bankruptcy ending");
   await act("newsetup",'[data-mode="career"]');
   await act("start");
-  await page.locator('[data-act="openmatch"]').waitFor();
+  await page.locator(".recruitBeforeTipoff").waitFor();
   await audit("new career after bankruptcy");
 
   if(process.env.BD_LONG_CAREER_FILE){

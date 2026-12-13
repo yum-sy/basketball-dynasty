@@ -205,6 +205,7 @@ try{
   const bankruptcy=await page.evaluate(async()=>{
     const {load,save}=await import("/src/storage.js"),{command}=await import("/src/game.js");
     let s=await load("career");
+    s=(await import("/tests/fixtures/match-roster.js")).signStartingFive(s);
     s.money=-500;s.crisisDay=s.day-(await import("/data/economy.js")).economy.crisisDeadlineDays+1;
     s=command(s,"skip");await save(s);
     return s.reason;

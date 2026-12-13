@@ -1,3 +1,4 @@
+import {signStartingFive} from './fixtures/match-roster.js';
 import {profileName} from '../src/data.js';
 import 'fake-indexeddb/auto';
 import {test} from 'node:test';
@@ -31,7 +32,7 @@ test('match-only replacements survive a real save export and resume',()=>{
 });
 
 test('imports reject corrupted on-court IDs before replacing the current slot',()=>{
-  const state=command(createGame('career','BOS',3),'step');
+  const state=command(signStartingFive(createGame('career','BOS',3)),'step');
   const file={game:'basketball-dynasty',profile:profileName,schemaVersion:0,state};
   state.match.active[0][0]='missing-player';
   assert.throws(()=>importSave(JSON.stringify(file)),/손상/);

@@ -675,11 +675,18 @@ function financialWarning(){
     rosterText("운영 자금 0 이상 유지 · "+num(state.positiveDays)+" / "+recovery+"일","Keep cash at zero or above · "+num(state.positiveDays)+" / "+recovery+" days")+'</p>'+
     (page==="home"?'<div class="actions">'+link("club",rosterText("구단 재정 보기","View finances"))+'</div>':"")+'</section>';
 }
-function emergencyContractNote(){
-  const missing=5-state.roster.length;
-  if(!isCareer() || state.match || missing<=0)return "";
-  const fee=num(missing*rules.emergencyFee)+" M";
-  return '<small class="emergencyContract">'+rosterText("시작 시 "+missing+"명 자동 계약 · 계약비 "+fee,"Tip-off signs "+missing+" reserves · "+fee+" fee")+'</small>';
+function needsMatchRoster(){
+  return isCareer() && !state.match && state.roster.length<5;
+}
+function tipoffButton(label,style,attributes=""){
+  if(needsMatchRoster() && !openingRecruitment(state).drawNow)return btn("emergencyEdit",rosterText("긴급 선수 영입","Sign a reserve"),"primary recruitBeforeTipoff");
+  if(needsMatchRoster())return '<a class="button primary recruitBeforeTipoff" href="#career/gacha">'+rosterText("선수 영입","Recruit players")+'</a>';
+  return btn("openmatch",label,style,attributes);
+}
+function matchRosterNote(){
+  if(!needsMatchRoster())return "";
+  const signed=state.roster.length, missing=5-signed;
+  return '<small class="matchRosterNote">'+rosterText("출전 최소 5명 · "+signed+"/5명 · "+missing+"명 더 영입","Roster "+signed+"/5 · Sign "+missing+" more to play")+'</small>';
 }
 function prepTitle(brief){
   const t=brief.threat;
@@ -1025,7 +1032,7 @@ function allStarOffice(report){
   return '<section class="office-notes all-star-office"><h2>'+title+'</h2><div><small>'+h(sample+" · "+rosterText(state.wins+"승 "+state.losses+"패",state.wins+"W "+state.losses+"L")+" · "+rosterText("다음 ","Next ")+localize(teamLabel(state.opponent)))+
     '</small><strong>'+h(evidence)+'</strong><a class="button'+(target?' primary':'')+'" href="#career/gacha/all-star">'+h(recruit)+'</a><small>'+
     h(rosterText("1회 "+cost+"코인 · 보유 "+num(state.coins)+"코인",cost+" coins per draw · "+num(state.coins)+" available"))+
-    '</small>'+btn("openmatch",rosterText("16번째 경기 시작","Start game 16"),target?"":"primary",'data-autoplay="true"')+emergencyContractNote()+'</div></section>';
+    '</small>'+tipoffButton(rosterText("16번째 경기 시작","Start game 16"),target?"":"primary",'data-autoplay="true"')+matchRosterNote()+'</div></section>';
 }
 function dashboard() {
   if (!isCareer() && state.reward) return rewardPanel();
@@ -1040,7 +1047,7 @@ function dashboard() {
   const season = isCareer() ? seasonLabel(state.season) : "도전 시즌";
   const opener = isCareer() && state.games===0 && state.phase==="regular";
   const reopening = opener && state.season===2020;
-  const gameCard = standard ? `<div class="fixture-info"><span class="fixture-round">${h(fixture())}</span><div class="fixture-teams"><small>${rosterText("상대","Opponent")}</small><b>${h(teamLabel(state.match?.opponent ?? state.opponent))}</b></div>${opener && !state.match?openingRecruitNote():""}<div class="fixture-actions">${btn("openmatch",state.match?"경기 이어보기":"경기 시작 →","primary",'data-autoplay="true"')}${link("tactics","전술 설정")}${isCareer() && (state.roster.length<12 || opener) ? link("gacha",opener ? rosterText("개막 선수 영입","Recruit for opening night"):rosterText("선수 영입","Recruit")+" · "+state.roster.length+"/12") : ""}</div>${emergencyContractNote()}${scoutInfo()}</div><canvas class="fixture-art" data-arena="preview" aria-label="다음 경기 코트"></canvas>` : matchPanel();
+  const gameCard = standard ? `<div class="fixture-info"><span class="fixture-round">${h(fixture())}</span><div class="fixture-teams"><small>${rosterText("상대","Opponent")}</small><b>${h(teamLabel(state.match?.opponent ?? state.opponent))}</b></div>${opener && !state.match?openingRecruitNote():""}<div class="fixture-actions">${tipoffButton(state.match?"경기 이어보기":"경기 시작 →","primary",'data-autoplay="true"')}${link("tactics","전술 설정")}${isCareer() && !needsMatchRoster() && (state.roster.length<12 || opener) ? link("gacha",opener ? rosterText("개막 선수 영입","Recruit for opening night"):rosterText("선수 영입","Recruit")+" · "+state.roster.length+"/12") : ""}</div>${matchRosterNote()}${scoutInfo()}</div><canvas class="fixture-art" data-arena="preview" aria-label="다음 경기 코트"></canvas>` : matchPanel();
   const fixtureCard=`<section class="fixture ${standard?"regular-fixture":"panel"}"><h2>${state.phase==="ended"?rosterText("최종 결과","Final result"):state.phase==="offseason"?rosterText("시즌 결산","Season review"):reopening?rosterText("2020–21 재개막전","2020–21 reopening game"):"다음 경기"}</h2>${gameCard}${recoveryReceipt()}</section>`;
   return `<div class="office">${half?allStarOffice(half):fixtureCard}${standard && !state.match ? betweenGames() : ""}<div class="office-stats">${metric("전적",state.wins+"승 "+state.losses+"패")}${metric("순위",state.games?ranking(state).indexOf(state.team)+1+" / 30":"—")}${metric("진행 경기",state.games+" / "+cap)}</div>${financialWarning()}${isCareer()&&state.phase!=="ended"?careerForm():""}<section class="office-notes"><h2>구단 현황</h2><div class="office-ledger">${list("시즌",season)}${isCareer()?list("운영 자금",num(state.money)+" M"):list("타워",num(state.floor??0)+" / 15")}${list("선수단",state.roster.length+"명")}${list("부상 선수",state.roster.filter(p=>p.injury>0).length+"명")}${themeNote}</div></section>${isCareer()?eventPanel():""}</div>`;
 
@@ -1121,7 +1128,7 @@ function matchPanel() {
         ) +
           '<p id="inheritNote" class="small"></p>' +
           btn("inherit", "새 도전 시작", "primary");
-  return `<p class="small">${h(fixture())}</p>${scoutInfo()}<p>${h(teamLabel(state.team))} <b>vs</b> ${h(teamLabel(state.opponent))}</p><div class="actions space">${btn("openmatch", state.match ? "경기 이어보기" : "경기 시작 →", "primary")}${link("tactics", "전술 설정")}</div>${emergencyContractNote()}`;
+  return `<p class="small">${h(fixture())}</p>${scoutInfo()}<p>${h(teamLabel(state.team))} <b>vs</b> ${h(teamLabel(state.opponent))}</p><div class="actions space">${tipoffButton( state.match ? "경기 이어보기" : "경기 시작 →", "primary")}${link("tactics", "전술 설정")}</div>${matchRosterNote()}`;
 }
 function playerOptions(players=state.roster) {
   return players
@@ -1374,11 +1381,11 @@ function careerPostgame(m){
     const half=allStarBreakReport(state);
     const desk=half||(issue&&!issue.response)||(meeting&&!meeting.response)||(brief?.player&&!brief.selected)||state.event;
     const prepare='<a class="button career-prepare'+(desk?' primary':'')+'" href="#career/home">'+(half?rosterText("올스타 휴식기","All-Star break"):rosterText("다음 경기 준비","Prepare next game"))+'</a>';
-    const tip=btn("openmatch",rosterText("바로 경기 시작","Tip off now"),desk?"":"primary",'data-autoplay="true"');
+    const tip=tipoffButton(rosterText("바로 경기 시작","Tip off now"),desk?"":"primary",'data-autoplay="true"');
     const agenda=issue&&!issue.response?rosterText("새 구단 안건","New club issue"):meeting&&!meeting.response?rosterText("선수 면담","Player meeting"):"";
     const nextLabel=rosterText("다음 상대","Next opponent")+" · "+localize(teamLabel(state.opponent))+(agenda?" · "+agenda:"");
     next='<div class="career-next"><small>'+h(nextLabel)+'</small><div class="actions">'+
-      (desk?prepare+tip:tip+prepare)+'</div>'+emergencyContractNote()+'</div>';
+      (desk?prepare+tip:tip+prepare)+'</div>'+matchRosterNote()+'</div>';
   }else{
     next='<div class="career-next">'+matchPanel()+'</div>';
   }

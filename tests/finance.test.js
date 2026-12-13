@@ -1,3 +1,4 @@
+import {signStartingFive} from './fixtures/match-roster.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createGame,command} from '../src/game.js';
@@ -100,7 +101,7 @@ test('recruitment spends the payroll floor allowance before adding cash costs',(
 });
 
 test('opening-season opponents keep their franchise roster and contracts for a playoff rematch',()=>{
-  const first=command(createGame('career','ATL',77),'startMatch');
+  const first=command(signStartingFive(createGame('career','ATL',77)),'startMatch');
   const team=first.opponent;
   const roster=first.aiRosters[team];
   assert(roster.every(p=>p.team===team));

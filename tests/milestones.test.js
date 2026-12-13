@@ -1,3 +1,4 @@
+import {signStartingFive} from './fixtures/match-roster.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, command } from '../src/game.js';
@@ -50,7 +51,7 @@ test('franchise dynasty requires three complete championship seasons of exclusiv
 });
 test('award ballots span both conferences, persist across seasons, and leave historical awards untouched', () => {
   const initial = players.map((p) => JSON.stringify(p.awards));
-  let state = createGame('career', 'BOS', 1001);
+  let state = signStartingFive(createGame('career', 'BOS', 1001));
   for (let i = 0; i < 28; i++) state = command(state, 'skip');
   assert.equal(state.seasonAwards, undefined);
   const resumed = JSON.parse(JSON.stringify(state));
@@ -99,7 +100,7 @@ test('offensive and defensive event identities come from the measured possession
     }
 });
 test('recovery milestone requires the actual financial clock to clear', () => {
-  let s = createGame('career', 'CHI', 123);
+  let s = signStartingFive(createGame('career', 'CHI', 123));
   s.money = 12;
   s.crisisDay = 0;
   s.positiveDays = 80;

@@ -1,3 +1,4 @@
+import {signStartingFive} from './fixtures/match-roster.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createGame,command} from '../src/game.js';
@@ -31,7 +32,7 @@ test('Timeout doubles the live improvement to scoring or stopping a typical shot
 });
 
 test('career coaching allocates minutes by difficulty without modifying opponent cards',()=>{
-  const open=level=>command(createGame('career','DEN',2020,level),'startMatch').match.sides[1];
+  const open=level=>command(signStartingFive(createGame('career','DEN',2020,level)),'startMatch').match.sides[1];
   const easy=open('Easy'),hard=open('Hard');
   assert(easy.every(p=>p.minutes===20));
   assert.equal(hard.filter(p=>p.minutes>=32).length,5);

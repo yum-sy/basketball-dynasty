@@ -90,8 +90,8 @@ function emergency(s,pos){
 function startMatch(s){
   check(!s.match&&!s.pending.length&&!s.reward,'이전 경기 또는 영입 결과를 먼저 처리하세요.');
   check(['regular','playoffs','tower'].includes(s.phase),'시즌 전환이 필요합니다.');
+  check(s.roster.length>=5,'경기를 시작하려면 선수가 5명 이상 필요합니다.');
   rememberClubIssueAtTipoff(s);
-  if(s.mode==='career')while(s.roster.length<5)emergency(s);
   if(s.phase==='playoffs')setOpponent(s);
   const team=s.opponent;
   if(s.mode==='legendary' && !legendaryPool(team).some(p=>p.year===s.opponentYear)){

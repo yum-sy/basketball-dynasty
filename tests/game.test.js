@@ -1,3 +1,4 @@
+import {signStartingFive} from './fixtures/match-roster.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {createGame,command,luxuryTax,ranking} from '../src/game.js';
@@ -18,6 +19,13 @@ test('deterministic quarter-by-quarter simulation survives JSON restore',()=>{
 test('career calendar faces every opponent once, settles finances, and continues',()=>{
   let s=createGame('career','BOS',14);
   assert.equal(s.coins,100);assert.equal(luxuryTax(180),60);
+  for(let count=0;count<5;count++){
+    const saved=JSON.stringify(s);
+    for(const action of ['startMatch','step','skip'])assert.throws(()=>command(s,action),/5명 이상/);
+    assert.equal(JSON.stringify(s),saved);
+    s=command(s,'emergency');
+  }
+  assert.equal(command(s,'startMatch').roster.length,5);
   for(let i=0;i<29;i++)s=command(s,'skip');
   assert.equal(new Set(s.history.map(m=>m.opponent)).size,29);
   assert.ok(Object.values(s.table).every(row=>row.w+row.l===29));
@@ -61,7 +69,7 @@ test('82 games then elimination or clear, tower recruitment and no money',()=>{
   assert.equal(new Set(next.roster.map(p=>p.identityId)).size,12);assert.equal(next.seasons.length,1);
 });
 test('training uses fatigue and underlying ratings; snapshots remain isolated',()=>{
- let s=command(createGame('career','CHI',15),'emergency');
+ let s=signStartingFive(createGame('career','CHI',15));
  const original=structuredClone(s),id=s.roster[0].id;
  const trained=command(s,'train',{id,category:'shooting',intensity:'high'});
  assert.equal(Object.keys(trained.roster[0].attributes).length,25);
