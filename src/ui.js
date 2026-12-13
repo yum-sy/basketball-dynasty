@@ -597,7 +597,7 @@ function focusContent(){
   ($("gameContent")??$("main")).focus({preventScroll:true});
 }
 function render() {
-  setMusicScene(state?"game":"title");
+  setMusicScene(state?"game":"title",Boolean(state?.match && page==="match"));
   const gameTitle=rosterText("바스켓볼 다이너스티","Basketball Dynasty");
   const screenTitle=state?localize(screens[page])+" · "+localize(teamLabel(state.team)):
     location.hash==="#modes"?rosterText("모드 선택","Select mode"):location.hash==="#story"?rosterText("프롤로그","Prologue"):"";

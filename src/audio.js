@@ -2,6 +2,8 @@
 let context, musicBus, effectsBus, courtBus, noiseBuffer, timer, nextTime=0, step=0, scene='title';
 const volume={music:.25,effects:.35};
 const courtVoices=new Set();
+let onCourt=false, bounceIndex=0;
+const musicLevel=()=>volume.music*(onCourt ? .63 : 1);
 try{
   for(const kind of Object.keys(volume)){
     const saved=localStorage.getItem('dynasty-volume-'+kind);
@@ -74,7 +76,7 @@ function activate(){
   if(!Audio)return false;
   if(!context){
     context=new Audio();musicBus=context.createGain();effectsBus=context.createGain();
-    musicBus.gain.value=volume.music;effectsBus.gain.value=volume.effects;
+    musicBus.gain.value=musicLevel();effectsBus.gain.value=volume.effects;
     musicBus.connect(context.destination);effectsBus.connect(context.destination);
     courtBus=context.createGain();courtBus.connect(effectsBus);
     noiseBuffer=context.createBuffer(1,context.sampleRate*2,context.sampleRate);
@@ -90,7 +92,11 @@ document.addEventListener('visibilitychange',()=>{
   if(document.hidden){stopCourtSounds();context?.suspend().catch(()=>{});}
   else if(context && (volume.music || volume.effects))activate();
 });
-export function setMusicScene(next){
+export function setMusicScene(next,court=false){
+  if(court!==onCourt){
+    onCourt=court;
+    if(context)musicBus.gain.setTargetAtTime(musicLevel(),context.currentTime,.065);
+  }
   if(scene===next)return;
   scene=next;step=0;
 }
@@ -114,11 +120,15 @@ export function playSound(name){
   const t=context.currentTime+.005,b=courtBus;
   switch(name){
     case 'whistle':tone(b,t,2030,.29,.23,'sine',2260);tone(b,t+.015,2450,.25,.09,'sine',2510);break;
-    case 'crowd':noise(b,t,970,.5,1.18,.8,.19);noise(b,t+.08,1710,.8,.94,.48,.20);break;
+    case 'crowd':noise(b,t,970,.5,1.18,.8,.085);noise(b,t+.08,1710,.8,.94,.48,.20);break;
     case 'sneaker':tone(b,t,1250,.105,.15,'triangle',2380);tone(b,t+.105,1800,.075,.1,'sine',990);break;
     case 'net':noise(b,t,4050,.8,.17,.85);noise(b,t+.04,1820,1.2,.12,.37);break;
     case 'buzzer':tone(b,t,122,.57,.24,'sawtooth');tone(b,t,183,.55,.11,'square');break;
-    case 'dribble':tone(b,t,155,.115,.48,'sine',49);noise(b,t,760,.9,.038,.24);break;
+    case 'dribble':{
+      const accent=[1,.78,.90][bounceIndex++%3];
+      tone(b,t,155,.115*accent,.48*accent,'sine',49);
+      noise(b,t,760*accent,.9,.038,.24*accent);break;
+    }
     default:{
       let at=t;
       for(const [pitch,length] of machine[name]??[]){tone(effectsBus,at,pitch,length,.12);at+=length*.88;}
@@ -132,6 +142,6 @@ export function setVolume(kind,value){
   try{localStorage.setItem('dynasty-volume-'+kind,String(volume[kind]));}catch{/* Session volume still applies. */}
   if(!activate())return;
   if(kind==="effects" && !volume.effects)stopCourtSounds();
-  (kind==='music'?musicBus:effectsBus).gain.setTargetAtTime(volume[kind],context.currentTime,.015);
+  (kind==='music'?musicBus:effectsBus).gain.setTargetAtTime(kind==='music'?musicLevel():volume.effects,context.currentTime,.015);
   if(!volume.music && timer){clearInterval(timer);timer=undefined;}
 }
