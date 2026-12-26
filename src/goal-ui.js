@@ -1,5 +1,5 @@
 import {opponentOptions,preview} from './data.js';
-import {gameGoal} from './tower-goals.js';
+import {gameGoal,spotlight,refreshCost} from './tower-goals.js';
 import './goal-ui.css';
 
 const number=(g,n)=>g.unit==='rate'?n+'%':g.unit==='gap' && n>0?'+'+n:String(n);
@@ -9,10 +9,10 @@ export function challengeLine(s,{rosterText:t,btn,link}){
   if(s.mode!=='legendary'||s.phase!=='regular')return '';
   const g=gameGoal(s), count=s.stamps??0;
   const hint=t(g.hintKo,g.hintEn)+' ›';
-  const prep=['bench','oreb','reb'].includes(g.key)?btn('rotationPlan',hint,'compact'):link('tactics',hint);
-  const message=count>=6?t('가득 참 · 보상 교체에 사용','Full · Spend on a reroll'):t('보상 교체 ◆3 · 타워 이월','Reroll ◆3 · Carries to tower');
+  const prep=spotlight(s)?btn('spotlight',g.spotlight?t('도전 중 ↺','Active ↺'):t('★ 도전','★ Challenge'),'compact spotlightBtn'):['bench','oreb','reb'].includes(g.key)?btn('rotationPlan',hint,'compact'):link('tactics',hint);
+  const message=g.spotlight?t('후보 추가 또는 보상 교체','Extra pick or reroll'):count>=6?t('가챠 후보 추가 ◆4','Extra candidate ◆4'):t('보상 교체 ◆3 · 타워 이월','Reroll ◆3 · Carries to tower');
   return `<div class="towerGoal gameObjective"><section>
-    <b>${t('목표 · ','Goal · ')}${t(g.ko,g.en)} ${number(g,g.target)}${count<6?' ◆+1':''}</b>
+    <b>${g.spotlight?t('승리 + ','Win + '):t('목표 · ','Goal · ')}${t(g.ko,g.en)} ${number(g,g.target)}${count<6?' ◆+1':''}</b>
     <small>${message} · ${count}/6</small>
   </section>${prep}</div>`;
 }
@@ -25,11 +25,11 @@ export function liveGoal(s,m,{rosterText:t}){
 
 export function rewardGoal(s,r,{rosterText:t,btn}){
   const g=r.goal;
-  const status=g?(g.hit?'✓ ':'')+tally(g,t)+(g.earned?' ◆+1':''):
+  const status=g?(g.spotlight?(g.hit?'★ ✓ ':'★ × '):g.hit?'✓ ':'')+tally(g,t)+(g.earned?' ◆+1':''):
     r.tower?t('타워 '+(r.floor??s.floor)+'층','Tower '+(r.floor??s.floor)+'F'):'';
   const count=s.stamps??0;
-  const action=count>=3 && r.canRefresh && !r.refreshed?
-    btn('refreshOffers',t('보상 교체 ◆3','Reroll ◆3'),'compact'):'<small>'+ (r.refreshed?t("교체 완료","Rerolled"):'◆ '+count+'/6')+'</small>';
+  const action=count>=refreshCost(r) && r.canRefresh && !r.refreshed?
+    btn('refreshOffers',refreshCost(r)?t('보상 교체 ◆3','Reroll ◆3'):t('무료 교체','Free reroll'),'compact'):'<small>'+ (r.refreshed?t("교체 완료","Rerolled"):'◆ '+count+'/6')+'</small>';
   return (status?'<span>'+status+'</span>':'')+action;
 }
 

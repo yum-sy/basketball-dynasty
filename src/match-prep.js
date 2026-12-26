@@ -3,7 +3,8 @@ import {matchBalance} from '../data/match-balance.js';
 import {legendarySeasons} from './legend-rosters.js';
 import {assemble} from './league.js';
 import {positions, rules} from './rules.js';
-import {rosterAssignments} from './roster-plan.js';
+import {projectedMinutes} from './rotation-strategy.js';
+import {roleMinutes,rosterAssignments} from './roster-plan.js';
 
 const rating=(p,key)=>p.attributes?.[key]??p.ovr;
 const ranked=(list,score)=>list.reduce((best,p)=>!best || score(p)>score(best)?p:best,null);
@@ -59,17 +60,18 @@ function offensiveEvidence(last){
   const total=stat=>ours.length && ours.every(p=>Number.isFinite(p[stat]))
     ? ours.reduce((n,p)=>n+p[stat],0):null;
   return {priorTov:total('tov'),priorPossessions:last?.possessions?.[0]??null,
-    priorThreeAtt:total('threeAtt'),priorFga:total('fga')};
+    priorThreeAtt:total('threeAtt'),priorThreeMade:total('threeMade'),priorFga:total('fga')};
 }
 
 function wear(p){
   return Math.max((p.fatigue??0)/42,(100-(p.condition??100))/22);
 }
 
-function restPair(candidates,starters){
-  const tired=candidates.filter(p=>starters.has(p.id) && wear(p)>=1).sort((a,b)=>wear(b)-wear(a));
+const relief=8;
+function restPair(candidates,starters,minutes){
+  const tired=candidates.filter(p=>starters.has(p.id) && minutes[p.id]>=20 && wear(p)>=1).sort((a,b)=>wear(b)-wear(a));
   for(const starter of tired){
-    const backups=candidates.filter(p=>!starters.has(p.id) && wear(p)<=wear(starter)-.28 &&
+    const backups=candidates.filter(p=>!starters.has(p.id) && minutes[p.id]+relief<=48 && wear(p)<1 && wear(p)<=wear(starter)-.28 &&
       (p.pos===starter.pos || p.secondaryPositions?.includes(starter.pos)));
     const reserve=ranked(backups,p=>effective(p,p.ovr));
     if(reserve)return {starter,reserve};
@@ -84,8 +86,14 @@ function briefFor(s,opponents){
   const top=opponentsReady.slice().sort((a,b)=>b.ovr-a.ovr).slice(0,8);
   const rebounder=ranked(top,p=>effective(p,rating(p,'offensiveRebound')));
   const shot=ranked(top.map(shotThreat),threat=>threat.score);
-  const candidates=s.roster.filter(p=>available(p) && p.minutes!==0);
-  const starters=new Set(Object.entries(rosterAssignments(s)).filter(([slot])=>slot.startsWith('starter-')).map(([,id])=>id));
+  const slots=Object.entries(rosterAssignments(s));
+  const starters=new Set(slots.filter(([slot])=>slot.startsWith('starter-')).map(([,id])=>id));
+  const rotation=matchBalance.rotation;
+  const minutes=s.rotationStrategy?projectedMinutes(s):Object.fromEntries(slots.map(([slot,id])=>{
+    const target=starters.has(id)?rotation.starterMinutes:rotation.benchMinutes;
+    return [id,s.roster.find(p=>p.id===id).minutes??(s.rotationPlan?roleMinutes(slot):target)];
+  }));
+  const candidates=s.roster.filter(p=>available(p) && minutes[p.id]>0);
   const big=ranked(candidates.filter(p=>isBig(p)&&!starters.has(p.id)),
     p=>effective(p,.85*rating(p,'defensiveRebound')+.15*rating(p,'strength')));
   const offense=offensiveEvidence(s.lastMatch);
@@ -111,10 +119,26 @@ function briefFor(s,opponents){
     if(shooter && rating(shooter,'threePoint')>=65)
       options.push({plan:'spacing',player:shooter,target:rimGuard,stat:'interiorDefense',urgency:1+(.325-threeShare)/.325});
   }
-  const rest=s.lastMatch?restPair(candidates,starters):null;
+  // When the perimeter has actually gone cold, offer the opposite adjustment.
+  // A volume shooter on a hot streak should not be penalized for taking threes.
+  if(!s.tactics.focusId && priorThreeAtt>=20 && priorFga>=priorThreeAtt && threeShare>=.40 &&
+    offense.priorThreeMade!=null && offense.priorThreeMade/priorThreeAtt<.36){
+    const finisher=ranked(candidates,p=>effective(p,.65*rating(p,'insideScoring')+.35*rating(p,'driving')));
+    const rimGuard=ranked(top,p=>effective(p,rating(p,'interiorDefense')));
+    if(finisher && rating(finisher,'insideScoring')>=68)
+      options.push({plan:'inside',player:finisher,target:rimGuard,stat:'interiorDefense',
+        urgency:1+(.36-offense.priorThreeMade/priorThreeAtt)*4});
+  }
+  const rest=s.lastMatch?restPair(candidates,starters,minutes):null;
   if(rest)options.push({plan:'spark',player:rest.reserve,target:shot.p,stat:shot.stat,urgency:wear(rest.starter)});
-  const {plan,player,target,stat}=ranked(options,option=>option.urgency);
+  // Cool down proposals, including declined ones. When nothing fresh needs a
+  // decision, keep the opponent report but omit the action for this fixture.
+  const recent=s.mode==='legendary' && s.phase==='regular'?s.lastMatch?.prepOffers??[]:[];
+  const eligible=options.filter(o=>!recent.slice(0,o.plan==='spark'?3:2).includes(o.plan));
+  const {plan,player,target,stat}=ranked(eligible,option=>option.urgency)??
+    {...options[0],plan:'report',player:null};
   const restPlayer=plan==='spark'?{id:rest.starter.id,name:rest.starter.name,
+    minutesDown:relief,starterTarget:minutes[rest.starter.id],reserveTarget:minutes[rest.reserve.id],
     fatigue:rest.starter.fatigue??0,condition:rest.starter.condition??100}:null;
   const threat={id:target.id,identityId:target.identityId,pos:target.pos,name:target.name,value:rating(target,stat),stat};
   const choice=s.matchPrep;
@@ -145,10 +169,20 @@ export function selectMatchPrep(s,selected){
 }
 
 export function startMatchPrep(s,m){
-  if(!s.matchPrep)return;
+  const track=s.mode==='legendary' && s.phase==='regular';
+  if(!s.matchPrep && !track)return;
   const brief=briefFor(s,m.sides[1]);
+  if(track)m.prepOffers=[brief?.plan??'report',...(s.lastMatch?.prepOffers??[]).slice(0,2)];
   if(brief?.selected)m.prep={plan:brief.plan,targetId:brief.threat.id,playerId:brief.player.id,
     playerName:brief.player.name,threatName:brief.threat.name,restId:brief.restPlayer?.id,restName:brief.restPlayer?.name};
+  // Apply to the disposable match copies only. An early Q1 substitution
+  // alone is otherwise undone by the minute-balancing rotation later on.
+  if(m.prep?.plan==='spark'){
+    const rest=brief.restPlayer;
+    m.sides[0].find(p=>p.id===rest.id).minutes=rest.starterTarget-relief;
+    m.sides[0].find(p=>p.id===brief.player.id).minutes=rest.reserveTarget+relief;
+    m.prep.minutesDown=relief;
+  }
   delete s.matchPrep;
 }
 
@@ -180,14 +214,15 @@ function offensivePrep(m,side,tactics,call){
     m.active[0].includes(m.prep?.playerId);
 }
 export function preparedOffense(m,side,tactics,call){
-  if((m.prep?.plan==='security'||m.prep?.plan==='spacing') && offensivePrep(m,side,tactics,call))
+  if(['security','spacing','inside'].includes(m.prep?.plan) && offensivePrep(m,side,tactics,call))
     return {...tactics,focusId:m.prep.playerId};
   return tactics;
 }
 export function preparedOutside(m,side,tactics,call,id){
   const base=tactics.outside??0;
-  return m.prep?.plan==='spacing' && m.prep.playerId===id && offensivePrep(m,side,tactics,call)
-    ? Math.max(base,.6) : base;
+  if(m.prep?.playerId!==id || !offensivePrep(m,side,tactics,call))return base;
+  if(m.prep.plan==='inside')return -1;
+  return m.prep.plan==='spacing'?Math.max(base,.6):base;
 }
 
 // Swap the two guards rather than assigning one defender twice. A subsequent
@@ -208,8 +243,9 @@ export function markPrepMoment(m,event,attackers,defenders,manual){
   const prep=m.prep;
   if(!prep || prep.shown || !m.active[0].includes(prep.playerId))return;
   let deployed;
-  if(prep.plan==='security'||prep.plan==='spacing'){
-    deployed=event.side===0 && event.court.prepFocus===prep.playerId && event.playerId===prep.playerId;
+  if(['security','spacing','inside'].includes(prep.plan)){
+    // Mark the first possession running this assignment, even if a teammate finishes.
+    deployed=event.side===0 && event.court.prepFocus===prep.playerId;
   }else if(prep.plan!=='matchup'){
     deployed=earlyShift(event.quarter,event.clock+event.court.elapsed) &&
       (prep.plan!=='spark' || !m.active[0].includes(prep.restId));
@@ -226,11 +262,11 @@ export function markPrepMoment(m,event,attackers,defenders,manual){
 
 export function finishMatchPrep(m){
   if(!m.prep)return;
-  const result={...m.prep,seconds:0,forBoards:0,againstBoards:0,fgm:0,fga:0,teamTov:0,offensivePlays:0,threeMade:0,threeAtt:0,points:0,restSeconds:0};
+  const result={...m.prep,seconds:0,forBoards:0,againstBoards:0,fgm:0,fga:0,teamTov:0,offensivePlays:0,threeMade:0,threeAtt:0,twoMade:0,twoAtt:0,points:0,restSeconds:0};
   for(const e of m.events){
     if(!e.court.active[0].includes(result.playerId))continue;
     if(result.plan==='matchup' && !e.court.active[1].includes(result.targetId))continue;
-    if(['security','spacing','spark'].includes(result.plan)){
+    if(['security','spacing','inside','spark'].includes(result.plan)){
       if(!earlyShift(e.quarter,e.clock+e.court.elapsed))continue;
       result.seconds+=e.court.elapsed;
       if(result.plan==='spark' && !e.court.active[0].includes(result.restId))result.restSeconds+=e.court.elapsed;
@@ -241,6 +277,8 @@ export function finishMatchPrep(m){
         result.points+=e.points;
         if(e.shotType==='threePoint' && (e.type!=='free' || e.court.andOne)){
           result.threeAtt++;if(e.type==='make' || e.court.andOne)result.threeMade++;
+        }else if(e.court.andOne || ['make','miss','block','teamBoard','offReb'].includes(e.type)){
+          result.twoAtt++;if(e.type==='make' || e.court.andOne)result.twoMade++;
         }
       }
       continue;

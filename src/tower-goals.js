@@ -33,6 +33,12 @@ function measure(key,m){
 
 // Separate shuffled decks so viewing a goal never advances the simulation RNG.
 export function gameGoal(s,m){
+ const special=s.spotlightGame===s.games && spotlight(s);
+ if(special){
+   if(!m)return special;
+   const value=measure(special.key,m);
+   return {...special,value,hit:value>=special.target && m.score[0]>m.score[1] && m.forfeitSide==null};
+ }
  const index=s.games, size=goals.length;
  let seed=(s.goalSeed??1)>>>0,previous;
  for(let round=0;round<=Math.floor(index/size);round++){
@@ -51,4 +57,30 @@ export function gameGoal(s,m){
    const value=measure(key,m);
    return {...goal,value,hit:value>=target && m.forfeitSide!==0};
  }
+}
+
+// One spotlight per short stretch. The same fixture always has the same offer.
+const themes={
+ arc:['threeMade','ast','bench'],motion:['ast','two','tov'],break:['two','tov','ast'],
+ towers:['oreb','blk','reb'],press:['tov','bench','blk'],bench:['bench','ast','oreb'],ace:['ace','two','threeMade']
+};
+const pathGoals={
+ run:'two',trail:'threeMade',cut:'two',swing:'ast',screen:'threeMade',stretch:'ast',
+ glass:'oreb',high:'ast',gamble:'tov',contain:'blk',spark:'bench',gun:'threeMade',slash:'ace',hub:'ast'
+};
+export const bonusPick=r=>Boolean(r?.goal?.spotlight&&r.goal.hit&&!r.refreshed);
+export const refreshCost=r=>bonusPick(r)?0:3;
+export function spotlight(s){
+ const keys=themes[s.identity?.id], n=s.games+1;
+ if(!keys||s.mode!=='legendary'||s.phase!=='regular'||n<6||n>82)return null;
+ const seed=(s.goalSeed??0)>>>0;
+ const stage=n<=20?0:n<=35?1:n<=41?2:n<=65?3:4;
+ const first=[6,21,36,42,66][stage],span=[5,5,3,6,4][stage];
+ const block=Math.floor((n-first)/span);
+ const slot=(seed+stage+block*3)%span;
+ if(n-first!==block*span+slot)return null;
+ const path=pathGoals[s.identity.branch];
+ const key=(path && block%2===0)?path:keys[(block+stage+seed)%keys.length];
+ const [,target,ko,en,unit,hintKo,hintEn]=goals.find(row=>row[0]===key);
+ return {key,target,ko,en,unit,hintKo,hintEn,spotlight:true};
 }

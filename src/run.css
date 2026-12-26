@@ -54,3 +54,15 @@
 .towerBook details div{display:flex;overflow:auto;gap:6px}
 .towerBook span{display:grid;text-align:center;min-width:96px;background:#24545a;clip-path:polygon(0 0,100% 0,100% 100%,50% 88%,0 100%);padding:4px 4px 17px;gap:4px;font-size:12px}
 .towerBook b{color:#ffcd74;font-size:17px}
+.pathChoice{grid-column:-2/-1;display:grid;grid-template-columns:1fr 1fr;gap:4px;line-height:1.25;background:#132c36;color:#fff4ce;border-left:3px solid #f7be67;padding:6px}
+.pathChoice button[data-act]{font-size:inherit;min-height:36px;background:#24545a;color:#ffefca;padding:4px}
+.pathChoice button[data-act][aria-pressed=true]{background:#ffcc75;color:#162d39}
+.pathChoice :is(strong,p,small){grid-column:1/-1}
+.pathChoice small{color:#bdeacd}
+#dialogbody .styleDesk .pathChoice p{color:#fff1c5}
+.office .towerTrack .routeBtn{grid-column:1/-1;min-height:34px;padding:3px 6px;color:#102d34;background:#ffcd77;border:2px solid #102d34;box-shadow:inset 0 -3px #ce8442;font-size:13px}
+.routePair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.routePair article{display:grid;grid-template-rows:auto auto auto 1fr auto auto auto;text-align:center;align-items:center;gap:5px;background:#143740;color:#fff2cc;padding:7px 4px;font-size:14px;overflow-wrap:anywhere}
+.routePair strong{color:#ffce72;border-top:2px solid #59857e;padding-top:6px}
+.routePair small{color:#afe8cd}
+.routePair+p{font-size:13px}

@@ -1,6 +1,7 @@
-import {draftOptions} from './run-plan.js';
+import {draftOptions,scoutCost} from './run-plan.js';
 import {legacyMemory} from './legacy-memory.js';
-import {gameGoal,entryFloor} from './tower-goals.js';
+import {specializations} from './identity-play.js';
+import {gameGoal,entryFloor,spotlight,bonusPick,refreshCost} from './tower-goals.js';
 import {matchMemory,signatureGame} from './game-memories.js';
 import {rotationStrategies,applyRotationStrategy} from './rotation-strategy.js';
 import {recordHalfGame,allStarBreakReport,halfSeasonTarget} from "./all-star-break.js";
@@ -102,6 +103,7 @@ function startMatch(s){
   check(['regular','playoffs','tower'].includes(s.phase),'시즌 전환이 필요합니다.');
   check(s.roster.length>=5,'경기를 시작하려면 선수가 5명 이상 필요합니다.');
   check(s.roster.filter(available).length>=5,'출전 가능한 선수가 5명 이상 필요합니다.');
+  delete s.alternate;
   rememberClubIssueAtTipoff(s);
   if(s.phase==='playoffs')setOpponent(s);
   const team=s.opponent;
@@ -194,6 +196,7 @@ function settle(s){
       if(s.games===82)campRest(s,7);
       s.reward=matchReward(s,won,opponent);
       s.reward.goal=goal;
+      delete s.spotlightGame;
       goal.earned=goal.hit && (s.stamps??0)<6;
       if(goal.earned)s.stamps=(s.stamps??0)+1;
     }
@@ -288,6 +291,10 @@ function sign(s,o){
     check(target,'성장 여유가 있는 선수를 선택하세요.');
     exchangeCard(s,p,target);
   }else check(action==='pass','선택을 확인하세요.');
+  if(s.mode==='legendary'){
+    delete s.scoutPair;
+    if(action==='sign' && o.fitLineup)setRosterPlan(s,autoAssignments(s,'tactical'));
+  }
   s.pending.splice(index,1);
   if(!s.pending.length)delete s.pendingOfficeTarget;
 }
@@ -504,11 +511,20 @@ export function rewardTraining(r){
   const category=r.category??"general";
   return {category,amount:(category==="general"?1:3)*(r.won?2:1)};
 }
+function secondPick(s,options){
+  return draw({...options,excludedIdentities:[s.pending[0].identityId]},1,()=>random(s))[0];
+}
 function chooseReward(s,o){
   const reward=s.reward;check(reward,'선택할 보상이 없습니다.');
   check(['draw',...rewardOffers(reward)].includes(o.choice),'보상 종류를 확인하세요.');
   if(['draw','primeDraw','rookieDraw','filterDraw','positionDraw','upgradeDraw'].includes(o.choice)){
-    s.pending=draw(opponentOptions(reward,o.choice),1,()=>random(s));
+    const options=opponentOptions(reward,o.choice);
+    s.pending=draw(options,1,()=>random(s));
+    if(o.choice==='draw' && s.phase!=='ended' && (s.stamps>=4 || bonusPick(reward))
+      && legendaryPool(options.team).some(p=>(!options.year||p.year===options.year)&&p.identityId!==s.pending[0].identityId)){
+      s.scoutPair={options};
+      if(bonusPick(reward))s.scoutPair.other=secondPick(s,options);
+    }
   }else if(o.choice==='growth'){
     const eligible=rewardGrowthTargets(s,reward);
     const target=o.id?eligible.find(p=>p.id===o.id):eligible[0];
@@ -706,15 +722,48 @@ export function command(state,type,o={}){
     }
     case 'draw':drawPlayers(s,o);break;
     case 'sign':sign(s,o);reconcileRoleTrial(s);break;
+    case 'changeOpponent':{
+      const other=s.alternate;
+      check(s.mode==='legendary' && s.phase==='regular' && other && !s.reward && !s.pending.length &&
+        s.scoutedGame!==s.history.length && other.team!==s.team && teams.includes(other.team) &&
+        legendaryPool(other.team).some(p=>p.year===other.year),'대결 상대를 변경할 수 없습니다.');
+      s.opponent=other.team;
+      s.opponentYear=other.year;
+      delete s.matchPrep;
+      delete s.alternate;
+      break;
+    }
+    case 'spotlight':
+      check(spotlight(s)&&!s.reward&&!s.pending.length,'도전 가능한 경기가 아닙니다.');
+      if(o.selected)s.spotlightGame=s.games;
+      else delete s.spotlightGame;
+      break;
+    case 'comparePick':{
+      check(s.mode==='legendary' && s.pending.length===1 && s.scoutPair,'후보를 확인하세요.');
+      const pair=s.scoutPair;
+      if(!pair.other){
+        check(s.stamps>=4,'스탬프가 부족합니다.');
+        pair.other=secondPick(s,pair.options);
+        s.stamps-=4;
+      }
+      [s.pending[0],pair.other]=[pair.other,s.pending[0]];
+      break;
+    }
     case 'chooseIdentity':{
       check(draftOptions(s).includes(o.id),'지금 선택할 수 있는 팀 철학을 확인하세요.');
+      delete s.spotlightGame;
       const prior=s.identity;
       s.identity={id:o.id,level:prior?.id===o.id?2:1,decided:Boolean(prior),since:s.games,origin:prior?.id??o.id};
+      if(o.branch){
+        check(s.identity.level===2 && specializations[o.id]?.some(b=>b.key===o.branch),'강화 경로를 확인하세요.');
+        s.identity.branch=o.branch;
+      }
       break;
     }
     case 'scoutOpponent':
-      check(s.mode==='legendary' && !s.pending.length && !s.reward && !s.match && s.opponent && s.stamps>=2 && s.scoutedGame!==s.history.length,'상대 분석 조건을 확인하세요.');
-      s.stamps-=2;
+      check(s.mode==='legendary' && !s.pending.length && !s.reward && !s.match && s.opponent && s.stamps>=scoutCost(s) && s.scoutedGame!==s.history.length,'상대 분석 조건을 확인하세요.');
+      s.stamps-=scoutCost(s);
+      delete s.alternate;
       s.scoutedGame=s.history.length;
       break;
     case 'enterTower':
@@ -723,10 +772,10 @@ export function command(state,type,o={}){
       break;
     case 'refreshOffers':{
       const r=s.reward;
-      check(s.mode==='legendary' && r && r.canRefresh && !r.refreshed && s.stamps>=3,'보상 교환 조건을 확인하세요.');
+      check(s.mode==='legendary' && r && r.canRefresh && !r.refreshed && (s.stamps??0)>=refreshCost(r),'보상 교환 조건을 확인하세요.');
       check(o.keep==null || r.offers.includes(o.keep),'보상 종류를 확인하세요.');
       s.reward={...matchReward(s,r.won,r.team,r.offers,o.keep),goal:r.goal,floor:r.floor,initialOffers:r.offers,refreshed:true};
-      s.stamps-=3;
+      s.stamps=(s.stamps??0)-refreshCost(r);
       break;
     }
     case 'reward':chooseReward(s,o);break;

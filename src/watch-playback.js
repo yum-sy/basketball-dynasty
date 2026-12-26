@@ -29,6 +29,7 @@ export function superClutch(event,history){
 }
 const highlightNames={
   prepSecurity:["경기 준비 · 볼 운반 교대","Game plan · Ball handler"],prepSpacing:["경기 준비 · 슈터 투입","Game plan · Floor spacer"],
+  prepInside:["경기 준비 · 골밑 공략","Game plan · Attack the paint"],
   prepSpark:["경기 준비 · 주전 휴식","Game plan · Starter rests"],
   prepBoards:["경기 준비 · 빅맨 투입","Game plan · Big checks in"],prepMatchup:["경기 준비 · 전담 수비","Game plan · Defensive matchup"],
   trialShot:["역할 실험 · 첫 슛","Role trial · First shot"],trialThree:["역할 실험 · 첫 3점 시도","Role trial · First three attempt"],
@@ -127,7 +128,7 @@ export function planClip(before,mode,through=0,manual=false,reviewSides=[],stopA
   const trialAttempt=span[count-1].highlights?.find(isTrialAttempt);
   const prep=span[count-1].court?.prepMoment;
   const benchFeature=trialAttempt??(prep && match.prep ? {
-    kind:{boards:"prepBoards",matchup:"prepMatchup",security:"prepSecurity",spacing:"prepSpacing",spark:"prepSpark"}[prep],side:0,playerId:match.prep.playerId,name:match.prep.playerName
+    kind:{boards:"prepBoards",matchup:"prepMatchup",security:"prepSecurity",spacing:"prepSpacing",inside:"prepInside",spark:"prepSpark"}[prep],side:0,playerId:match.prep.playerId,name:match.prep.playerName
   }:null);
   if(benchFeature)detailed=true;
   const feature=mode==="SMART" && detailed && beat!=="직전 플레이"

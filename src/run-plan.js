@@ -29,3 +29,14 @@ export function scouting(s){
   }).sort((a,b)=>b.rating-a.rating);
   return {plan,attack:readCounter(0,plan.defense),defense:readCounter(1,plan.offense),best:threats[0],weak:threats.at(-1)};
 }
+
+// A different vintage of the same franchise counts towards the series,
+// but is never advertised as the very same historical lineup.
+export function franchiseSeries(s){
+  if(s.mode!=='legendary'||s.phase!=='regular'||s.games<20||s.games>=35)return null;
+  const games=s.history.filter(g=>g.phase==='regular'&&g.opponent===s.opponent);
+  if(!games.length)return null;
+  const wins=games.filter(g=>g.won).length;
+  return {wins,losses:games.length-wins,last:games.at(-1)};
+}
+export const scoutCost=s=>franchiseSeries(s)?.last.won===false?1:2;

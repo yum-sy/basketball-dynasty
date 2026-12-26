@@ -15,3 +15,28 @@
   font-variant-numeric:tabular-nums;z-index:1
 }
 .live-match .goalLive.onPace{border-color:#83d4ac;color:#9ff1c4}
+.towerGoal.gameObjective button.spotlightBtn{color:#ffda83;border-color:#bd8c45}
+#toast{pointer-events:none}
+.scoutDecision button.pickPair{display:block;width:100%;min-height:31px;margin-bottom:3px;color:#ffe9ac;background:#203f46}
+.recruitTarget .fitLine{display:flex;align-items:center;justify-content:center;gap:6px;font-size:13px;color:#143338;min-height:30px}
+.fitLine input{width:18px;height:18px;accent-color:#17483e}
+@media(max-height:620px) and (orientation:portrait){
+  .legendResult .rewardGrid{gap:3px}
+  .legendResult .rewardGrid .rewardCard{min-height:62px;grid-template-columns:28% 1fr}
+  .legendResult .rewardCard .rewardCopy{padding:3px 5px;gap:2px}
+  .legendResult .rewardCard canvas{max-height:64px}
+  .legendResult .rewardCard small{font-size:12px;line-height:1.15}
+  .legendResult .rewardHeading{margin:2px 0}
+}
+.game-page .scoutActions[hidden],.scoutDecision:has(.recruitTarget)>.pickPair{display:none}
+@media(max-height:620px) and (orientation:portrait){
+ .game-page .legendResult header.resultBoard{display:flex;flex-flow:row wrap;align-items:center;justify-content:center;gap:3px 9px;padding:4px}
+ .game-page .legendResult header.resultBoard strong{font-size:28px}
+ .game-page .legendResult header.resultBoard h2{font-size:19px}
+ .legendResult .rewardHeading span{font-size:12px}
+ .legendResult .rewardHeading button{white-space:nowrap;padding:1px 4px}
+ .legendResult .rewardPrompt{font-size:11px}
+}
+@media(max-width:600px){
+ body:has(.legendResult,.recruitDesk,.office) #toast{top:max(2px,env(safe-area-inset-top));bottom:auto;padding:5px 8px;font-size:12px}
+}

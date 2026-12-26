@@ -11,12 +11,13 @@ const inStint=e=>e.quarter===1 && e.clock+e.court.elapsed<=630 && e.clock+e.cour
 const sum=(events,read)=>events.reduce((total,e)=>total+read(e),0);
 const made=e=>e.type==='make' || e.court.andOne;
 const attempt=e=>made(e) || ['miss','block','teamBoard','offReb'].includes(e.type);
-const cueNames={security:'prepSecurity',spacing:'prepSpacing',spark:'prepSpark'};
+const cueNames={security:'prepSecurity',spacing:'prepSpacing',inside:'prepInside',spark:'prepSpark'};
 
 function preparedFixture(plan) {
-  const [seed,games]={security:[1,2],spark:[1,13],spacing:[2,1]}[plan];
-  let state=createGame('legendary','BOS',seed);
-  for(let i=0;i<games;i++){
+  // Game numbers move as tactics and cooldowns change. Find the first
+  // matching real report without modifying possession or fatigue history.
+  let state=createGame('legendary','BOS',plan==='spacing'?2:1);
+  for(let i=0;i<41 && matchBrief(state).plan!==plan;i++){
     state=command(state,'skip');
     const choice=rewardOffers(state.reward).find(type=>!type.endsWith('Draw'));
     state=command(state,'reward',{choice});
@@ -45,6 +46,10 @@ for(const [plan,kind] of Object.entries(cueNames)){
       const threes=stint.filter(e=>e.side===0 && e.playerId===r.playerId && e.shotType==='threePoint');
       assert.equal(r.threeAtt,threes.filter(attempt).length);
       assert.equal(r.threeMade,threes.filter(made).length);
+    }else if(plan==='inside'){
+      const twos=stint.filter(e=>e.side===0 && e.playerId===r.playerId && e.shotType!=='threePoint');
+      assert.equal(r.twoAtt,twos.filter(attempt).length);
+      assert.equal(r.twoMade,twos.filter(made).length);
     }else{
       assert.equal(r.restSeconds,sum(stint.filter(e=>!e.court.active[0].includes(r.restId)),e=>e.court.elapsed));
       assert.equal(r.points,sum(stint.filter(e=>e.side===0 && e.playerId===r.playerId),e=>e.points));

@@ -1,3 +1,5 @@
+import {branchOf,specialize} from './identity-branches.js';
+export {specializations} from './identity-branches.js';
 import {clamp} from './rules.js';
 import {projectedMinutes} from './rotation-strategy.js';
 
@@ -98,6 +100,12 @@ export function identityPlay(s,m,unit,side,scheme){
   const skill=crew.reduce((sum,p)=>sum+rating(p,style),0)/crew.length;
   const matched=matchPlan(style,offense?scheme:s.tactics.offense,offense?s.tactics.defense:scheme,s.rotationStrategy);
   const strength=(.22+.01*fit(skill,matched))*(s.identity.level===2?1.25:1);
+  const base=baseEffect(id,scheme,m,crew,lead,strength,offense);
+  if(id==='towers'&&!offense || id==='motion'&&scheme==='Isolation')return base;
+  return specialize(branchOf(s.identity),crew,base,strength);
+}
+function baseEffect(id,scheme,m,crew,lead,strength,offense){
+
   switch(id){
     case 'break':{
       const prev=m.last;
@@ -107,7 +115,7 @@ export function identityPlay(s,m,unit,side,scheme){
     }
     case 'motion':
       return scheme==='Isolation'?{accuracy:-.023}:{assist:.17*strength,accuracy:.016*strength,time:1.3};
-    case 'arc':return {outside:.115*strength,three:.04*strength,board:-.027};
+    case 'arc':return {outside:.08*strength,three:.032*strength,board:-.027};
     case 'towers':return offense?{board:.035*strength}:{board:-.035*strength,rim:-.031*strength,three:.034};
     case 'press':return {turnover:.032*strength,drain:.3,rim:.023};
     case 'bench':return {crew,usage:.55*strength,accuracy:.043*strength};

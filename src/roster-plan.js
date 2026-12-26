@@ -1,3 +1,4 @@
+import {specializations} from './identity-branches.js';
 import {available} from './health.js';
 import {positions} from './rules.js';
 
@@ -52,7 +53,13 @@ function assignUnit(pool,slots,score){
 }
 export function autoAssignments(s,mode){
   if(!['overall','balanced','tactical'].includes(mode))throw Error('라인업을 확인하세요.');
-  const rating=(p,pos)=>mode==='tactical'?tacticalRating(p,pos,s.tactics):p.ovr;
+  const path=s.mode==='legendary' && specializations[s.identity?.id]?.find(b=>b.key===s.identity.branch);
+  const rating=(p,pos)=>{
+    if(mode!=='tactical')return p.ovr;
+    const base=tacticalRating(p,pos,s.tactics);
+    if(!path)return base;
+    return .72*base+.28*path.keys.reduce((sum,k)=>sum+(p.attributes?.[k]??p.ovr),0)/path.keys.length;
+  };
   const live=s.match?.sides[0];
   const eligible=p=>available(live?.find(v=>v.id===p.id)??p) && (s.match?.box[0]?.[p.id]?.pf??0)<6;
   const priority=p=>eligible(p)?(p.minutes===0?1:2):0;

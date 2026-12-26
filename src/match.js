@@ -248,6 +248,48 @@ function scorer(s, list, tactic, focus, style) {
   let point = random(s) * weights.reduce((a, b) => a + b, 0);
   return list.find((_, i) => (point -= weights[i]) < 0) ?? list.at(-1);
 }
+// A post entry can finish on the block, or create a shot for a teammate.
+// Use the current five, not depth chart or OVR, on both sides of the ball.
+function postEntry(atk,p,guard,defense,prev,k,quarter){
+  const bigs=atk.filter(x=>x.pos==='PF'||x.pos==='C');
+  if(!bigs.length)return null;
+  const hub=bigs.reduce((a,b)=>skill(a,'postScoring')>=skill(b,'postScoring')?a:b);
+  const putback=prev?.quarter===quarter && prev.reboundSide===k && prev.side===k && prev.rebounderId===p.id;
+  if(putback)return {putback:true,outside:-1,rim:1,contact:0};
+  const help=defense==='2-3 Zone'||defense==='Double Team';
+  if(bigs.includes(p)){
+    // A deep seal leads to a finish rather than a contested hook.
+    const edge=skill(p,'postScoring')-skill(guard,'interiorDefense');
+    return {outside:-selection.post,rim:clamp(.27+edge*.003,.14,.36),
+      contact:clamp(.34-edge*.006+(help ? .08 : 0),.16,.58)};
+  }
+  const vision=clamp((skill(hub,'passing')-60)/30,0,1);
+  const cut=clamp((skill(p,'offBallMovement')-60)/30,0,1);
+  return {passer:hub,outside:help ? .12 : .03,rim:.1+.14*cut,contact:0,
+    setup:.12+.18*vision};
+}
+
+// Scout only what has been shown on court. Respect the AI's decision to
+// call an adjustment, the early learning period, and late comeback presses.
+function readAtBreak(s,m){
+  const previous=s.aiTactics;
+  intervalAdjustment(s,m);
+  if(s.mode!=='legendary'||s.games<5||s.aiTactics===previous||
+      s.aiTactics.defense==='Full Court Press' && m.quarter>=4)return;
+  const shots=m.events.slice(-36).filter(e=>e.side===0&&e.shotType).slice(-12);
+  if(shots.length<10)return;
+  const highVolume=shots.filter(e=>e.shotType==='threePoint').length>=8;
+  const postTouches=shots.filter(e=>e.court?.offense==='Post Up'&&e.shotType!=='threePoint').length;
+  // The extra defender leaves room for a cutter or a weak-side kick-out.
+  if(highVolume){
+    s.aiTactics.defense='3-2 Zone';
+    s.aiTactics.closeOut=true;
+  }else if(postTouches>=8){
+    s.aiTactics.defense='2-3 Zone';
+    delete s.aiTactics.closeOut;
+  }
+}
+
 function finishPeriod(s, m) {
   if (m.clock > 0) return;
   if (m.quarter >= 4 && m.score[0] !== m.score[1]) {
@@ -264,7 +306,7 @@ function finishPeriod(s, m) {
   m.dead = true;
   m.periods.push([0, 0]);
   if (m.quarter > 4) m.timeouts = [2, 2];
-  intervalAdjustment(s, m);
+  readAtBreak(s,m);
 }
 function updateLineups(m){
   m.active=[rotation(m,0),rotation(m,1)];
@@ -286,7 +328,7 @@ export function possession(s, m) {
     if (m.quarter <= 4 && m.clock <= rules.quarter/2 && m.scoutedQuarter !== m.quarter && scoutingDepth(s)>0) {
       m.scoutedQuarter=m.quarter;
       const readiness=((m.preparation ?? 0) + m.quarter * .61803398875) % 1;
-      if (readiness < scoutingDepth(s)) intervalAdjustment(s,m);
+      if (readiness < scoutingDepth(s)) readAtBreak(s,m);
     }
     updateLineups(m);
     if(m.done)return;
@@ -382,28 +424,37 @@ export function possession(s, m) {
     }
   } else {
     const spacing = atk.reduce((sum, x) => sum + skill(x, 'threePoint'), 0) / 5;
+    const postPlay=tactics.offense==='Post Up';
+    // Preserve the career shot table and RNG order for in-progress season saves.
+    const post=postPlay && s.mode==='legendary'?postEntry(atk,p,guard,defense,m.last,k,m.quarter):null;
+    const classicPost=postPlay && s.mode!=='legendary';
+    const hardCloseout=d===1 && s.aiTactics.closeOut && defense==='3-2 Zone';
+    // An aggressive close-out opens a lane, especially for off-ball cutters.
+    const backCut=hardCloseout ? clamp((skill(p,'offBallMovement')-55)*.006,0,.24) : 0;
+    const insidePrep=tactics!==calledTactics && m.prep?.plan==='inside' && m.prep.playerId===p.id;
     const outside = clamp(
       selection.three + (style?.outside??0) +
         tendency(p, 'threePoint', selection.shooterNeutral) * selection.preference +
         (tactics.offense === 'Five Out' ? selection.fiveOut : 0) +
-        (tactics.offense === 'Post Up' ? -selection.post : 0) +
+        (classicPost ? -selection.post : post?.outside??0) +
         (spacing - selection.spacingNeutral) * selection.spacing +
         outsidePlan * selection.outside + trialShotPreference(m,k,p.id) -
-        (d===1 && s.aiTactics.closeOut && defense==='3-2 Zone'?selection.scoutedCloseout:0),
+        (hardCloseout?selection.scoutedCloseout:0),
       selection.threeMin,
       selection.threeMax,
     );
-    const three = random(s) < outside;
+    const three = !post?.putback && random(s) < outside;
     const rim =
       !three &&
       random(s) <
         (tactics.offense === 'Pick and Roll' ? selection.roll : selection.rim) +
-          tendency(p, 'driving') * selection.drive + (style?.rimChance??0);
+          tendency(p, 'driving') * selection.drive + (style?.rimChance??0) + (post?.rim??0) +
+          backCut + (insidePrep ? .22 : 0);
     shotType = three
       ? 'threePoint'
       : !rim
         ? 'midrange'
-        : tactics.offense === 'Post Up'
+        : classicPost || (post?.contact && random(s)<post.contact)
           ? 'post'
           : random(s) <
               clamp(
@@ -418,6 +469,7 @@ export function possession(s, m) {
     const fouled =
       random(s) <
       (three ? fouls.outside : fouls.inside) +
+        (post && rim && !post.passer ? .045 : 0) +
         (press ? fouls.press : 0) +
         tendency(guard, 'defensiveAggression') * fouls.aggression;
     const shooting = fouled && random(s) < fouls.shooting;
@@ -444,12 +496,11 @@ export function possession(s, m) {
               : 'midrange',
       );
       const stop = skill(guard, rim ? 'interiorDefense' : 'perimeterDefense');
-      const hardCloseout=d===1 && s.aiTactics.closeOut && defense==='3-2 Zone';
       const coverage=hardCloseout?(three?
         -clamp(skill(guard,'perimeterDefense')/100,0,1)*defenseAdjustments.scoutedArc:
         rim?defenseAdjustments.scoutedDrive:0):0;
       const interaction = coverage +
-        (defense === 'Drop Coverage' && three ? defenseAdjustments.drop : 0) +
+        (defense === 'Drop Coverage' ? three ? defenseAdjustments.drop : rim && s.mode==='legendary' ? -.032 : 0 : 0) +
         (defense === '2-3 Zone'
           ? three
             ? defenseAdjustments.zone23Arc
@@ -505,8 +556,14 @@ export function possession(s, m) {
           : -((s.coaches?.defense ?? 1) - 1) * accuracy.coach;
       const familiarity = (k === 0 ? (s.familiarity ?? 0) : 0) * accuracy.familiarity;
       if(!fouled || shooting)fit=shotFit(atk,def,tactics.offense,defense,p,guard,three,rim);
+      // Five-out shooters relocate against a hard closeout. A stationary
+      // shooter or a lineup with no other credible threat gets no benefit.
+      const relocation=s.mode==='legendary' && three && tactics.offense==='Five Out' &&
+        atk.filter(x=>x!==p && skill(x,'threePoint')>=75).length>=2 ?
+        clamp((skill(p,'offBallMovement')+offSkill-135)/40,0,1)*
+        (hardCloseout ? .05 : .022):0;
       const chance = clamp(
-        rules.shots[shotType] -
+        relocation + rules.shots[shotType] -
           (three ? accuracy.contestThree : rim ? accuracy.contestRim : accuracy.contestMid) +
           (offSkill - 65) * accuracy.shooter -
           (stop - 65) * accuracy.defender +
@@ -543,13 +600,14 @@ export function possession(s, m) {
         b.fgm++;
         if (three) b.threeMade++;
         event = 'make';
-        if (
+        if (!post?.putback &&
           random(s) <
           (tactics.offense === 'Isolation' ? assists.isolation : assists.base) +
             (passing - 65) * assists.skill + (style?.assist??0) +
-            tendency(p, 'passing') * assists.preference
+            tendency(p, 'passing') * assists.preference + (post?.setup??0)
         ) {
-          assistId = choose(
+          const creator=style?.creatorId;
+          assistId = creator && creator!==p.id && random(s)<.62 ? creator : post?.passer?.id ?? choose(
             s,
             atk.filter((x) => x !== p),
           ).id;

@@ -49,6 +49,8 @@ function validate(input) {
       !Number.isSafeInteger(state.wins) || !Number.isSafeInteger(state.losses) ||
       (state.mode === 'career' && (!Number.isFinite(state.money) || !Number.isSafeInteger(state.coins))) ||
       !Array.isArray(state.retired) || !state.records || !Array.isArray(state.news) ||
+      (state.scoutPair && (state.mode!=='legendary'||state.pending.length!==1||
+        !teams.includes(state.scoutPair.options?.team)||(state.scoutPair.other&&!validSeason(state.scoutPair.other)))) ||
       !state.pending.every(validSeason) || !validMatch(state.match) || !validMatch(state.lastMatch) ||
       !teams.every(team => Number.isInteger(state.table[team]?.w) && Number.isInteger(state.table[team]?.l)) ||
       !state.roster.every(p => validSeason(p) && Number.isInteger(p.stars) && p.stars >= 1 && p.stars <= 5 &&
@@ -64,7 +66,7 @@ function validate(input) {
 function restore(input){
   const state=validate(input);
   if(state.mode==='legendary'){
-    for(const p of [...state.roster,...state.pending])normalizeLegendPlayer(p);
+    for(const p of [...state.roster,...state.pending,...(state.scoutPair?.other?[state.scoutPair.other]:[])])normalizeLegendPlayer(p);
     for(const match of [state.match,state.lastMatch]){
       if(match)for(const side of match.sides)for(const p of side)normalizeLegendPlayer(p);
     }

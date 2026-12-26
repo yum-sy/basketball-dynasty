@@ -229,7 +229,47 @@ export function finishRound(s,score,forfeitSide=null){
   s.round++;
 
 }
+// Use the real eight-man rotation, without modifying any historical ratings.
+// Cache by team-season only. No user ratings, record or seed in this score.
+const strengths=new Map();
+export function rotationStrength(row){
+  const key=row.team+'-'+row.year;
+  if(!strengths.has(key)){
+    const pool=legendaryPool(row.team).filter(p=>p.year===row.year).sort((a,b)=>b.ovr-a.ovr);
+    const starters=positions.map(pos=>pool.find(p=>p.pos===pos)).filter(Boolean);
+    const rotation=starters.concat(pool.filter(p=>!starters.includes(p))).slice(0,8);
+    strengths.set(key,rotation.reduce((sum,p)=>sum+p.ovr,0)/Math.max(1,rotation.length));
+  }
+  return strengths.get(key);
+}
+function stretchPool(s,eligible){
+  if(s.games<41)return eligible;
+  const seen=new Set(s.history.map(g=>g.opponent+'-'+g.opponentYear));
+  const fresh=eligible.filter(row=>!seen.has(row.team+'-'+row.year));
+  const sorted=(fresh.length?fresh:eligible).sort((a,b)=>rotationStrength(b)-rotationStrength(a));
+  const share=.75-.55*(s.games-41)/40;
+  return sorted.slice(0,Math.ceil(sorted.length*share));
+}
+// One optional alternate per nine-game stretch. Deterministic and independent
+// of the draw stream. The default opponent stays playable with one tap.
+function alternateFixture(s,pool,current){
+  const offset=s.games-6;
+  if(offset<0||s.games>=81)return;
+  const block=Math.floor(offset/9);
+  if(offset%9!==((s.goalSeed>>>0)+block*5)%7)return;
+  const recent=new Set(s.history.slice(-4).map(g=>g.opponent));
+  const others=pool.filter(row=>row.team!==current.team&&!recent.has(row.team));
+  if(!others.length)return;
+  // Favor a different risk profile without leaving the season's difficulty band.
+  const ordered=others.sort((a,b)=>rotationStrength(b)-rotationStrength(a));
+  const strong=rotationStrength(current)<=rotationStrength(ordered[Math.floor(ordered.length/2)]);
+  const span=Math.max(1,Math.floor(ordered.length/4));
+  const index=((s.goalSeed>>>0)+block*17)%span;
+  const alt=ordered[strong?index:ordered.length-1-index];
+  return {team:alt.team,year:alt.year};
+}
 export function setOpponent(s){
+  delete s.alternate;
   if(['ended','offseason'].includes(s.phase)){s.opponent=null;return;}
   if(s.phase==='playoffs'){
     const series=s.playoffs.series.find(x=>x.a===s.team||x.b===s.team);
@@ -257,7 +297,7 @@ export function setOpponent(s){
           return Math.max(0,lo-pct,pct-hi);
         };
         const closest=Math.min(...records.map(distance));
-        eligible=records.filter(row=>distance(row)===closest);
+        eligible=stretchPool(s,records.filter(row=>distance(row)===closest));
       }else{
         const tier=towerCandidates(legendarySeasons,s.floor).filter(row=>teamSet.has(row.team));
         const different=tier.filter(row=>row.team!==s.opponent);
@@ -268,6 +308,10 @@ export function setOpponent(s){
       }
       const candidates=eligible.length?eligible:records;
       const selected=candidates[Math.floor(random(s)*candidates.length)];
+      if(s.phase==='regular'){
+        const other=alternateFixture(s,candidates,selected);
+        if(other)s.alternate=other;
+      }
       s.opponent=selected.team;s.opponentYear=selected.year;return;
     }
     const available=teams.filter(t=>t!==s.opponent&&t!==s.team&&poolFor(t).length>=2);
