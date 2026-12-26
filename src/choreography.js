@@ -233,8 +233,11 @@ function coverage({scheme,attack,defense,handler,screener,guard,shooter,t,cover,
   const recover=near(attack[screener],.041-.091*roll,.123+.104*roll);
   const follow=interval(t,.16,.32)*(1-interval(t,.56,.672));
   if(double){
-    point(on,near(ball,.039,-.06),window);
-    point(big,near(ball,-.037,.092),window);
+    // Show the second defender leaving the elbow to trap, then releasing
+    // to the receiver. Keep the inside shoulder clear of the screener.
+    const blitz=interval(t,.25,.405);
+    point(on,near(ball,.046,-.055),window);
+    point(big,blend([.825,.544],near(ball,-.049,.044),blitz),window);
     if(window>.51)cover[on]=cover[big]='press';
   }else if(exchange){
     // Track the original ball defender into contact, then trail the roll.
@@ -245,7 +248,7 @@ function coverage({scheme,attack,defense,handler,screener,guard,shooter,t,cover,
     point(on,near(show,.04*4*turn*(1-turn),0),follow);
     if(follow>.45){cover[on]=turn>.4?'press':'anchor';cover[big]=turn>.4?'anchor':'press';}
   }else{
-    const chase=blend(picked,near(ball,-.031,.071),interval(t,.49,.605));
+    const chase=blend(picked,near(ball,-.031,.071),drop?interval(t,.36,.5):interval(t,.49,.605));
     point(on,chase,window);
     // A retreat leaves daylight above the foul line, especially on a pop.
     const retreat=blend([.799,.585],[.909,.52],interval(t,.267,.489));

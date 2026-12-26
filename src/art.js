@@ -1134,6 +1134,8 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
       }
     }
   }
+  // Keep the dribble and outlet legible against jerseys in traffic.
+  if(live && (owner || frame.phase==="pass"))ellipse(c,bx,by,5,5,"#fff1b8");
   ellipse(c,bx,by,4,4,"#532e26");
   ellipse(c,bx,by-1,3,2,"#ff9a46");
   // Spin around the visible centre, independent of frame rate or pause.

@@ -456,6 +456,7 @@ export function possession(s, m) {
   let fit;
   let shotType = null,
     assistId = null,
+    teamBoardSide = null,
     rebounderId = null,
     reboundSide = null,
     freeThrows = null,
@@ -747,6 +748,7 @@ export function possession(s, m) {
           bigs = active[rebSide].slice(2);
         const teamBoard = m.clock === 0 || random(s) < boards.teamShare;
         if (teamBoard) {
+          teamBoardSide=rebSide;
           m.teamRebounds ??= [0, 0];
           m.teamRebounds[rebSide]++;
           dead = true;
@@ -782,6 +784,7 @@ export function possession(s, m) {
     quarter: m.quarter,
     clock: m.clock,
     court: { active: m.active, offense: tactics.offense, defense, freeThrows, andOne, elapsed, shotClock: m.shotClock,
+      ...(teamBoardSide!==null?{teamBoardSide}:{}),
       ...(previousCover && previousCover!==defense?{previousCover}:{}),
       ...(k===0 && event==='offFoul' && b.pf===5 ? {fifthFoul:p.name} :
         d===0 && (event==='foul'||event==='free') && g.pf===5 ? {fifthFoul:guard.name} : {}),

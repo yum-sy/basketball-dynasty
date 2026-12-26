@@ -4,7 +4,7 @@ import {towerStory,towerTwist} from './tower-story.js';
 import {planName,secondPlan,answerTo} from './dynasty.js';
 import {rivalReport} from './tower-report.js';
 import {scouting} from './run-plan.js';
-import {viewedMatch,playCaption,courtNames,surname,oppositionRead,executionPath} from './broadcast-read.js';
+import {viewedMatch,playCaption,courtNames,oppositionRead,executionPath} from './broadcast-read.js';
 import {preferencesView} from './preferences-ui.js';
 import {choices as optionValues,setPref,migratePrefs,newClubPrefs,resetPrefs,showIntro,markIntroSeen,pulse} from './preferences.js';
 import {pref} from './preferences.js';
@@ -477,7 +477,7 @@ function paintScore(root,progress){
       write(root.querySelector("[data-watch-beat]"),clip.rivalTitle);
     }
   }
-  if(court.previousCover && !called && !feature && progress<.62){
+  if(court.previousCover && !called && progress<.62){
     write(root.querySelector("[data-watch-beat]"),opposition);
   }
   const stage=root.querySelector('[data-stage="live"]');
@@ -500,9 +500,12 @@ function exitCall(event){
 }
 function broadcastCall(event,progress,previous){
   if((event.type==="block" && progress>=.81 && progress<1) || (event.type==="steal" && progress>=.85))return playCaption(event,localize,rosterText);
+  if(progress>=1 && event.court?.teamBoardSide!=null)
+    return (event.type==="block"?rosterText("블록 · ","Block · "):"")+
+      (event.court.teamBoardSide===0?rosterText("우리 팀 리바운드","Our team rebound"):rosterText("상대 팀 리바운드","Rival team rebound"));
   if(progress>=.95 && event.rebounderId){
     const rebounder=clip.court.sides[event.reboundSide]?.find(p=>p.id===event.rebounderId);
-    if(rebounder)return localize(rebounder.name)+" · "+(event.side===event.reboundSide?rosterText("공격 리바운드","Offensive rebound"):rosterText("수비 리바운드","Defensive rebound"));
+    if(rebounder)return localize(rebounder.name)+" · "+(event.reboundSide===0?rosterText("우리 리바운드","Our board"):rosterText("상대 리바운드","Rival board"));
   }
   if(progress>=1) return playCaption(event,localize,rosterText);
   const prep=clip?.court.prep;
@@ -1538,10 +1541,11 @@ function legendScore(won, opponent) {
   const match=state.lastMatch, score=match?.score;
   const title=match?.forfeitSide===0 ? rosterText("몰수패","Forfeit loss") : match?.forfeitSide===1 ? rosterText("몰수승","Forfeit win") : won ? rosterText("승리","Victory") : rosterText("패배","Defeat");
   const jerseys=uniforms(opponent);
+  const scoreName=courtNames(match?.sides,localize);
   const stars=match?.sides?.map((players,k)=>{
     const top=players.filter(p=>match.box[k][p.id]?.seconds>0).sort((a,b)=>match.box[k][b.id].pts-match.box[k][a.id].pts)[0];
     if(!top)return "";
-    return '<div class="scoreStar" aria-label="'+h(localize(top.name))+'"><canvas data-person="'+h(top.identityId)+'" data-color="'+jerseys[k]+'"></canvas><span>'+h(surname(localize(top.name)))+'</span><b>'+match.box[k][top.id].pts+rosterText("점"," PTS")+'</b></div>';
+    return '<div class="scoreStar" aria-label="'+h(localize(top.name))+'"><canvas data-person="'+h(top.identityId)+'" data-color="'+jerseys[k]+'"></canvas><span>'+h(scoreName(top.name))+'</span><b>'+match.box[k][top.id].pts+rosterText("점"," PTS")+'</b></div>';
   }).join("")??"";
   const stage=state.reward?.tower?(state.phase==="ended"?(won?rosterText("타워 정복","Tower cleared"):rosterText("도전 종료","Run over")):rosterText((state.reward.floor??state.floor-1)+"층 통과",(state.reward.floor??state.floor-1)+"F cleared")):
     state.reward?.round===82?rosterText("정규 시즌 종료","Season complete"):"";

@@ -62,3 +62,14 @@ test('both sides of a switch stay readable and the helper keeps the passer throu
   assert(at(drop,.56,'h').x-at(drop,.56,'a').x>.16);
   assert.deepEqual(frame(event,.56).ball,frame(drop,.56).ball);
 });
+
+test('trap closes from the elbow while drop guard recovers before the pass',()=>{
+ const trap=play('Double Team'),drop=play('Drop Coverage');
+ const gap=(e,t,id)=>{
+   const defender=at(e,t,id),handler=at(e,t,'b');
+   return Math.hypot(handler.x-defender.x,handler.y-defender.y);
+ };
+ assert(gap(trap,.29,'f')>gap(trap,.43,'f')+.06);
+ assert(gap(drop,.5,'g')<.1);
+ assert(gap(drop,.5,'f')>.16);
+});

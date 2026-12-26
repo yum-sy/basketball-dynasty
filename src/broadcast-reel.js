@@ -27,7 +27,7 @@ export function storyBeat(events,index){
   if(e.points && e.type==='make' && !e.clock && before<=0 && margin>=0)kind='horn';
   else if(e.points && before<=0 && margin>0 && e.quarter>=4 && e.clock<=120)kind='lead';
   else if(e.points && margin===0 && e.quarter>=4 && e.clock<=120)kind='tie';
-  else if(coached && (k===0?e.points:!e.points && e.reboundSide!==k && (stopped || e.type==='miss')))kind=k?'stop':'plan';
+  else if(coached && (k===0?e.points:!e.points && (e.reboundSide??e.court?.teamBoardSide)!==k && (stopped || e.type==='miss')))kind=k?'stop':'plan';
   else if(e.points && linked && prior.type==='steal' && prior.side!==k)kind='break';
   else if(e.points && linked && retainedBoard(prior) && prior.side===k){
     kind=prior.rebounderId===e.playerId && !e.assistId &&
