@@ -10,7 +10,7 @@ const lines={
   CHI1996:['69승으로 지킨 왕좌','69 wins and a title defense'],
   LAL2000:['플레이오프 15승 1패','15–1 in the playoffs'],
   MIA2012:['27연승을 부른 압박','The press behind 27 straight wins'],
-  SAS2013:['파이널 재대결, 설욕의 우승','A Finals rematch won by the Spurs'],
+  SAS2013:['파이널 재대결, 설욕의 우승','Redemption in a Finals rematch'],
   GSW2015:['73승, 놓친 왕좌','73 wins. No ring.'],
   GSW2016:['플레이오프 16승 1패','16–1 in the playoffs'],
   HOU2017:['파이널까지 단 1승이 모자랐다','One win short of the Finals'],
@@ -26,7 +26,7 @@ const lines={
   SAS2015:['67승에도 놓친 파이널','67 wins, yet no Finals berth'],
   PHX2021:['64승, 구단 기록을 새로 쓰다','A franchise-record 64 wins'],
   MIA2022:['8번 시드에서 파이널까지','From eighth seed to the Finals'],
-  OKC2024:['68승, 오클라호마시티 첫 우승','68 wins. First title in OKC']
+  OKC2024:['68승, 이전 후 첫 우승','68 wins. First local title']
 };
 export function towerStory(s,t,includeRecord=true){
   if(s.phase!=='tower')return '';

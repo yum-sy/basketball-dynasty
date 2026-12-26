@@ -67,10 +67,14 @@ try{
     return s.tactics.offense===offense && s.match.events.length===expected;
   };
   await page.selectOption("#quickOffense","Five Out");
-  await page.waitForFunction(counts,["Five Out",prior+1]);
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem("bd-resume-career"))?.pending?.tactics?.offense==="Five Out");
+  assert.deepEqual(await frozenView(),pausedView,"A queued change must not resolve the current shot");
+  await page.reload();await board.waitFor();
+  assert.equal(await page.inputValue("#quickOffense"),"Five Out");
+  assert.deepEqual(await frozenView(),pausedView);
   assert.match(await play.innerText(),/관전/,"Explicit pause must stay paused after the change");
   await page.click('[data-act="step"]');
-  await page.waitForFunction(counts,["Five Out",prior+2]);
+  await page.waitForFunction(counts,["Five Out",prior+1]);
   await page.click('[data-act="watchOptions"]');
   await page.click('[data-act="watchMode"][data-mode="FAST"]');
   if(await page.locator("#modal").evaluate(el=>el.open)) await page.click(".dialoghead button");

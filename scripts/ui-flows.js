@@ -1,4 +1,5 @@
 // Run from the project root after npm ci. CHROME_BIN can select a local Chromium.
+import {cities} from "../src/ko.js";
 import assert from "node:assert/strict";
 import { chromium, webkit, devices } from "@playwright/test";
 import { createServer } from "vite";
@@ -280,7 +281,7 @@ try {
   assert((await page.locator("main").innerText()).includes("시즌 추정"));
   await nav("achievements");
   await page.selectOption("#milestoneTeam", "CHI");
-  assert((await page.locator("main").innerText()).includes("시카고 · "));
+  assert((await page.locator("main").innerText()).includes(cities.CHI+" · "));
   await nav("roster");
   await click("player", '[data-id="' + scenario.id + '"]');
   await page.getByText("컨디션 및 건강", { exact: true }).click();

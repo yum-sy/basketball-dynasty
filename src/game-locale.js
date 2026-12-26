@@ -1,6 +1,10 @@
 // Display-only translations. Saves, RNG, historical records and internal IDs stay canonical.
 import {teams} from '../data/balance.js';
 import {clubNames} from '../data/original-names.js';
+import {clubAliases} from '../data/club-aliases.js';
+import originalAliases from '../data/original-aliases.json' with {type:'json'};
+import historicalAliases from '../data/historical-aliases.json' with {type:'json'};
+import stars from '../data/star-aliases.json' with {type:'json'};
 import historicalReadings from '../data/player-readings-ko.json' with {type:'json'};
 import { attrNames, cities, modeName, phaseName, screens, tacticLabels, versionName } from './ko.js';
 
@@ -16,14 +20,9 @@ function term(key, ko, en) {
 function group(korean, english) {
   for (const [key, ko] of Object.entries(korean)) term(key, ko, english[key]);
 }
-group(cities, {
-  ATL:'Atlanta', BOS:'Boston', BKN:'Brooklyn', CHA:'Charlotte', CHI:'Chicago', CLE:'Cleveland',
-  DAL:'Dallas', DEN:'Denver', DET:'Detroit', GSW:'Golden State', HOU:'Houston', IND:'Indiana',
-  LAC:'Los Angeles C', LAL:'Los Angeles L', MEM:'Memphis', MIA:'Miami', MIL:'Milwaukee',
-  MIN:'Minnesota', NOP:'New Orleans', NYK:'New York', OKC:'Oklahoma City', ORL:'Orlando',
-  PHI:'Philadelphia', PHX:'Phoenix', POR:'Portland', SAC:'Sacramento', SAS:'San Antonio',
-  TOR:'Toronto', UTA:'Utah', WAS:'Washington'
-});
+for(const [code,{ko,en,oldKo,oldEn}] of Object.entries(clubAliases)){
+  for(const spelling of [code,oldKo,oldEn])term(spelling,ko,en);
+}
 group(modeName,{career:'Career Mode',legendary:'Legendary Season'});
 group(phaseName,{regular:'Regular season',playoffs:'Playoffs',offseason:'Offseason',tower:'Legendary Tower',ended:'Finished'});
 group(screens,{home:'Coach’s office',match:'Match',roster:'Roster',gacha:'Recruitment',tactics:'Tactics',training:'Training',club:'Club',records:'Records',achievements:'Achievements'});
@@ -254,34 +253,29 @@ for (const [family,romanFamily] of Object.entries(koreanSurnames)) {
 // spellings to the same permanent slot as the newly authored public name.
 const legacyGiven=Object.entries(firstNames),legacyFamily=Object.entries(surnames);
 const searchNames=new Map();
+const searchSpelling=s=>s.normalize('NFKD').replace(/\p{M}/gu,'').normalize('NFC').replaceAll('’',"'").replaceAll('ł','l').replaceAll('Ł','L').replaceAll('ø','o').replaceAll('đ','d').toLowerCase();
+// Save fields use the original English key. Older Korean logs occasionally
+// have namesakes. Keep the first match for display, index both for search.
+function displayPair([en,ko],...former){
+  const all=new Set([en,ko,...former]);
+  const labels=searchSpelling([...all].join(' '));
+  for(const spelling of all){
+    if(spelling===former[0] || !generatedNames.en.has(spelling))generatedNames.en.set(spelling,en);
+    if(spelling===former[0] || !generatedNames.ko.has(spelling))generatedNames.ko.set(spelling,ko);
+    const old=searchNames.get(spelling);
+    searchNames.set(spelling,old?old+' '+labels:labels);
+  }
+}
 for (const [teamIndex,team] of teams.entries()){
   for(const [slot,{en,ko}] of clubNames[team].entries()){
     const index=teamIndex*15+slot;
     const [given,koGiven]=legacyGiven[index%legacyGiven.length];
     const [family,koFamily]=legacyFamily[Math.floor(index/legacyGiven.length)];
-    const oldEn=given+' '+family,oldKo=koGiven+' '+koFamily;
-    registerName(ko,en);
-    for(const oldName of [oldEn,oldKo]){
-      generatedNames.en.set(oldName,en);
-      generatedNames.ko.set(oldName,ko);
-    }
-    const searchable=[en,ko,oldEn,oldKo].join(' ').toLowerCase();
-    for(const spelling of [en,ko,oldEn,oldKo])searchNames.set(spelling,searchable);
+    displayPair(originalAliases[en]??[en,ko],en,ko,given+' '+family,koGiven+' '+koFamily);
   }
 }
-
-// Keep the stored source spelling as the lookup key, including archive variants.
-// Search accepts plain Latin letters even when a player's name has diacritics.
-const searchSpelling=s=>s.normalize('NFKD').replace(/\p{M}/gu,'').normalize('NFC').replaceAll('’',"'").replaceAll('ł','l').replaceAll('Ł','L').replaceAll('ø','o').replaceAll('đ','d').toLowerCase();
-for(const [canonical,ko] of Object.entries(historicalReadings)){
-  const en=canonical.replaceAll('ё','e');
-  generatedNames.ko.set(canonical,ko);
-  generatedNames.ko.set(en,ko);
-  if(en!==canonical)generatedNames.en.set(canonical,en);
-  // Render from canonical save fields. Retain authored spellings when the
-  // Korean name is shared by a fictional player or two real namesakes.
-  if(!generatedNames.en.has(ko))generatedNames.en.set(ko,en);
-  searchNames.set(canonical,searchSpelling(en+' '+ko));
+for(const [canonical,reading] of Object.entries(historicalReadings)){
+  displayPair(stars[canonical]??historicalAliases[canonical],canonical,reading,canonical.replaceAll('ё','e'));
 }
 
 export function playerNameMatches(name,query){
@@ -354,25 +348,44 @@ export function translateGame(text,lang='ko') {
 // Restrict this pass to display names, never to arbitrary Korean prose or identifier fragments.
 const embeddedNames = {ko:new Map(generatedNames.ko), en:new Map(generatedNames.en)};
 for(const code of Object.keys(cities)){
-  const ko=cities[code],en=dictionaries.en.get(code);
-  embeddedNames.en.set(ko,en);embeddedNames.en.set(code,en);
-  embeddedNames.ko.set(en,ko);embeddedNames.ko.set(code,ko);
+  const {ko,en,oldKo,oldEn}=clubAliases[code];
+  for(const key of [code,ko,en,oldKo,oldEn]){
+    embeddedNames.ko.set(key,ko);
+    embeddedNames.en.set(key,en);
+  }
 }
 for(const pos of ['PG','SG','SF','PF','C']){
   embeddedNames.en.set('임시 '+pos,'Reserve '+pos);
   embeddedNames.ko.set('Reserve '+pos,'임시 '+pos);
 }
-function namesMatcher(entries,lang){
-  const literal=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
-  const names=[...entries.keys()].sort((a,b)=>b.length-a.length).map(literal);
-  // The prefix is captured instead of using lookbehind for older WebKit clients.
-  const particle=lang==='ko'?'|(?:은|는|이|가|을|를|의|에게|와|과|로|으로|에서)(?=$|[^\\p{L}\\p{N}_-])':'';
-  return new RegExp('(^|[^\\p{L}\\p{N}_-])('+names.join('|')+')(?=$|[^\\p{L}\\p{N}_-]'+particle+')','gu');
+// Match the longest full name at word boundaries without compiling a
+// multi-megabyte alternation on every mobile startup.
+const starters=new Map();
+for(const name of new Set([...embeddedNames.ko.keys(),...embeddedNames.en.keys()])){
+  const head=name.split(' ')[0];
+  if(!starters.has(head))starters.set(head,[]);
+  starters.get(head).push(name);
 }
-const embeddedPatterns={ko:namesMatcher(embeddedNames.ko,'ko'),en:namesMatcher(embeddedNames.en,'en')};
-
-/** Localize known player and city names inside already-formatted captions and announcements. */
+for(const group of starters.values())group.sort((a,b)=>b.length-a.length);
+const boundary=/[\p{L}\p{N}_-]/u;
+const particle=/^(?:은|는|이|가|을|를|의|에게|와|과|로|으로|에서|전|와의|과의)(?![\p{L}\p{N}_-])/u;
 export function translateNamesInText(text,lang='ko'){
-  if(typeof text!=='string'||!Object.hasOwn(embeddedPatterns,lang))return text;
-  return text.replace(embeddedPatterns[lang],(_,prefix,name)=>prefix+embeddedNames[lang].get(name));
+  if(typeof text!=='string'||!Object.hasOwn(embeddedNames,lang))return text;
+  let from=0,out='';
+  for(const m of text.matchAll(/[\p{L}\p{M}\p{N}_'.-]+/gu)){
+    const i=m.index;
+    if(i<from || (i && boundary.test(text[i-1])))continue;
+    const first=m[0].replace(/[.']+$/,'');
+    const pool=starters.get(m[0])??starters.get(first)??starters.get(first.replace(/(?:은|는|이|가|을|를|의|에게|와|과|으로|로|에서|전|와의|과의)$/u,''));
+    if(!pool)continue;
+    for(const name of pool){
+      if(!text.startsWith(name,i))continue;
+      const end=i+name.length;
+      if(end<text.length && boundary.test(text[end]) && !particle.test(text.slice(end)))continue;
+      out+=text.slice(from,i)+(embeddedNames[lang].get(name)??name);
+      from=end;
+      break;
+    }
+  }
+  return from?out+text.slice(from):text;
 }

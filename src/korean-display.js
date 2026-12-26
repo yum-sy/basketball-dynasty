@@ -5,8 +5,8 @@ import { cities, tacticLabels } from "./ko.js";
 const terms = {
   ...koMessages, ...cities, ...tacticLabels,
   // The public league distinguishes its two Los Angeles clubs by letter.
-  "로스앤젤레스 C":"로스앤젤레스 씨팀", "로스앤젤레스 L":"로스앤젤레스 엘팀",
-  LAC:"로스앤젤레스 씨팀", LAL:"로스앤젤레스 엘팀",
+  "로스앤젤레스 C":cities.LAC, "로스앤젤레스 L":cities.LAL,
+  LAC:cities.LAC, LAL:cities.LAL,
   "선수 효율 지수 (PER)":"선수 효율 지수", "트루 슈팅 (TS%)":"실질 슈팅 효율",
   "사용률 (USG%)":"공격 점유율", "농구 IQ":"경기 이해도", "전체 OVR":"종합 능력치",
   OVR:"종합 능력치", MVP:"최우수선수", PER:"선수 효율 지수", "TS%":"실질 슈팅 효율",

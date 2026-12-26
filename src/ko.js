@@ -1,3 +1,4 @@
+import {clubAliases} from '../data/club-aliases.js';
 // Korean display terms. Engine IDs stay stable across translations.
 export const modeName = { career: "커리어 모드", legendary: "레전더리 시즌" };
 export const phaseName = {
@@ -24,38 +25,7 @@ export const screens = {
   records: "기록",
   achievements: "업적",
 };
-export const cities = {
-  ATL: "애틀랜타",
-  BOS: "보스턴",
-  BKN: "브루클린",
-  CHA: "샬럿",
-  CHI: "시카고",
-  CLE: "클리블랜드",
-  DAL: "댈러스",
-  DEN: "덴버",
-  DET: "디트로이트",
-  GSW: "골든스테이트",
-  HOU: "휴스턴",
-  IND: "인디애나",
-  LAC: "로스앤젤레스 C",
-  LAL: "로스앤젤레스 L",
-  MEM: "멤피스",
-  MIA: "마이애미",
-  MIL: "밀워키",
-  MIN: "미네소타",
-  NOP: "뉴올리언스",
-  NYK: "뉴욕",
-  OKC: "오클라호마시티",
-  ORL: "올랜도",
-  PHI: "필라델피아",
-  PHX: "피닉스",
-  POR: "포틀랜드",
-  SAC: "새크라멘토",
-  SAS: "샌안토니오",
-  TOR: "토론토",
-  UTA: "유타",
-  WAS: "워싱턴",
-};
+export const cities = Object.fromEntries(Object.entries(clubAliases).map(([code, club]) => [code, club.ko]));
 export const attrNames = {
   insideScoring: "골밑 득점",
   midrange: "중거리",

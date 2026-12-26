@@ -707,13 +707,19 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
   // apparent height even when the sideline and the elbow are far apart.
   const baseLens=live?Math.min(broadcastZoom,Math.max(1,width/292)):broadcastZoom;
   const lens=wide?1:options.lensMode==='zoom'?baseLens*1.17:baseLens;
-  const zoom=lens+(!wide && options.replay && !reduced ? .16*smooth((progress-.36)/.42) : 0);
-  const shotWidth=width/zoom,shotHeight=height/zoom;
+  const requestedZoom=lens+(!wide && options.replay && !reduced ? .16*smooth((progress-.36)/.42) : 0);
   const previous = match?.events?.at(-2);
   // A few still poses keep the ball and the clock in sync with reduced motion.
   const pose = reduced ? reducedCourtProgress(event,progress) : progress;
   const frame = event ? courtFrame(event, pose,
     previous?.quarter === event.quarter ? previous : undefined,match?.sides) : demoFrame;
+  // Keep the roll in frame even on the narrowest replay. Ease the lens
+  // before the screen arrives, rather than chasing every hand change.
+  const playTime=event?.court?.andOne?pose/.60:pose;
+  const partner=live && !wide && frame.players.find(p=>p.screenPartner);
+  const pairWeight=partner?smooth((playTime-.19)/.14)*(1-smooth((playTime-(event.shotType?.72:.84))/.15)):0;
+  const zoom=requestedZoom-pairWeight*Math.max(0,requestedZoom-width/238);
+  const shotWidth=width/zoom,shotHeight=height/zoom;
   const side = event?.side === 1 ? 1 : 0;
   const switchedEnds = (event?.quarter ?? match?.quarter) >= 3;
   if(options.sideline?.kind==="timeout"){
@@ -793,6 +799,16 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
     const framed=Math.max(ballPoint[0]-shotWidth+margin,Math.min(ballPoint[0]-margin,camera.x));
     camera.x+=(framed-camera.x)*weight;
   }
+  if(pairWeight){
+    // No rim lock at the expense of the screener or a popping receiver.
+    // Allow an extra shoulder of lead room ahead of the cut.
+    const x=floorPoint(worldX(partner.x),partner.y)[0];
+    const room=Math.min(34,shotWidth-Math.abs(x-ballPoint[0])-21);
+    if(room>0){
+      const framed=Math.max(x+room-shotWidth,Math.min(x-room,camera.x));
+      camera.x+=(framed-camera.x)*pairWeight;
+    }
+  }
   camera.x=Math.max(0,Math.min(arenaWidth-shotWidth,camera.x));
   const offset = Math.round(camera.x);
   const ballHeight = ballPoint[1]-frame.ball.z*200;
@@ -841,16 +857,20 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
   // Trail the guard and cutter only during a called set or a replay. Store
   // court coordinates so the camera pan cannot draw a fake route.
   const called=event?.court?.instruction || event?.court?.playCall || event?.court?.schemeChange;
-  if(live && !reduced && options.routes!=="off" && (options.routes==="all" || (options.replay && options.routes==null) || called)
-      && progress>.22 && progress<.71 && frame.phase!=="freeThrow"){
+  const showRoutes=live && !reduced && options.routes!=="off" &&
+    (options.routes==="all" || (options.replay && options.routes==null) || called) &&
+    playTime>.22 && playTime<.71 && (event?.type!=="free" || event.court?.andOne);
+  if(showRoutes){
     if(camera.routeEvent!==event || progress<camera.routePhase){
       camera.routeEvent=event;camera.route=[];camera.routePhase=0;
     }
     if(progress-camera.routePhase>.013){
-      const guarding=side===1 && called;
-      const paths=frame.players.filter(p=>guarding?
-        p.side===0 && (p.role==="defender"||p.pose==="anchor"||p.pose==="press"):
-        p.side===side && (p.role==="shooter" || p.role==="passer" || p.pose==="screen"));
+      // Amber is always the attack, teal the actual defensive response.
+      // At most one helper and the two principals. Never predict a pass.
+      const helper=frame.players.find(p=>p.side!==side && p.responding);
+      const paths=frame.players.filter(p=>p.side===side?
+        p.role==="shooter" || p.role==="passer" || p===partner || p.pose==="screen":
+        p===helper || (!helper && p.role==="defender" && (called || partner)));
       camera.route.push({progress,paths});
       camera.routePhase=progress;
     }
@@ -858,13 +878,15 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
     for(let i=1;i<camera.route.length;i++){
       const step=camera.route[i];
       for(const p of step.paths){
-        const previous=camera.route[i-1].paths.find(q=>q.id===p.id);
+        const previous=camera.route[i-1].paths.find(q=>q.id===p.id && q.side===p.side);
         if(!previous)continue;
         const a=floorPoint(worldX(previous.x),previous.y),b=floorPoint(worldX(p.x),p.y);
-        if(Math.hypot(a[0]-b[0],a[1]-b[1])>40)continue;
-        c.globalAlpha=.85*(i/camera.route.length);
-        line(c,...a,...b,"#243c42",3);
-        line(c,...a,...b,p.side!==side||p.role==="passer"?"#91fff4":"#ffec86",1);
+        const length=Math.hypot(a[0]-b[0],a[1]-b[1]);
+        if(length<.45 || length>40)continue;
+        c.globalAlpha=.88*(i/camera.route.length);
+        line(c,a[0]-1,a[1]-1,b[0]-1,b[1]-1,"#243c42",3);
+        c.globalAlpha=Math.sqrt(c.globalAlpha);
+        line(c,...a,...b,p.side!==side?"#91fff4":"#ffdf68",1);
       }
     }
     c.globalAlpha=1;
@@ -916,14 +938,14 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
     if (carrier(p) || p===secured) {
       ellipse(c,x,y+1,10,3,"#443128",true);
       ellipse(c,x,y+1,9,3,"#ffdf6d",true);
-    } else if(p.pose==="contest" || p.pose==="boxOut"){
+    } else if(p.pose==="contest" || p.pose==="boxOut" || (showRoutes && p.responding)){
       line(c,x-7,y+2,x+7,y+2,"#204156",3);
       line(c,x-6,y+2,x+6,y+2,"#b2fff2",1);
     } else if(p.pose==="screen"){
       line(c,x-8,y+1,x-5,y+3,"#28443e",4);
       line(c,x+5,y+3,x+8,y+1,"#28443e",4);
-      line(c,x-8,y+1,x-5,y+3,"#d4eddf",2);
-      line(c,x+5,y+3,x+8,y+1,"#d4eddf",2);
+      line(c,x-8,y+1,x-5,y+3,showRoutes?"#ffdf68":"#d4eddf",2);
+      line(c,x+5,y+3,x+8,y+1,showRoutes?"#ffdf68":"#d4eddf",2);
     }
     const move=p.move;
     const id=p.side+":"+p.id;
@@ -1012,7 +1034,8 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
       if(px<offset||px>offset+shotWidth)continue;
       const word=options.playerName(player.name);
       const w=Math.min(shotWidth*.33,Math.ceil(c.measureText(word).width)+7),hh=font+4;
-      const x=Math.round(Math.max(offset+w/2,Math.min(offset+shotWidth-w/2,px)));
+      const confine=x=>Math.round(Math.max(offset+w/2,Math.min(offset+shotWidth-w/2,x)));
+      let x=confine(px);
       const below=Math.round(py+5);
       const above=Math.round(py-(reduced?0:p.lift??0)-sizeOf(p,1)*39-hh-4);
       const clear=y=>y>=top+1 && y+hh<top+shotHeight &&
@@ -1022,8 +1045,15 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
       let y=(preferTop?[above,below]:[below,above]).find(clear);
       if(y==null){
         if(!key(p))continue;
-        // Keep the active name readable even under a double team.
-        y=Math.round(top+3);
+        // A label in the grandstand looks like a different player. Shift
+        // locally within the nameplate width, or let the ring carry the read.
+        const gap=Math.max(0,w/2-4);
+        for(const sign of [px<offset+shotWidth/2?1:-1,px<offset+shotWidth/2?-1:1]){
+          x=confine(px+sign*gap);
+          y=(preferTop?[above,below]:[below,above]).find(clear);
+          if(y!=null)break;
+        }
+        if(y==null)continue;
       }
       if(key(p)){
         camera.nameEvent=event;

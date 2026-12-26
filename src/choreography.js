@@ -157,14 +157,86 @@ function offensePoint(play,i,shooter,shot,free,t,handler,screener) {
   const advance = blend(start,base,interval(t,sprint && trailing ? .10 : 0,sprint ? trailing ? .51 : .27 : .42));
   return blend(advance,cut,interval(t,.32,.68));
 }
+// The recorded defender must still be the one contesting the shot. Assign
+// the two defenders backwards from that outcome, then let them exchange
+// marks at contact. Keep other defenders on their own matchups.
+function coverage({scheme,attack,defense,handler,screener,guard,shooter,t,cover,pick,closeOut}){
+  const helper=(guard+1)%defense.length;
+  const ball=attack[handler],target=attack[shooter];
+  const handoff=interval(t,pick?.51:.36,pick?.65:.54);
+  const tracking=blend(ball,target,handoff);
+  const window=interval(t,.16,.32)*(1-interval(t,.515,.666));
+  const double=scheme==='Double Team';
+  const press=scheme==='Full Court Press';
+  const drop=scheme==='Drop Coverage';
+  const exchange=scheme==='Switch Defense';
+  const on=handler===shooter?guard:helper;
+  const big=on===guard?helper:guard;
+  const point=(i,spot,strength)=>{defense[i]=blend(defense[i],spot,strength);};
+  if(zones[scheme]){
+    // Two high guards and three low anchors, or a three-man fan in front
+    // of two rim protectors. Shift as a unit before the receiver catches.
+    const front=scheme==='3-2 Zone'?3:2;
+    const shift=(tracking[1]-.5)*.27;
+    for(let i=0;i<defense.length;i++){
+      if(closeOut&&i<front)continue;
+      const zone=zones[scheme][i];
+      const upper=i<front;
+      point(i,near(zone,upper?-.025:0,shift*(upper?1:.48)),window);
+      if(t>=.28 && t<.535)cover[i]=upper?'press':'anchor';
+    }
+    return guard;
+  }
+  if(!pick){
+    if(exchange){
+      const partner=handler===shooter?(handler+1)%attack.length:shooter;
+      const cross=interval(t,.30,.49);
+      point(on,near(blend(attack[partner],ball,cross),.042,.04),window);
+      point(big,near(blend(ball,attack[partner],cross),.036,-.07),window);
+      return on;
+    }
+    if(press||double){
+      const lock=press?interval(t,.04,.19)*(1-interval(t,.335,.53)):window;
+      point(on,near(ball,.037,-.055),lock);
+      if(double)point(big,near(ball,-.036,.084),lock);
+      if(lock>.52){
+        cover[on]='press';
+        if(double)cover[big]='press';
+      }
+      return double?big:on;
+    }
+    if(drop){
+      point(big,[.896,.5],window);
+      if(window>.51)cover[big]='anchor';
+    }
+    return drop?big:-1;
+  }
+  const turn=interval(t,.39,.518);
+  const picked=[.739,.451];
+  const trail=near(ball,.043,-.047);
+  const recover=near(attack[screener],.043,.101);
+  if(double){
+    point(on,near(ball,.039,-.06),window);
+    point(big,near(ball,-.037,.092),window);
+    if(window>.51)cover[on]=cover[big]='press';
+  }else if(exchange){
+    point(big,blend(picked,recover,turn),window);
+    point(on,blend([.814,.54],trail,turn),window);
+    if(turn>.3&&window>.45)cover[on]='press';
+  }else{
+    const chase=blend(picked,near(ball,-.031,.071),interval(t,.49,.605));
+    point(on,chase,window);
+    point(big,drop?[.891,.564]:press?[.811,.168]:[.809,.605],window);
+    if(window>.51 && drop)cover[big]='anchor';
+  }
+  return exchange?on:big;
+}
+
 function defensePoint(play,i,guard,shooter,attack,t,free) {
   const mark = attack[i % attack.length], ball = attack[shooter];
   let spot = near(mark,.043,-.028);
   if(zones[play]) spot = blend(zones[play][i],ball,.12);
   if(play === 'Full Court Press') spot = near(mark,.028,-.045);
-  if(play === 'Double Team' && i === (guard+1)%5) spot = near(ball,.018,-.042);
-  if(play === 'Switch Defense') spot = blend(spot,near(attack[(i+1)%attack.length],.03,0),interval(t,.28,.52));
-  if(play === 'Drop Coverage' && i === 4) spot = [.90,.50];
   if(i === guard) spot = blend(spot,near(ball,.042,-.042),interval(t,.50,.73));
   if(free) spot = blend(spot,[[.924,.35],[.924,.65],[.853,.35],[.853,.65],[.64,.52]][i],interval(t,.30,.55));
   const start = [play === 'Full Court Press' ? .34+i*.04 : .58+i*.04,.15+i*.17];
@@ -336,6 +408,22 @@ export function courtFrame(event = {}, progress = 0, previousEvent = null, sides
       attack[i]=vacate(attack[i],attack[shooter],i,t);
     }
   }
+  const pick=play==='Pick and Roll' && !free;
+  if(pick){
+    // The inside shoulder belongs to the screener. Stop the passer at the
+    // opposite elbow rather than leading both attackers down the same lane.
+    if(!action&&!shaped)attack[handlerIndex]=near(attack[handlerIndex],0,-.117*interval(t,.275,.39)*(1-interval(t,.515,.646)));
+    if(passer>=0)attack[passer]=blend(attack[passer],[.781,.266],interval(t,.51,.642));
+    if(!action)attack[screener]=blend(attack[screener],[.839,.625],interval(t,.51,.66));
+    if(!shaped){
+      const lanes=[[.863,.109],[.717,.841],[.926,.863]];
+      let rank=0;
+      for(let i=0;i<home.length;i++){
+        if(i===handlerIndex||i===screener)continue;
+        attack[i]=blend(attack[i],lanes[rank++],interval(t,.14,.338));
+      }
+    }
+  }
   const defense = away.map((_,i)=>defensePoint(event.court?.defense,i,guard,shooter,attack,t,free));
   if (!free && event.court?.closeOut && event.court.defense === '3-2 Zone') {
     // The three perimeter defenders fan out to their own lanes as the set forms.
@@ -451,6 +539,39 @@ export function courtFrame(event = {}, progress = 0, previousEvent = null, sides
       if(relay)point=vacate(point,attack[outletIndex],i,t);
       defense[i]=vacate(point,attack[shooter],i,t);
       order.push(i);
+    }
+  }
+  const scheme=event.court?.defense;
+  const customDefense=rivalPress || (side && ['press','towers'].includes(styled));
+  const response=free||customDefense||!scheme?-1:coverage({
+    scheme,attack,defense,handler:handlerIndex,screener,guard,shooter,t,cover,pick,closeOut:event.court?.closeOut
+  });
+  // Recovery should not mask an active hand after a defensive rotation.
+  if(action && !customDefense && !pick && response!==-1){
+    for(let i=0;i<defense.length;i++){
+      if(passer>=0)defense[i]=vacate(defense[i],attack[passer],i,t);
+      defense[i]=vacate(defense[i],attack[shooter],i,t);
+    }
+  }
+  if(pick){
+    const clearance=interval(t,.21,.34)*(1-interval(t,.54,.65));
+    for(let i=0;i<defense.length;i++){
+      if(i===guard||i===(guard+1)%defense.length||cover[i]==='press'&&customDefense)continue;
+      const point=defense[i];
+      const dy=.1*Math.tanh((point[1]-.5)*14);
+      const nearScreen=1-interval(Math.abs(point[0]-.72),.036,.092);
+      const lane=near(point,.084,dy);
+      defense[i]=blend(point,lane,clearance*nearScreen*(1-interval(Math.abs(point[1]-.36),.15,.32)));
+    }
+  }
+  if(pick && !customDefense){
+    const lock=interval(t,.215,.335)*(1-interval(t,.56,.643));
+    for(let i=0;i<defense.length;i++){
+      // The actual mark can touch the screen but must not obscure the ball.
+      const point=defense[i],ball=attack[handlerIndex];
+      const dx=point[0]-ball[0]+(point[1]-ball[1])*(ball[0]-.5)*.16;
+      const push=(1-interval(Math.abs(dx),.008,.038))*(1-interval(Math.abs(point[1]-ball[1]),.12,.25));
+      defense[i]=near(point,.032*lock*push*Math.tanh((dx+.002)/.012),0);
     }
   }
   const previous = previousEvent && previousEvent.quarter === event.quarter && t < .28 ? endFrame(previousEvent,sides) : null;
@@ -772,7 +893,10 @@ export function courtFrame(event = {}, progress = 0, previousEvent = null, sides
       if(i===guard && grade(profile,'perimeterDefense')>=78)pose='press';
       else if(['PF','C'].includes(profile?.pos)&&grade(profile,'block')>=75)pose='anchor';
     }
-    return {id,side:playerSide,x,y,role,pose,lift,gait,move:finish?(free?'set':move):'',release,gather,
+    return {id,side:playerSide,x,y,role,pose,lift,gait,
+      screenPartner:!group && i===screener && pick,
+      responding:!!group && i===response && t>=.28 && t<=.57,
+      move:finish?(free?'set':move):'',release,gather,
       shooting:finish,land,follow,pass,catch:receive,
       poke:group && i===guard && strip?interval(t,.58,.66)*(1-interval(t,.66,.755)):0,
       swat:pose==='block'?interval(t,.736,.81)*(1-interval(t,.81,.905)):0,

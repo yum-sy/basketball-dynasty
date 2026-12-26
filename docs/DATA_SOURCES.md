@@ -91,3 +91,7 @@ MVP, 명예의 전당, 올스타, 수비 전문가, 주전, 벤치, 고잠재력
 ## 화면 글꼴
 
 한글과 영문에 Galmuri11 보통·굵은 글꼴을 사용한다. [Galmuri 프로젝트](https://github.com/quiple/galmuri/tree/71e1cacf1437a11220307120e63e30bc275312d4)의 WOFF2를 게임에 포함해 오프라인에서도 표시한다. SIL Open Font License 전문은 배포 파일 fonts/OFL.txt에 있다.
+
+## 게임용 표시명
+
+원문과 독음은 식별 및 검색용으로 보존한다. 공개 명부 4,993개 ID 중 서로 다른 영문 원명은 4,947개다. 같은 원명의 여러 ID는 표시명을 공유하되 카드·기록은 분리한다. 원문 표기 5,150개 중 주요 선수 160개는 data/star-aliases.json에서 수작업으로 정하고 나머지는 scripts/player-aliases.js로 data/historical-aliases.json을 생성한다. 기존 창작 선수는 data/original-aliases.json에 수정 대상만 기록하고 구단은 data/club-aliases.js에서 관리한다. 수정 후 node scripts/player-aliases.js 및 npm run check로 중복과 검색을 검증한다. 별칭은 표시용으로 원자료를 익명화하거나 출시 권리를 확보하지 않는다.

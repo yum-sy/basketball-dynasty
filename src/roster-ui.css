@@ -4,7 +4,7 @@
 .rosterTools {margin-top:4px}
 .rosterTools > * {flex:1;min-height:36px;padding:3px 6px;font-size:13px;text-align:center}
 .rosterPlayer {display:inline-flex;align-items:center}
-.rosterIdentity small,.rosterOVR {display:none}
+.rosterIdentity small,.rosterOVR,.rosterIdentity .rosterShort {display:none}
 .rosterPanel .tableWrap {max-height:min(62dvh,620px);overflow:auto;overscroll-behavior:contain}
 .rosterPanel th {position:sticky;top:0;z-index:1}
 .rotationDesk {display:grid;gap:8px}
@@ -55,3 +55,8 @@
 #dialogbody:has(.playerRole)>details{margin:3px 0;padding:0}
 #dialogbody:has(.playerRole)>details>summary{padding:4px 2px;line-height:1.25}
 @media(max-width:470px){.profileBars .inspectRating>summary{grid-template-columns:minmax(70px,1.1fr) minmax(40px,1fr);letter-spacing:-.02em;word-break:keep-all}}
+
+@media(max-width:420px){
+  .rosterIdentity .rosterFull {display:none}
+  .rosterIdentity .rosterShort {display:inline}
+}

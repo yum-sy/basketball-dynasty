@@ -43,7 +43,7 @@ test('original catalog names display in Korean and can be searched by the same c
   for(const p of players.filter(p=>p.identityId.startsWith('orig-'))){
     const before=p.name,ko=translateGame(p.name,'ko');
     assert.match(ko,/^[가-힣]+ [가-힣]+$/);
-    assert.equal(translateGame(ko,'en'),before);
+    assert.equal(translateGame(ko,'en'),translateGame(before,'en'));
     assert.equal(p.name,before);
   }
 });
@@ -53,9 +53,9 @@ test('all public identities have distinct bilingual names and old saves and sear
   assert.equal(en.size,450);
   assert.equal(new Set([...en].map(name=>translateGame(name,'ko'))).size,450);
   for(const old of ['Eli Mercer','일라이 머서']){
-    assert.equal(translateGame(old,'en'),'Tray Yunn');
-    assert.equal(translateGame(old,'ko'),'트레이 연');
-    assert.equal(translateNamesInText('★ '+old+' (PG)','en'),'★ Tray Yunn (PG)');
+    assert.equal(translateGame(old,'en'),'Tray Yunne');
+    assert.equal(translateGame(old,'ko'),'트레이 윤');
+    assert.equal(translateNamesInText('★ '+old+' (PG)','en'),'★ Tray Yunne (PG)');
     assert(playerNameMatches('Tray Yunn',old));
     assert(playerNameMatches(old,'트레이'));
   }
@@ -72,7 +72,7 @@ test('saved match commentary resolves names and basketball actions together',asy
     assert.ok(!hangul.test(en),log);assert.ok(en.startsWith('Kim Do-hyeon · '));assert.ok(en.endsWith(' +2'));
   }
   assert.equal(translateGame('임시 SG · 야투 성공 +3','en'),'Reserve SG · Field goal made +3');
-  assert.equal(translateGame('Eli Mercer · Field goal made +2','ko'),'트레이 연 · 야투 성공 +2');
+  assert.equal(translateGame('Eli Mercer · Field goal made +2','ko'),'트레이 윤 · 야투 성공 +2');
   assert.equal(translateGame('한 경기 40득점','en'),'40 points in one game');
   assert.equal(translateGame('Five Out 25승','en'),'25 wins with Five Out');
   assert.equal(translateGame('시즌 20승','en'),'20 wins in a season');
@@ -80,7 +80,7 @@ test('saved match commentary resolves names and basketball actions together',asy
 
 test('captions localize embedded names and franchises while preserving unknown names and identifiers',()=>{
   assert.equal(translateNamesInText('Selected 김도현 for 보스턴 (소식)','en'),'Selected Kim Do-hyeon for Boston (소식)');
-  assert.equal(translateNamesInText('Kim Do-hyeon / Boston / Eli Mercer','ko'),'김도현 / 보스턴 / 트레이 연');
+  assert.equal(translateNamesInText('Kim Do-hyeon / Boston / Eli Mercer','ko'),'김도현 / 보스턴 / 트레이 윤');
   assert.equal(translateNamesInText('임시 PG, 이준 and 피닉스.','en'),'Reserve PG, Lee Jun and Phoenix.');
   assert.equal(translateNamesInText('[BOS] 박민수 → ATL','en'),'[Boston] Park Min-su → Atlanta');
   assert.equal(translateNamesInText('role_BOS / h-ATL-23 / 홍길동','en'),'role_BOS / h-ATL-23 / 홍길동');
@@ -96,9 +96,9 @@ test('every historic roster identity is readable in both languages, including sa
     assert.match(en,/^[\p{Script=Latin}\p{M}.' -]+$/u,name);
     assert(localize(name+' · 야투 성공 +2','ko').startsWith(ko+' · '),name);
   }
-  assert.equal(localize('Nikola Jokić의 패스','ko'),'니콜라 요키치의 패스');
-  assert.equal(localize('Monte Morris','ko'),'몬테 모리스');
-  assert.equal(localize('Jonas Valančiūnas','ko'),'요나스 발렌슈나스');
+  assert.equal(localize('Nikola Jokić의 패스','ko'),'니콜라 요니치의 패스');
+  assert.equal(localize('Monte Morris','ko'),'몬테 모린');
+  assert.equal(localize('Jonas Valančiūnas','ko'),'요나스 발렌추나스');
   assert(playerNameMatches('Nikola Jokić','jokic'));
   assert(playerNameMatches('Egor Dёmin','예고르'));
 });

@@ -193,3 +193,18 @@
  .in-game main .game-page .live-match .match-controls button{min-height:43px}
  .in-game main .game-page .live-match .match-tactics select{height:38px}
 }
+
+/* Calls are temporary. Keep the permanent settings labelled even at 320px. */
+.in-game main .game-page .live-match .court-instruction[data-side="0"] b{color:#ffce79}
+.in-game main .game-page .live-match .court-instruction[data-side="1"] b{color:#8ce8d4}
+@media(max-width:400px),(orientation:landscape) and (max-height:510px){
+ .in-game main .game-page .live-match .match-tactics label.field{font-size:10px!important;line-height:1.1;color:#c9e2dd}
+ .in-game main .game-page .live-match .match-tactics .field select{padding:0 2px;min-width:0;font-size:clamp(11px,3.4vw,12px);line-height:1.1;gap:1px;white-space:normal;align-items:center;word-break:keep-all}
+ .in-game main .game-page .live-match .match-tactics select::picker-icon{font-size:9px}
+ .in-game main .game-page .live-match .match-tactics{gap:3px}
+ .in-game main .game-page .live-match .call{font-size:12px}
+}
+@media(max-width:360px){
+  .in-game .club-strip h1{font-size:14px;letter-spacing:-.025em}
+  .in-game .club-strip .metric{padding-inline:3px}
+}

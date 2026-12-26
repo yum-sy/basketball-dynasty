@@ -86,7 +86,11 @@ try{
     assert.equal((await names(page)).filter(n=>n==="whistle").length,1);
     await page.evaluate(()=>{window.soundProbe.traces.length=0});
     await act(page,"timeout").click();await act(page,"resumeCourt").waitFor();
-    assert.deepEqual(await names(page),["buzzer"]);
+    // An already running possession now plays out before the huddle.
+    const timeoutAudio=await names(page);
+    assert.equal(timeoutAudio.at(-1),"buzzer");
+    assert.equal(timeoutAudio.filter(n=>n==="buzzer").length,1);
+    assert(!timeoutAudio.includes("whistle"),"A timeout never restarts the match");
     assert(await tail("buzzer")>.5,"timeout modal must preserve the horn tail");
     await act(page,"resumeCourt").click();
     await page.evaluate(()=>{window.soundProbe.traces.length=0});
