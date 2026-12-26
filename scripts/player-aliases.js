@@ -11,6 +11,11 @@ for(const pair of Object.entries(readings))reserve(...pair);
 for(const {en,ko} of Object.values(clubNames).flat())reserve(en,ko,...originals[en]??[]);
 for(const pair of Object.values(stars))reserve(...pair);
 const family=Object.fromEntries(`
+Carrington Carrinton 캐린턴
+Hawes Hawley 홀리
+Perkins Perkens 퍼켄스
+Dieng Dienga 디엥가
+Whiteside Whitside 휘트사이드
 Curry Currin 커린
 Woods Wood 우드
 Kersey Kersell 커셀
@@ -121,7 +126,7 @@ const ends=[
  ['man','men','먼','멘'],['er','en','러','런'],['er','en','터','턴'],
  ['er','en','커','컨'],['er','en','더','던'],['er','en','버','번'],
  ['ey','in','리','린'],['ley','len','리','런'],['ly','lin','리','린'],
- ['ski','sky','스키','스카이'],['vic','vin','비치','빈'],
+ ['vic','vin','비치','빈'],
  ['ić','in','이치','인'],['ian','in','이언','인'],['ett','en','넷','넌'],
  ['ers','en','러스','런'],['is','in','리스','린'],['ey','en','니','넌'],
  ['ard','art','드','트'],['ert','erd','트','드'],
@@ -154,6 +159,38 @@ function* variants(en,ko){
     yield [b+en.slice(a.length),String.fromCharCode(ko.charCodeAt(0)+588*(initials.indexOf(d)-onset))+ko.slice(1)];
 }
 const special={
+    'Alfredrick Hughes':['Alfredrick Hewes','앨프레드릭 휴스'],
+    'John Abramovic':['John Abramov','존 아브라모프'],
+    'Mouhamed Sene':['Mouhamed Zene','무하메드 젠'],
+    'Olivier Sarr':['Olivier Sarn','올리비에 사른'],
+    'Tom Piotrowski':['Tom Piotrovski','톰 피오트롭스키'],
+    'Brandin Podziemski':['Brandin Podzinski','브랜딘 포진스키'],
+    'Frank Brickowski':['Frank Brikovski','프랭크 브리코프스키'],
+    'Mike Gminski':['Mike Gominski','마이크 고민스키'],
+    'Jim Rowinski':['Jim Rowenski','짐 로웬스키'],
+    'Rubén Wolkowyski':['Rubén Wolkovski','루벤 볼코프스키'],
+    'Eric Piatkowski':['Eric Piatovski','에릭 피아토프스키'],
+    'Ray Radziszewski':['Ray Radzewski','레이 라제프스키'],
+    'Tony Delk':['Tony Delker','토니 델커'],
+    'Yaroslav Korolev':['Yaroslav Gorolev','야로슬라프 고롤레프'],
+    'Logan Vander Velden':['Logan Vander Veldt','로건 밴더 벨트'],
+    'Lamond Murray':['Lamond Murrin','라몬드 머린'],
+    'Gorgui Dieng':['Gorgui Dienga','고르귀 디엥가'],
+    'Michael Carter-Williams':['Michael Carter-Willams','마이클 카터 윌럼스'],
+    'Michael Kidd-Gilchrist':['Michael Kidd-Gilcrest','마이클 키드 길크레스트'],
+    'Yuki Kawamura':['Yuki Kawamori','가와모리 유키'],
+    'Vít Krejčí':['Vít Krejčík','비트 크레이칙'],
+    'Svi Mykhailiuk':['Svi Mykhailin','스비 미하일린'],
+    'Alaa Abdelnaby':['Alaa Abdelnabi','알라 압델나비'],
+    'Aleksej Pokusevski':['Aleksej Pokusevic','알렉세이 포쿠세비치'],
+    'Bill Mlkvy':['Bill Melvin','빌 멜빈'],
+    'Kelenna Azubuike':['Kelenna Azubike','켈레나 아주비케'],
+    'Udoka Azubuike':['Udoka Azubike','우도카 아주비케'],
+    'Michael Olowokandi':['Michael Olowokande','마이클 올로워칸데'],
+    'Peja Stojaković':['Peja Stojakov','페자 스토야코프'],
+    'Rastko Cvetković':['Rastko Cvetkov','라스트코 츠베트코프'],
+    'Ryan Arcidiacono':['Ryan Arcidiaconi','라이언 아치디아코니'],
+    'Slavko Vraneš':['Slavko Vranek','슬라브코 브라네크'],
     'Chink Crossin':['Chick Crossen','칙 크로센'],'Yao Ming':['Yao Min','야오민'],
     'Yi Jianlian':['Yi Jianlin','이젠린'],'Sun Yue':['Sun Yun','쑨윈'],'Yang Hansen':['Yang Hansong','양한쑹']
   };

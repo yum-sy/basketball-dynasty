@@ -20,7 +20,7 @@ export function playCaption(event,localize,t){
   return localize(event.text);
 }
 
-const suffix=/^(?:jr|sr|ii|iii|iv|v|주니어|시니어|[2-5]세)\.?$/i;
+const suffix=/^(?:jr|sr|ii|iii|iv|v|주니어|시니어|[이삼사오2-5]세)\.?$/i;
 function parts(name){
   const words=name.trim().split(/\s+/);
   if(words.length>1 && suffix.test(words.at(-1)))words.pop();
@@ -29,28 +29,36 @@ function parts(name){
 export function surname(name){
   return parts(name).at(-1);
 }
+// Keep one-syllable surnames attached to a readable given name. Very long
+// families use a given name instead of squeezing glyphs into the court tag.
+function tag(words){
+  const last=words.at(-1);
+  if(words.length===1)return last;
+  if(/^[가-힣]$/.test(last))return words[0].length>4?words[0]:words[0]+' '+last;
+  if(last.length>(/[가-힣]/.test(last)?5:10) && words[0].length>=2)return words[0];
+  return last;
+}
 export function courtNames(sides,localize){
   const names=new Map(), counts=new Map();
   for(const side of sides??[])for(const player of side){
-    const name=localize(player.name);
-    const key=surname(name);
-    names.set(player.name,name);
+    const words=parts(localize(player.name));
+    const key=tag(words);
+    names.set(player.name,words);
     counts.set(key,(counts.get(key)??0)+1);
   }
   const labels=new Map(), used=new Set();
-  for(const [id,name] of names){
-    const words=parts(name);
-    const last=words.at(-1);
-    let label=last;
-    if(counts.get(last)>1 && words.length>1){
-      const first=words[0];
-      label=/^[A-Za-z]/.test(first)?first[0]+'. '+last:first+' '+last;
-      if(used.has(label))label=name;
+  for(const [id,words] of names){
+    const key=tag(words);
+    let label=key;
+    if(counts.get(key)>1 && words.length>1){
+      const first=words[0], last=words.at(-1);
+      label=/^\p{Script=Latin}/u.test(first)?first[0]+'. '+last:first+' '+last;
     }
+    if(used.has(label))label=localize(id);
     labels.set(id,label);
     used.add(label);
   }
-  return name=>labels.get(name)??surname(localize(name));
+  return name=>labels.get(name)??tag(parts(localize(name)));
 }
 
 // Describe the scheme that was actually on the floor. These are opposing

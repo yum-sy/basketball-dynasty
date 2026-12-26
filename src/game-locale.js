@@ -4,6 +4,7 @@ import {clubNames} from '../data/original-names.js';
 import {clubAliases} from '../data/club-aliases.js';
 import originalAliases from '../data/original-aliases.json' with {type:'json'};
 import historicalAliases from '../data/historical-aliases.json' with {type:'json'};
+import previousAliases from '../data/previous-player-aliases.json' with {type:'json'};
 import stars from '../data/star-aliases.json' with {type:'json'};
 import historicalReadings from '../data/player-readings-ko.json' with {type:'json'};
 import { attrNames, cities, modeName, phaseName, screens, tacticLabels, versionName } from './ko.js';
@@ -271,11 +272,11 @@ for (const [teamIndex,team] of teams.entries()){
     const index=teamIndex*15+slot;
     const [given,koGiven]=legacyGiven[index%legacyGiven.length];
     const [family,koFamily]=legacyFamily[Math.floor(index/legacyGiven.length)];
-    displayPair(originalAliases[en]??[en,ko],en,ko,given+' '+family,koGiven+' '+koFamily);
+    displayPair(originalAliases[en]??[en,ko],en,ko,given+' '+family,koGiven+' '+koFamily,...previousAliases[en]??[]);
   }
 }
 for(const [canonical,reading] of Object.entries(historicalReadings)){
-  displayPair(stars[canonical]??historicalAliases[canonical],canonical,reading,canonical.replaceAll('ё','e'));
+  displayPair(stars[canonical]??historicalAliases[canonical],canonical,reading,canonical.replaceAll('ё','e'),...previousAliases[canonical]??[]);
 }
 
 export function playerNameMatches(name,query){
