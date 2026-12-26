@@ -1,3 +1,5 @@
+import {dynastyCall,settleDynasty,answerTo} from './dynasty.js';
+import {vintageVariant} from './tower-style.js';
 import {identityPlay} from './identity-play.js';
 import {shotFit} from './lineup-fit.js';
 import {seasonMinutes} from './opponent-load.js';
@@ -169,6 +171,10 @@ export function openMatch(s, opponents) {
     ...(depth > 0 ? {preparation} : {}),
     ...(s.rotationStrategy?{rotationStrategy:s.rotationStrategy}:{}),
     tacticalSpacing:true,
+    ...(s.phase==='tower' && s.mode==='legendary' && (s.floor>=10 || s.towerDraw?.kind==='ambush') && s.aiTactics.rivalStyle?
+      {bossTier:s.floor,rivalYear:s.opponentYear}:{}),
+    ...(s.phase==='tower' && s.aiTactics.rivalStyle?{rivalStyle:s.aiTactics.rivalStyle,rivalVariant:vintageVariant(s.opponent,s.opponentYear)??null}:{}),
+    ...(s.mode==='legendary' && s.identity?{playedIdentity:{...s.identity}}:{}),
     possessions: [0, 0],
     quarter: 1,
     clock: rules.quarter,
@@ -191,6 +197,12 @@ export function openMatch(s, opponents) {
     opponent: s.opponent,
     phase: s.phase,
   };
+}
+// Run the exact same preparation and assignment used at tipoff on a copy.
+// A prepared opponent may promote reserves after scouting our scheme.
+export function openingOpponents(s,roster,plan){
+  const match=openMatch({...s,aiTactics:plan},roster);
+  return rotation(match,1).map(id=>match.sides[1].find(p=>p.id===id));
 }
 // A short bench spell is a match decision, never a permanent minutes edit.
 export function canRest(m,id){
@@ -255,6 +267,15 @@ function skill(p, key) {
   );
 }
 const tendency = (player, key, neutral = 0.5) => (player.tendencies?.[key] ?? neutral) - neutral;
+// Vintage teams keep their shot diet on a modern floor. Temper today's generic
+// spacing prior without removing player tendencies or responses to coverage.
+function rivalArc(year,id,outside){
+  if(year<1979)return 0;
+  if(year<1994)return outside*(year<1985?.12:.22);
+  if(year<2004)return outside*(year>=1994 && year<=1996?.57:.50);
+  if(year<2015)return outside*.67;
+  return id==='spread'?outside*.69:id==='split'?outside*.74:outside;
+}
 function scorer(s, list, tactic, focus, style) {
   const weights = list.map(
     (p) =>
@@ -361,7 +382,9 @@ export function possession(s, m) {
   const atk = active[k],
     def = active[d];
   const call = m.playCalls?.[k];
-  const baseTactics = k === 0 ? s.tactics : s.aiTactics;
+  const plan=k===1 && m.bossTier && m.dynasty?.left ? m.dynasty.plan : null;
+  const baseTactics = k === 0 ? s.tactics : plan?dynastyCall(m,s.aiTactics,atk):s.aiTactics;
+  const rivalLead=k?baseTactics.focusId:s.aiTactics.focusId;
   const benchOffense=k===0 && !call && s.benchOffense &&
     atk.filter(player=>!m.starters[0].includes(player.id)).length>=2 ? s.benchOffense : null;
   const offenseOverride=k===0 && (call || benchOffense);
@@ -376,8 +399,16 @@ export function possession(s, m) {
   const schemeChange=m.reviewPlans?.[k] && !call && !benchOffense;
   if(m.reviewPlans)m.reviewPlans[k]=null;
   let instruction = 0;
+  const rival=k===1 && m.rivalStyle;
+  const signature=rival && !plan && m.rivalVariant;
+  const final=m.bossTier===15;
+  const scouted=final && k===0 && m.dynasty?.read>=3 && m.dynasty.observed===tactics.offense;
   const style=s.identity?identityPlay(s,m,active[0],k,scheme):null;
-  const p = scorer(s, atk, tactics.offense, tactics.focusId,style);
+  const selected = scorer(s, atk, plan==='post'?'Isolation':tactics.offense, tactics.focusId,plan && ['iso','post','highLow'].includes(plan)?
+    {crew:atk.filter(x=>x.id===tactics.focusId),usage:plan==='post'?1.4:.92}:style);
+  // Open with a real touch by the designated closer unless help forces a pass.
+  const opening=plan && !m.dynasty.shown && ['iso','post','highLow','cut'].includes(plan);
+  const p = opening && defense!=='Double Team' ? atk.find(x=>x.id===tactics.focusId)??selected : selected;
   const styleShot=style && (!style.crew || style.crew.includes(p)) ? style.accuracy??0 : 0;
   const guard =
     (d===1 && s.aiTactics.primaryThreat?scoutedGuard(def,atk,atk.indexOf(p),s.aiTactics.primaryThreat):
@@ -392,7 +423,7 @@ export function possession(s, m) {
       pace.min,
       Math.round(
         (tactics.offense === 'Run and Gun' ? pace.fast : pace.normal) +
-          (style?.time??0) + random(s) * pace.spread -
+          (signature==='early'?-1.1:!plan && rival==='showtime'?1.8:0) + (style?.time??0) + random(s) * pace.spread -
           (tactics.tempo ?? 0) * pace.tempo -
           tendency(p, 'transition') * pace.transition,
       ),
@@ -460,7 +491,8 @@ export function possession(s, m) {
     }
   } else {
     const spacing = atk.reduce((sum, x) => sum + skill(x, 'threePoint'), 0) / 5;
-    const postPlay=tactics.offense==='Post Up';
+    const lowTriangle=!plan && rival==='triangle' && m.rivalVariant==='low' && p.id===tactics.focusId;
+    const postPlay=(tactics.offense==='Post Up' && plan!=='post')||lowTriangle;
     // Preserve the career shot table and RNG order for in-progress season saves.
     const post=postPlay && s.mode==='legendary'?postEntry(atk,p,guard,defense,m.last,k,m.quarter):null;
     const classicPost=postPlay && s.mode!=='legendary';
@@ -471,7 +503,7 @@ export function possession(s, m) {
     const outside = clamp(
       selection.three + (style?.outside??0) + (spacingRules?zone:0) +
         tendency(p, 'threePoint', selection.shooterNeutral) * selection.preference +
-        (tactics.offense === 'Five Out' ? selection.fiveOut : 0) +
+        (tactics.offense === 'Five Out' ? selection.fiveOut : signature==='stepback' ? .19 : 0) +
         (classicPost ? -selection.post : post?.outside??0) +
         (spacing - selection.spacingNeutral) * selection.spacing +
         outsidePlan * selection.outside + trialShotPreference(m,k,p.id) -
@@ -479,15 +511,19 @@ export function possession(s, m) {
       selection.threeMin,
       selection.threeMax,
     );
-    const three = !post?.putback && random(s) < outside;
+    // Style alters the shots attempted, never the outcome of the shot.
+    const rimBias=signature==='snake'?-.36:signature==='stepback'?.31:signature==='tandem'?.15:0;
+    const arc=rival ? rivalArc(m.rivalYear??s.opponentYear,rival,outside) : outside;
+    const three = !post?.putback && random(s) < (plan==='post' && p.id===tactics.focusId ? 0 : plan==='iso' ? arc*.4 : arc);
     const rim =
       !three &&
       random(s) <
         (tactics.offense === 'Pick and Roll' ? selection.roll : selection.rim) +
           tendency(p, 'driving') * selection.drive + (style?.rimChance??0) + (post?.rim??0) +
-          backCut + (insidePrep ? .22 : 0) +
+          (plan==='cut'?.29:plan==='iso'?.17:plan==='highLow'?.17:plan?0:rival==='drive'||rival==='showtime'?.09:rival==='triangle' && !lowTriangle?-.13:0) +
+          backCut + rimBias + (insidePrep ? .22 : 0) +
           (spacingRules ? (motion && skill(p,'offBallMovement') >= 75 ? .09 : 0) + (rush ? .05 : 0) - zone : 0);
-    shotType = three
+    shotType = plan==='post' && !three && p.id===tactics.focusId ? 'post' : three
       ? 'threePoint'
       : !rim
         ? 'midrange'
@@ -599,7 +635,13 @@ export function possession(s, m) {
         atk.filter(x=>x!==p && skill(x,'threePoint')>=75).length>=2 ?
         clamp((skill(p,'offBallMovement')+offSkill-135)/40,0,1)*
         (hardCloseout ? .05 : .022):0;
+      const mismatch=plan==='post' && p.id===tactics.focusId && !three ? .044 :
+        plan==='highLow' && rim ? .052 : 0;
+      // A switch takes away the backdoor lane but still leaves perimeter shots live.
+      const laneDenied=final && plan==='cut' && defense===answerTo(plan) && !three;
+      const planEdge=plan && defense!==answerTo(plan) ? (final ? .064+mismatch : .031) : 0;
       const chance = clamp(
+        (scouted?-.032:0) + planEdge - (laneDenied ? .06 : 0) +
         relocation + rules.shots[shotType] -
           (three ? accuracy.contestThree : rim ? accuracy.contestRim : accuracy.contestMid) +
           (offSkill - 65) * accuracy.shooter -
@@ -640,10 +682,13 @@ export function possession(s, m) {
         if (!post?.putback &&
           random(s) <
           (tactics.offense === 'Isolation' ? assists.isolation : assists.base) +
+            (plan==='cut'||plan==='highLow'?.15:plan?0:rival==='split'?.10:rival==='swing'?.025:rival==='drive'?-.04:0) +
             (passing - 65) * assists.skill + (style?.assist??0) +
             tendency(p, 'passing') * assists.preference + (post?.setup??0)
         ) {
-          const creator=style?.creatorId;
+          // Use a real, active initiator for the two-man game or high-post feed.
+          const creator=signature==='tandem'?atk.find(x=>x.identityId==='h-stockjo01')?.id:
+            ['relay','snake'].includes(signature) && atk.some(x=>x.id===rivalLead)?rivalLead:style?.creatorId;
           assistId = creator && creator!==p.id && random(s)<.62 ? creator : post?.passer?.id ?? choose(
             s,
             atk.filter((x) => x !== p),
@@ -728,6 +773,10 @@ export function possession(s, m) {
   m.periods.at(-1)[k] += point;
   for (let i = 0; i < 2; i++)
     for (const id of m.active[i]) m.box[i][id].plusMinus += i === k ? point : -point;
+  // Freeze roles now. A replay must not borrow a later lineup or evolution.
+  const identity=m.playedIdentity && style && !(style.accuracy<0) ? m.playedIdentity : null;
+  const crew=identity?.id==='bench'?active[0].filter(player=>!m.starters[0].includes(player.id)):
+    (identity?.id==='towers'||identity?.branch==='stretch')?active[0].filter(player=>player.pos==='PF'||player.pos==='C'):null;
   m.last = {
     quarter: m.quarter,
     clock: m.clock,
@@ -737,6 +786,17 @@ export function possession(s, m) {
       ...(fit ? {fit:fit.key} : {}),
       ...(m.instructions?.[k]?{pendingBoost:m.instructions[k]}:{}),
       ...(call ? {playCall:call} : {}),
+      ...(m.rivalStyle ? {rivalStyle:m.rivalStyle}:{}),
+      ...(scouted?{rivalRead:true}:{}),
+      ...(plan?{rivalPlan:plan,...(m.dynasty.left===m.dynasty.duration && !m.dynasty.shown?
+        {rivalSwitch:true,stalled:m.dynasty.stalled}:{})}:{}),
+      ...(m.rivalVariant ? {rivalVariant:m.rivalVariant}:{}),
+      ...(m.rivalStyle && m.active[1].includes(rivalLead)?{rivalLead}:{}),
+      ...(identity ? {styleActive:true,styleId:identity.id}:{}),
+      ...(identity?.level===2 && identity.branch ? {styleBranch:identity.branch}:{}),
+      ...(crew ? {styleCrew:crew.map(player=>player.id)}:{}),
+      ...(identity?.branch==='spark' && style.crew?.length ? {styleSpark:style.crew[0].id}:{}),
+      ...(style?.aceId ? {styleAce:style.aceId}:{}),
       ...(schemeChange ? {schemeChange:true} : {}),
       ...(benchOffense ? {benchOffense} : {}), ...(instruction ? {instruction} : {}),
       ...(tactics!==calledTactics ? {prepFocus:tactics.focusId} : {}),
@@ -760,6 +820,8 @@ export function possession(s, m) {
   markPrepMoment(m,m.last,atk,def,s.tactics.matchups);
   recordTrialShot(m,m.last);
   m.events.push(m.last);
+  if(m.last.court.rivalSwitch)m.dynasty.shown=true;
+  settleDynasty(m,change || m.clock===0);
   if (change || m.clock === 0) m.possessions[k]++;
   m.ball = change ? d : k;
   m.dead = dead;

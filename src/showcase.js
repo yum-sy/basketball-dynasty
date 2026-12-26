@@ -47,12 +47,26 @@ export function playerStyle(p){
   return style;
 }
 export function finishingMove(p,shot,style=playerStyle(p)){
-  if(!style)return '';
+  // Archived possessions without a skill profile still have a recorded shot.
+  if(!style)return ({threePoint:'set',midrange:'set',post:'hook',layup:'scoop',inside:'scoop',dunk:'hammer'})[shot]??'';
   const special=signature(p,shot);
   if(shot==='dunk')return style==='power'||style==='pivot'?'hammer':'wind';
   if(shot==='post')return style==='pivot'?'hook':style==='power'?'hammerUp':special||'fade';
   if(shot==='layup'||shot==='inside')return style==='pivot'||style==='power'?'hammerUp':style==='creator'?'floater':special||'scoop';
   if(shot==='threePoint')return style==='shooter'?'snap':style==='creator'?'pull':special||'set';
-  if(shot==='midrange')return style==='creator'?'pull':style==='pivot'?'hook':special||'set';
+  if(shot==='midrange')return style==='creator'?'pull':special||'set';
   return '';
+}
+
+// Stable form from the actual card. The release and rim clock stay fixed;
+// longer and quicker strokes distribute the same time differently.
+export function shotRhythm(player,move,style=playerStyle(player)){
+  if(!player?.attributes || !['set','snap','pull','fade'].includes(move))return 0;
+  const a=player.attributes;
+  const quick=(a.speed??70)*.32+(a.ballHandling??70)*.22+
+    (a.offBallMovement??70)*.19+(a.threePoint??70)*.27;
+  const bias={creator:.04,shooter:.27,slasher:-.07,power:-.19,pivot:-.28}[style]??0;
+  const build=Math.max(-1,Math.min(1,((player.height??198)-198)/17));
+  const form={snap:.22,pull:-.09,fade:-.44,set:0}[move];
+  return Math.tanh((quick-72)/28+bias+form-build*.21);
 }

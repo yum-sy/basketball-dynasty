@@ -1,0 +1,28 @@
+/* Actual choices stay in the office. A meeting never competes with an
+   event for the same button, and no new blocking modal is needed. */
+.office .panel.careerEvent,.panel.careerEvent{background:#fff4d6;color:#172e39;padding:5px 7px;grid-column:1/-1;border-left:4px solid #ffb759}
+.panel.careerEvent h2,.panel.careerEvent p,.panel.careerEvent summary{color:#142f3a;font-size:14px;margin:0;line-height:1.4}
+.panel.careerEvent details{margin-bottom:2px}
+.panel.careerEvent summary{cursor:pointer;color:#16504a}
+.panel.careerEvent p{margin:2px 0;font-size:13px}
+.eventChoices{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:4px 0 1px}
+.panel.careerEvent .eventChoices button{display:block;min-width:0;height:auto;min-height:43px;padding:4px 5px;background:#214b4f;border:2px solid #0f2c36;line-height:1.25;text-align:left;word-break:keep-all;overflow-wrap:anywhere}
+.panel.careerEvent .eventChoices button.primary{background:#144043;border-color:#a95b21}
+.eventChoices button b,.eventChoices button small{display:block;color:#fff7e6;font-size:13px}
+.eventChoices button b{color:#ffd789;margin-bottom:3px;font-size:14px}
+#dialogbody .promiseTerms,#dialogbody .classImpact{background:#16474a;color:#fff2d5;padding:4px 6px;font-size:13px;line-height:1.3}
+#dialogbody .classDesk{display:flex;flex-direction:column;max-height:calc(100dvh - 126px);gap:3px}
+#dialogbody .classImpact b{display:block;color:#ffda88}
+#dialogbody .classCuts{flex-shrink:0;padding:4px 6px;font-size:13px;line-height:1.35;background:#f6ddc1;color:#71271c;max-height:21dvh;overflow:auto}
+#dialogbody .classCuts span{display:inline-block;margin-right:6px}
+#dialogbody .classScroll{min-height:64px;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+#dialogbody .classScroll ul{margin:0}
+#dialogbody .classDesk .recruitBudget{flex:none}
+#dialogbody .classDesk .recruitBudget strong{font-size:14px}
+#dialogbody .classDesk .classConfirm{position:static;padding:1px 0}
+#dialogbody .classDesk .classConfirm button{min-height:40px;font-size:14px;padding:4px}
+@media(max-height:480px) and (orientation:landscape){
+  #dialogbody .classDesk{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);max-height:none}
+  #dialogbody .classDesk .classScroll{grid-column:2;grid-row:1/6;max-height:calc(100dvh - 115px)}
+  #dialogbody .classCuts{max-height:46px}
+}

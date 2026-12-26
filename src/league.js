@@ -6,7 +6,7 @@ import {availabilityCost,settleOpponent} from './opponent-load.js';
 import {freshHealth,available} from './health.js';
 import {trainingRoom} from './training-caps.js';
 import {attributes,overall,players,teams} from './data.js';
-import {towerCandidates} from './tower.js';
+import {drawTower} from './tower.js';
 import {clamp,positions,random,rules,salaryFor,shuffle} from './rules.js';
 export const east=['ATL','BOS','BKN','CHA','CHI','CLE','DET','IND','MIA','MIL','NYK','ORL','PHI','TOR','WAS'];
 const clubPools=new Map();
@@ -313,12 +313,8 @@ export function setOpponent(s){
         const closest=Math.min(...records.map(distance));
         eligible=stretchPool(s,records.filter(row=>distance(row)===closest));
       }else{
-        const tier=towerCandidates(legendarySeasons,s.floor).filter(row=>teamSet.has(row.team));
-        const different=tier.filter(row=>row.team!==s.opponent);
-        const otherSeason=tier.filter(row=>row.team!==s.opponent||row.year!==s.opponentYear);
-        eligible=different.length?different:otherSeason.length?otherSeason:tier;
-        if(!eligible.length)throw Error('이 단계에 필요한 역사적 플레이오프 결과가 없습니다.');
-
+        const selected=drawTower(s,legendarySeasons);
+        s.opponent=selected.team;s.opponentYear=selected.year;return;
       }
       const candidates=eligible.length?eligible:records;
       const selected=candidates[Math.floor(random(s)*candidates.length)];

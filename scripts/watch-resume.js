@@ -37,6 +37,22 @@ try{
   assert.equal(await board.getAttribute("data-watch-clock"),frozen);
   assert.equal(await board.getAttribute("data-watch-event"),cursor);
   assert.match(await play.innerText(),/관전/);
+  // A paused coach may inspect multiple sheets without resolving a shot.
+  const frozenView=()=>board.evaluate(el=>[el.dataset.watchEvent,el.dataset.watchProgress,
+    el.dataset.watchClock,el.querySelector(".score").innerText,el.querySelector(".call").innerText]);
+  const pausedView=await frozenView();
+  for(const sheet of ["matchStats","matchPlayers","matchCoaching","watchOptions"]){
+    await page.click('[data-act="'+sheet+'"]');
+    await page.click(".dialoghead button");
+    assert.deepEqual(await frozenView(),pausedView,sheet+" must leave the same frame paused");
+    const savedCount=await page.evaluate(async()=>(await (await import("/src/storage.js")).load("career")).match.events.length);
+    assert.equal(savedCount,prior,"read-only sheets must not commit a possession");
+  }
+  for(const mode of ["FAST","CLUTCH"]){
+    await page.click('[data-act="watchOptions"]');
+    await page.click('[data-act="watchMode"][data-mode="'+mode+'"]');
+    assert.deepEqual(await frozenView(),pausedView,"Changing camera edit keeps this play paused");
+  }
   // Another tab may have a session cursor for a previous match.
   const reopened=await page.context().newPage();
   await reopened.addInitScript(()=>sessionStorage.setItem("bd-watch-career",JSON.stringify({key:"old-match",index:0})));

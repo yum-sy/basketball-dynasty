@@ -50,3 +50,32 @@ body.reduced .onAir:not([hidden]){animation:none}
  .in-game .game-page .live-match .match-sheets{grid-template-columns:repeat(3,minmax(0,1fr))}
  .in-game .game-page .live-match .call{min-height:38px;padding:2px 6px;line-height:1.28}
 }
+
+.live-match .onAir button[hidden]{display:none}
+
+/* Keep timing and score fixed when a coach's receipt appears. */
+.film .shotList button{word-break:keep-all;overflow-wrap:anywhere;line-height:1.28;border-left:4px solid transparent}
+.film .shotList button[aria-current=true]{border-left-color:#fcb854}
+.film .shotList button>small,.film .shotList button>b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.film .shotList button>span{min-width:0;text-wrap:pretty}
+.film .shotList button[aria-current=true] span small{color:#a7efd4}
+.film .shotList{overscroll-behavior:contain}
+@media(max-width:380px){
+ #modal:has(.film){width:97vw;--ui-inset:5px}
+ .film .shotList button{grid-template-columns:minmax(0,1fr) auto;gap:2px 6px;padding:4px 6px}
+ .film .shotList span{grid-row:2;grid-column:1/-1}
+}
+/* Use the commentary strip during the short response window on shallow courts. */
+@media(orientation:landscape) and (max-height:510px){
+ .in-game .game-page .live-match .onAir.respond:not([hidden]){
+  grid-area:call;align-self:stretch;align-items:center;margin:0;padding:0 2px;gap:5px;box-shadow:none;
+ }
+ .live-match:has(.onAir.respond:not([hidden])) .call{visibility:hidden}
+ .live-match .onAir.respond canvas{width:25px}
+ .live-match .onAir.respond div{display:flex;align-items:center;gap:8px}
+ .live-match .onAir.respond strong{white-space:nowrap;font-size:13px}
+ .live-match .onAir.respond button{min-height:32px;padding:2px 8px;font-size:13px}
+ .live-match .onAir:not(.respond):not([hidden]){padding:1px 4px;margin:2px;gap:4px;font-size:11px}
+ .onAir:not(.respond) canvas{width:26px}
+ .onAir:not(.respond) strong{font-size:13px}
+}

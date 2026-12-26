@@ -76,3 +76,35 @@
 #dialogbody .runNotes p{margin:4px 0;color:#fff1cb;font-size:14px;line-height:1.3}
 .runNotes small{display:block;color:#b5e5ce}
 .runNotes article{padding-top:5px;margin-top:5px;border-top:1px solid #4b716e;font-size:14px}
+
+.stylePlan,.styleEvidence{display:grid;grid-template-columns:1fr auto;align-items:center;gap:3px 6px;background:#163a40;color:#fff2d1;padding:5px 7px;border-left:3px solid #81e5ad;font-size:13px;line-height:1.3;overflow-wrap:anywhere}
+.stylePlan b,.styleEvidence b{color:#a5eec2}
+.stylePlan span{grid-column:1/-1}
+.stylePlan label,.stylePlan button[data-act]{grid-area:1/2;display:flex;align-items:center;gap:4px;min-height:32px;color:#ffdc8c;font-size:12px}
+.stylePlan button[data-act]{background:#ffd079;color:#132a33}
+.stylePlan input{width:17px;height:17px}
+.styleEvidence{display:flex;justify-content:space-between;flex-wrap:wrap;margin-block:4px}
+@media(orientation:landscape) and (max-height:520px){
+ .styleDesk>.stylePlan,.styleDesk>.styleEvidence{grid-column:2}
+}
+.stylePlan b{white-space:nowrap}
+@media (max-height:690px){
+ #dialogbody .styleDesk .stylePlan{font-size:12px;padding:2px 5px;gap:0}
+ #dialogbody .styleDesk .stylePlan label{min-height:28px}
+ #dialogbody .styleDesk .perk,#dialogbody .styleDesk .cost{padding:4px 5px}
+ #dialogbody .styleDesk .pathChoice{padding:4px;gap:2px}
+}
+
+/* Keep the two comparisons aligned, with a single drill-down at the right. */
+.recruitDesk .swapSummary:has(.swapFit){display:grid;grid-template-columns:minmax(0,1fr) auto;line-height:1.2}
+.recruitDesk .swapSummary:has(.swapFit) button{grid-column:2;grid-row:1/3;min-height:34px}
+.recruitDesk .swapSummary .swapFit{color:#12534a;font-weight:bold;font-size:12px}
+@media(max-height:605px) and (orientation:portrait){
+ .recruitDesk .scoutPaper:has(.swapFit) .scoutStats{display:none}
+}
+#dialogbody .rivalRead{padding:5px 7px;margin:4px 0;background:#163a41;color:#fff4ce;line-height:1.35;word-break:keep-all}
+#dialogbody .rivalRead strong{color:#ffce78}
+@media(max-width:520px){
+  #dialogbody .towerMatchup .lineItem{display:grid;grid-template-columns:1fr;gap:2px}
+  #dialogbody .towerMatchup b{text-align:left}
+}

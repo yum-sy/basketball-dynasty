@@ -1,0 +1,37 @@
+.game-page button.filmLink{width:100%;min-height:33px;display:flex;align-items:center;justify-content:space-between;gap:4px;padding:4px 7px;background:#12303a;color:#fff1cb;font-size:13px;border:0;border-inline-start:4px solid #ed9054;box-shadow:none;text-align:start;line-height:1.25}
+.game-page .filmLink b{flex:none;color:#ffca72}
+.game-page button.filmLink:hover,.game-page button.filmLink:focus-visible{background:#24534f}
+.filmReview .filmPeriods{display:flex;gap:3px;flex-wrap:wrap}
+.filmPeriods span{display:grid;flex:1 1 35px;padding:4px;justify-items:center;background:#15363c;color:#faf0cf;font-size:16px}
+.filmPeriods span strong{color:#8feace}
+.filmPeriods span.swing,.filmPeriods span.swing strong{background:#ffbe64;color:#112b32}
+#dialogbody .filmReview p{color:#24424b;margin:4px 0;line-height:1.4}
+.filmReview h3{margin:8px 0 2px}
+.filmReview .trialRecord{border-inline-start:4px solid #cc5926;padding-inline-start:5px}
+.filmChoices{display:flex;gap:5px;margin:7px 0;flex-wrap:wrap}
+.filmChoices button{flex:1 1 108px;display:grid;gap:2px;padding:6px 4px;line-height:1.2;background:#17494d;color:#fff1c9;min-height:52px}
+.filmChoices button small{color:#c2f2df;font-size:12px}
+.filmChoices [aria-pressed=true]{outline:3px solid #ef823d}
+.filmReview>.compact{width:100%}
+.legendResult .rewardCopy small{overflow-wrap:anywhere}
+@media(max-height:640px){
+ .game-page .legendResult button.filmLink{min-height:29px;padding-block:2px;font-size:12px}
+ .game-page .legendResult:has(.rewardGrid) .rewardHeading{margin:2px 0}
+}
+.switchReview{display:grid;gap:3px;margin-top:6px;padding:6px 8px;background:#133342;color:#fff1ce;border-inline-start:4px solid #73e4cb;font-size:14px}
+.switchReview :is(div,strong){display:flex;justify-content:space-between;align-items:center;gap:5px}
+.switchReview strong{color:#feca74}
+.switchReview small{color:#c5eade;font-size:12px}
+.switchReview b{color:#98f4ca}
+.switchReview button{margin-top:2px;width:100%}
+.switchReview>small:first-child{text-wrap:balance;word-break:keep-all}
+@media(max-width:380px) and (max-height:680px){
+ #dialogbody .filmReview:has(.switchReview){font-size:13px}
+ #dialogbody .filmReview:has(.switchReview) h3{font-size:15px;margin:4px 0 2px}
+ #dialogbody .filmReview:has(.switchReview) p{font-size:13px;line-height:1.25;margin:3px 0}
+ .filmReview:has(.switchReview) .filmPeriods span{font-size:14px;padding:2px}
+ .filmReview:has(.switchReview) .filmChoices{margin:4px 0;gap:3px}
+ .filmReview:has(.switchReview) .filmChoices button{min-height:42px;font-size:13px;padding:3px}
+ .filmReview:has(.switchReview) .filmChoices button small{font-size:11px}
+ .switchReview{gap:2px;margin-top:4px;padding:4px 6px}
+}

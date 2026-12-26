@@ -1,4 +1,7 @@
-import {playerStyle,finishingMove} from './showcase.js';
+import {rivalRoutes,rivalTrap} from './tower-routes.js';
+import {supportRoutes,coverRoutes} from './style-routes.js';
+import {applyContest} from './contest.js';
+import {playerStyle,finishingMove,shotRhythm} from './showcase.js';
 // Coordinates use full-court units. Design plays facing right and mirror them for the visitors.
 const hoop = [.953, .5];
 export const sets = {
@@ -40,7 +43,7 @@ export function movementRead(event,sides){
   const scorer=sides[event.side]?.find(p=>p.id===event.playerId);
   if(!scorer || !shot)return '';
   if(play==='Pick and Roll'){
-    if(assistId)return shot==='threePoint'?'pop':'roll';
+    if(assistId)return shot==='threePoint'||shot==='midrange'?'pop':'roll';
     return shot==='threePoint'||shot==='midrange'?'pullUp':'screenDrive';
   }
   if(play==='Run and Gun')return shot==='threePoint'?'breakWing':inside(shot)?'breakRim':'pullUp';
@@ -85,7 +88,7 @@ function routePoint(move,point,t,wing,player,passer){
     return point;
   }
   switch(move){
-    case 'stepBack':return through([.693,.5+wing*.07],[.737+.046*handle,.5+wing*.14],arc,.499+.047*handle);
+    case 'stepBack':return through([.693,.5+wing*.07],[.737+.046*handle,.5+wing*.14],arc,.48+.035*handle,.615);
     case 'flare':
     case 'postKick': {
       const quick=touch(player,'offBallMovement');
@@ -132,7 +135,7 @@ function offensePoint(play,i,shooter,shot,free,t,handler,screener) {
   }
   if(free && i !== shooter) {
     const slot = i < shooter ? i : i-1;
-    cut = [[.86,.39],[.86,.61],[.63,.24],[.63,.76]][slot];
+    cut = [[.889,.35],[.889,.65],[.63,.24],[.63,.76]][slot];
   }
   if (!free && play === 'Pick and Roll') {
     if (i === screener) {
@@ -148,6 +151,7 @@ function offensePoint(play,i,shooter,shot,free,t,handler,screener) {
       return blend(turn,i === shooter ? cut : [.808,.55],interval(t,.51,.68));
     }
   }
+  if(free)return blend(start,cut,interval(t,.04,.49));
   const sprint = play === 'Run and Gun';
   const trailing = i === handler;
   const advance = blend(start,base,interval(t,sprint && trailing ? .10 : 0,sprint ? trailing ? .51 : .27 : .42));
@@ -162,16 +166,32 @@ function defensePoint(play,i,guard,shooter,attack,t,free) {
   if(play === 'Switch Defense') spot = blend(spot,near(attack[(i+1)%attack.length],.03,0),interval(t,.28,.52));
   if(play === 'Drop Coverage' && i === 4) spot = [.90,.50];
   if(i === guard) spot = blend(spot,near(ball,.042,-.042),interval(t,.50,.73));
-  if(free) spot = blend(spot,[[.90,.39],[.90,.61],[.84,.39],[.84,.61],[.64,.52]][i],interval(t,.30,.55));
+  if(free) spot = blend(spot,[[.924,.35],[.924,.65],[.853,.35],[.853,.65],[.64,.52]][i],interval(t,.30,.55));
   const start = [play === 'Full Court Press' ? .34+i*.04 : .58+i*.04,.15+i*.17];
   return blend(start,spot,interval(t,0,.40));
 }
-function flight(from,to,t,arc,endZ) {
+// Keep release and arrival clock knots fixed; gravity acts throughout the arc.
+function flight(from,to,t,arc,endZ,startZ=.09) {
   const [x,y] = blend(from,to,t);
-  return {x,y,z:.09+(endZ-.09)*t+Math.sin(Math.PI*t)*arc};
+  return {x,y,z:startZ+(endZ-startZ)*t+4*t*(1-t)*arc};
 }
 // Low points of the carried ball's cos(t*42) motion, after the opening gather.
 export const dribbleTroughs=[3,5,7].map(n=>n*Math.PI/42);
+// Cross the body at floor contact, never at the top of a bounce. A handler
+// needs two complete beats to switch hands and return to the shooting side.
+function carry(t,p,style,action,from,until){
+  const [early,turn,gather]=dribbleTroughs;
+  const advance=until<.55 || action==='breakRim' || action==='breakWing';
+  const first=advance?early:turn,last=advance?turn:gather;
+  const skill=touch(p,'ballHandling');
+  const width=.059-.017*skill;
+  const start=Math.min(width,first-from);
+  const end=Math.min(width,until-last);
+  if(start<.032 || end<.032 || ['postSeal','postCut','postKick'].includes(action))return 0;
+  const reach=style==='creator'||style==='slasher'||skill>.68 ? 1 : .11*skill;
+  return reach*interval(t,first-start,first+start)*(1-interval(t,last-end,last+end));
+}
+
 // Attempt zero is the field goal; free throws are numbered from one.
 export function shotArrivalPhase(event,attempt=0){
   const fieldEnd=event.court?.andOne ? .60 : 1;
@@ -206,13 +226,30 @@ function endFrame(event,sides) {
   endings.set(event,{sides,frame});
   return frame;
 }
-export function courtFrame(event = {}, progress = 0, previousEvent = null, sides = null) {
+// Snapshot the passer at the throw and the receiver at the catch. Tracking
+// moving bodies during flight made the ball reverse course on hard rolls.
+const passes=new WeakMap();
+function passFlight(event,sides,prior,t,start,end,from,to,arc){
+  let cache=passes.get(event);
+  if(!cache || cache.prior!==prior || cache.sides!==sides){
+    cache={prior,sides,points:new Map()};
+    passes.set(event,cache);
+  }
+  const at=(phase,player)=>{
+    if(!cache.points.has(phase))cache.points.set(phase,courtFrame(event,phase,prior,sides,true));
+    return cache.points.get(phase)[player];
+  };
+  return flight(at(start,from),at(end,to),clamp((t-start)/(end-start)),arc,.09);
+}
+export function courtFrame(event = {}, progress = 0, previousEvent = null, sides = null, positionsOnly=false) {
   event ??= {};
   const t = clamp(Number(progress)||0), side = event.side === 1 ? 1 : 0;
   if (event.court?.andOne) {
     const fieldGoal = {...event,type:'make',rebounderId:null,reboundSide:null,court:{...event.court,andOne:false}};
-    if (t <= .60) return courtFrame(fieldGoal,t/.60,previousEvent,sides);
-    return courtFrame({...event,assistId:null,court:{...event.court,andOne:false}},(t-.60)/.40,fieldGoal,sides);
+    const frame=t<=.60?courtFrame(fieldGoal,t/.60,previousEvent,sides):
+      courtFrame({...event,assistId:null,court:{...event.court,andOne:false}},(t-.60)/.40,fieldGoal,sides);
+    if(frame.grip)frame.grip.at=t<=.60 ? frame.grip.at*.60 : .60+frame.grip.at*.40;
+    return frame;
   }
   const home = five(event,side), away = five(event,1-side);
   const shooter = Math.max(0,home.indexOf(event.playerId));
@@ -222,6 +259,9 @@ export function courtFrame(event = {}, progress = 0, previousEvent = null, sides
   const shot = free ? 'free' : event.shotType ?? (['make','miss','block','offReb','teamBoard'].includes(event.type) ? 'midrange' : null);
   const play = event.court?.offense;
   const handlerIndex = passer >= 0 ? passer : shooter;
+  const styled=!free && event.court?.styleActive && event.court.styleId;
+  const rival=!free && event.court?.rivalStyle;
+  const shaped=side?rival:styled;
   const action=movementRead(event,sides);
   const offense=i=>sides?.[side]?.find(p=>p.id===home[i]);
   const wing=(sets[play]??sets['Motion Offense'])[shooter][1]<.5?-1:1;
@@ -235,6 +275,18 @@ export function courtFrame(event = {}, progress = 0, previousEvent = null, sides
     const strength=i=>grade(offense(i),'strength');
     screener=home.reduce((best,_,i)=>i!==handlerIndex&&strength(i)>strength(best)?i:best,screener);
   }
+  // A give-and-go starts with the eventual finisher; on a swing a third
+  // teammate relays to the recorded passer. Never add a final assist or
+  // interrupt a called screen, transition pass, or free throw.
+  const second=side && rival && event.court.rivalPlan;
+  const exchange=second?['cut','swing','kick'].includes(second):
+    side?['split','triangle','swing'].includes(rival):styled==='motion';
+  const relay=exchange && passer>=0 && shot &&
+    ['Motion Offense','Triangle Offense','Five Out'].includes(play);
+  const third=second?second!=='cut':side?rival!=='split':event.court?.styleBranch==='swing';
+  const spare=home.findIndex((_,i)=>i!==passer&&i!==shooter&&(!side||!flareScreen||i!==screener));
+  const outletIndex=relay?(third && spare>=0?spare:shooter):handlerIndex;
+  const support=[],cover=[];
   const attack = home.map((_,i)=>offensePoint(play,i,shooter,shot,free,t,handlerIndex,screener));
   if(action){
     attack[shooter]=routePoint(action,attack[shooter],t,wing,offense(shooter),false);
@@ -243,7 +295,18 @@ export function courtFrame(event = {}, progress = 0, previousEvent = null, sides
       const screen=[.715,.465];
       const around=interval(t,.28,.391)*(1-interval(t,.515,.63));
       attack[handlerIndex]=near(attack[handlerIndex],0,-.109*around);
-      if(action==='pop' && t>.51)attack[shooter]=blend(screen,[.688,.726],interval(t,.51,.638));
+      // Clear the pick, then brake before takeoff. Going all the way to
+      // the position's original corner would slide a jumper through the air.
+      if(action==='pullUp' && t>.51){
+        const target=shot==='threePoint'?[.68,.325]:[.801,.325];
+        attack[shooter]=blend(attack[shooter],target,interval(t,.51,.615));
+      }
+      // The screener must have planted by the .65 catch. A short pop
+      // stops at the elbow rather than sending a two-point shot to the arc.
+      if(action==='pop' && t>.51){
+        const target=shot==='threePoint'?[.688,.726]:[.801,.722];
+        attack[shooter]=blend(screen,target,interval(t,.51,.638));
+      }
       if(action==='screenDrive' && t>.51){
         attack[screener]=blend(screen,[.807,.732],interval(t,.51,.669));
       }
@@ -256,6 +319,17 @@ export function courtFrame(event = {}, progress = 0, previousEvent = null, sides
       const stop=shot==='threePoint'?[.68,.5+wing*.16]:[.805,.5+wing*.163];
       attack[shooter]=blend(attack[shooter],stop,interval(t,.315,.542));
     }
+  }
+  if(shaped){
+    if(play==='Pick and Roll' && !action){
+      const turn=interval(t,.28,.391)*(1-interval(t,.556,.695));
+      attack[handlerIndex]=near(attack[handlerIndex],0,-.136*turn);
+    }
+    const fixed=play==='Pick and Roll'||flareScreen?screener:-1;
+    const routes=side?rivalRoutes:supportRoutes;
+    routes({court:event.court,home,attack,shooter,passer,screener:fixed,wing,t,poses:support});
+  }
+  if(action || shaped){
     for(let i=0;i<home.length;i++){
       if(i===shooter||i===passer||(play==='Pick and Roll'||flareScreen)&&i===screener)continue;
       if(passer>=0)attack[i]=vacate(attack[i],attack[passer],i,t);
@@ -323,6 +397,62 @@ export function courtFrame(event = {}, progress = 0, previousEvent = null, sides
       defense[i]=blend(defense[i],vacate(defense[i],attack[shooter],i,t),clear);
     }
   }
+  const rivalPress=!side && rival==='press' && ['Full Court Press','Double Team'].includes(event.court.defense);
+  if((styled && side)||rivalPress){
+    const screened=play==='Pick and Roll'?(passer>=0?(guard+1)%away.length:guard):flareScreen?guard:-1;
+    if(rivalPress)rivalTrap({attack,defense,guard,handlerIndex,outletIndex,screened,t,poses:cover});
+    else coverRoutes({court:event.court,away,attack,defense,guard,handlerIndex,screened,t,poses:cover,vacate,shooter});
+  }
+  if(shaped){
+    // Clear the carrier's silhouette in the projected view. Never move the
+    // screener or the defender caught by a pick; their contact is meaningful.
+    const fixed=play==='Pick and Roll'||flareScreen?screener:-1;
+    const held=play==='Pick and Roll'?(passer>=0?(guard+1)%away.length:guard):flareScreen?guard:-1;
+    if(side && fixed<0){
+      // Keep the release point stable while giving the passer room to step
+      // away from the receiver. Do not disturb the contact at a ball screen.
+      if(passer>=0)attack[passer]=vacate(attack[passer],attack[shooter],passer,t);
+      if(relay && outletIndex!==shooter){
+        attack[outletIndex]=vacate(attack[outletIndex],attack[passer],outletIndex,t);
+        attack[outletIndex]=vacate(attack[outletIndex],attack[shooter],outletIndex,t);
+      }
+    }
+    const anchors=[shooter];
+    if(passer>=0)anchors.push(passer);
+    if(relay && !anchors.includes(outletIndex))anchors.push(outletIndex);
+    if(fixed>=0&&!anchors.includes(fixed))anchors.push(fixed);
+    for(let i=0;i<home.length;i++){
+      if(anchors.includes(i))continue;
+      // A second sweep resolves traffic when two moving targets cross.
+      for(let sweep=0;sweep<(side?2:1);sweep++){
+        for(const j of anchors)attack[i]=vacate(attack[i],attack[j],i,t);
+      }
+      anchors.push(i);
+    }
+    for(let i=0;i<away.length;i++){
+      if(i===held)continue;
+      if(side && relay)defense[i]=vacate(defense[i],attack[outletIndex],i,t);
+      for(let sweep=0;sweep<(side?2:1);sweep++){
+        if(passer>=0)defense[i]=vacate(defense[i],attack[passer],i,t);
+        defense[i]=vacate(defense[i],attack[shooter],i,t);
+      }
+    }
+  }
+  if(!side && rival==='press'){
+    // Leave the picked defender in contact and the primary defender on
+    // the contest. Stagger the other defenders behind their shoulders.
+    const fixed=play==='Pick and Roll'?(passer>=0?(guard+1)%away.length:guard):flareScreen?guard:-1;
+    const order=fixed<0?[]:[fixed];
+    for(const i of [guard,...away.keys()]){
+      if(order.includes(i))continue;
+      let point=defense[i];
+      for(const j of order)point=vacate(point,defense[j],i,t);
+      if(passer>=0)point=vacate(point,attack[passer],i,t);
+      if(relay)point=vacate(point,attack[outletIndex],i,t);
+      defense[i]=vacate(point,attack[shooter],i,t);
+      order.push(i);
+    }
+  }
   const previous = previousEvent && previousEvent.quarter === event.quarter && t < .28 ? endFrame(previousEvent,sides) : null;
   const madeBasket = previousEvent?.type === 'make' ||
     (previousEvent?.type === 'free' && previousEvent.court?.freeThrows?.at(-1));
@@ -334,11 +464,11 @@ export function courtFrame(event = {}, progress = 0, previousEvent = null, sides
     let nearest = Infinity;
     for (const actor of previous.players) {
       const index = home.indexOf(actor.id);
-      if (actor.side !== side || index < 0 || index === handlerIndex) continue;
+      if (actor.side !== side || index < 0 || index === outletIndex) continue;
       const distance = Math.hypot((side ? 1-actor.x : actor.x)-gather[0], (actor.y-gather[1])*.53);
       if (distance < nearest) { nearest = distance; inbounder = index; }
     }
-    inbounder ??= handlerIndex === home.length-1 ? home.length-2 : home.length-1;
+    inbounder ??= outletIndex === home.length-1 ? home.length-2 : home.length-1;
   }
   if (previous) {
     const destination = courtFrame(event,.28,null,sides);
@@ -349,7 +479,7 @@ export function courtFrame(event = {}, progress = 0, previousEvent = null, sides
       const prior = previous.players.find(p=>p.side===actor.side && p.id===actor.id);
       const start = prior ? [side ? 1-prior.x : prior.x,prior.y] : [.48+index*.014,.03];
       const target = [side ? 1-actor.x : actor.x,actor.y];
-      if(inbound && offensive && (index === inbounder || index === handlerIndex)){
+      if(inbound && offensive && (index === inbounder || index === outletIndex)){
         if (index === inbounder) {
           if(t < .065) positions[index] = blend(start,gather,interval(t,0,.065));
           else if(t <= .19) positions[index] = blend(gather,baseline,interval(t,.065,.115));
@@ -361,45 +491,110 @@ export function courtFrame(event = {}, progress = 0, previousEvent = null, sides
       }else positions[index] = blend(start,target,interval(t,0,.28));
     }
   }
+  // During the switch of ends, runners can pass behind the carrier along
+  // the same projected line. Split lanes gradually, then rejoin the designed
+  // route before any screen. Never shift a player involved in a transfer.
+  if(!free && t>.03 && t<.28){
+    const focus=attack[outletIndex];
+    const amount=interval(t,.03,.105)*(1-interval(t,.237,.28));
+    for(const line of [attack,defense]){
+      for(let i=0;i<line.length;i++){
+        if(line===attack && [outletIndex,inbounder,shooter,passer].includes(i))continue;
+        const point=line[i];
+        line[i]=blend(point,vacate(point,focus,i,1),amount);
+      }
+    }
+  }
   const strip = event.type === 'steal';
   const slam = shot === 'dunk' && event.type === 'make';
   const swat = event.type === 'block';
   if(strip){
-    const reach = near(attack[shooter],.025,-.05);
-    defense[guard] = blend(defense[guard],reach,interval(t,.54,.69));
-    defense[guard] = blend(defense[guard],near(reach,-.145,-.095),interval(t,.73,1));
+    // Touch the exposed dribble, then step around the handler's hip
+    // before accelerating. The ball is loose until the recorded pickup.
+    const lane=sets[play]?.[shooter]?.[1]<.5?1:-1;
+    const reach=near(attack[shooter],.028,.012*lane);
+    const step=interval(t,.66,.785);
+    const exit=interval(t,.74,1);
+    const chase=near(reach,-.155*exit,lane*(.194*step-.052*exit));
+    defense[guard]=blend(defense[guard],chase,interval(t,.54,.66));
+    attack[shooter]=near(attack[shooter],.014*step,-.043*step*lane);
   }
-  if(slam)attack[shooter] = blend(attack[shooter],near(hoop,-.017,.025),interval(t,.68,.87));
-  const target = event.reboundSide === side ? attack : defense;
-  const boardIndex = (event.reboundSide === side ? home : away).indexOf(event.rebounderId);
-  if(action && boardIndex>=0){
-    const destination=[.903,.571];
-    const sideList=event.reboundSide===side?home:away;
-    const actor=sides[event.reboundSide].find(p=>p.id===sideList[boardIndex]);
-    const anticipation=touch(actor,event.reboundSide===side?'offensiveRebound':'defensiveRebound');
-    if(!swat && !(target===attack&&boardIndex===shooter)){
-      const step=interval(t,.724-.066*anticipation,.893);
-      target[boardIndex]=blend(target[boardIndex],destination,step*.89);
+  if(slam){
+    attack[shooter]=blend(attack[shooter],near(hoop,-.014,.018),interval(t,.645,.836));
+    // Clear the landing lane as the dunker moves from the block to the rim.
+    const takeoff=interval(t,.62,.77);
+    for(const line of [attack,defense]){
+      for(let i=0;i<line.length;i++){
+        if(line===attack && i===shooter)continue;
+        const point=line[i];
+        const space=line===defense && i===guard?near(hoop,.021,-.033):vacate(point,attack[shooter],i,1);
+        line[i]=blend(point,space,takeoff);
+      }
     }
   }
-  const contact = defense[guard];
-  const loose = swat ? near(contact,-.105,.085) : near(hoop,-.055,.068);
-  if(boardIndex >= 0) target[boardIndex] = blend(target[boardIndex],loose,interval(t,.81,.98));
+  if(positionsOnly)return attack;
+  const target = event.reboundSide === side ? attack : defense;
+  const boardIndex = (event.reboundSide === side ? home : away).indexOf(event.rebounderId);
+  // The leading palm meets the shot. Send the deflection towards the
+  // recorded winner instead of dragging a distant player across the paint.
+  const contact = near(defense[guard],-.013,0);
+  let loose = swat ? near(contact,-.105,.085) : near(hoop,-.055,.068);
+  if(swat && boardIndex >= 0){
+    const recover=target[boardIndex];
+    const distance=Math.hypot(recover[0]-loose[0],(recover[1]-loose[1])*.51);
+    loose=blend(recover,loose,Math.min(1,.064/Math.max(.001,distance)));
+    const chase=interval(t,target===defense && boardIndex===guard?.90:.82,.99);
+    target[boardIndex]=blend(recover,loose,chase);
+  }
   let phase = t < .36 ? 'advance' : 'set';
   const passStart = play === 'Pick and Roll' ? .51 : play === 'Run and Gun' ? afterBasket ? .245 : .19 : .36;
   const passEnd = play === 'Pick and Roll' ? .65 : play === 'Run and Gun' ? .36 : .54;
   const style=playerStyle(offense(shooter));
   const move=finishingMove(offense(shooter),shot,style);
-  const handler = passer >= 0 && t < passStart ? passer : shooter;
+  const rhythm=shotRhythm(offense(shooter),free?'set':move,style);
+  const relayStart=.205,relayEnd=.322;
+  const handler = relay && t<relayStart ? outletIndex : passer >= 0 && t < passStart ? passer : shooter;
   let ball = {x:attack[handler][0],y:attack[handler][1],z:.05+.025*Math.cos(t*42)};
+  if(relay && t>=relayStart && t<relayEnd){
+    phase='pass';
+    ball=passFlight(event,sides,previousEvent,t,relayStart,relayEnd,outletIndex,passer,.035);
+  }
   if(passer >= 0 && t >= passStart && t < passEnd) {
     phase = 'pass';
-    ball = flight(attack[passer],attack[shooter],interval(t,passStart,passEnd),.035,.09);
+    ball = passFlight(event,sides,previousEvent,t,passStart,passEnd,passer,shooter,.035);
   }
+  // A late rolling catch still plants before receiving the ball. On free
+  // throws each return to the line has its own dip and extension.
+  const launch=free?.17:.19;
+  let at=.68, load=.56, extend=passer>=0?Math.max(.615,passEnd):.615;
+  let hold=slam?.85:swat?.735:.754, settle=slam?.97:swat?.846:.9;
+  let fade=swat?.775:.82;
+  const throws=event.court?.freeThrows;
+  const n=free && throws?.length?throws.length:1;
+  if(free){
+    const span=.22/n;
+    const current=Math.min(n-1,Math.max(0,Math.floor((t-.68+1e-9)/span)));
+    if(current){
+      load=.68+current*span;
+      extend=load+.24*span;
+      at=load+.40*span;
+    }
+    hold=at+span*.22;
+    settle=at+span*.55;
+    fade=at+span*.33;
+  }
+  // One-motion shooters flow through the pocket. A two-motion stroke
+  // rises to the brow, pauses there and finishes with a late wrist action.
+  const u=clamp((t-extend)/(at-extend));
+  const slow=Math.max(0,-rhythm),quick=Math.max(0,rhythm);
+  const two=.5*ease(u/.41)+.5*ease((u-.56)/.44);
+  const extension=ease(u)*(1-slow-quick)+two*slow+quick*ease(u*(1+.68*(1-u)));
+  hold+=free?0:rhythm*.014;
+  const stroke=extension*(1-interval(t,hold,settle));
+  const sink=clamp((t-load)/(extend-load));
+  const dip=ease(sink*(1-rhythm*.52*(1-sink)))*(1-extension);
   if(shot && t >= .68) {
-    const throws = event.court?.freeThrows;
-    const n = free && throws?.length ? throws.length : 1;
-    const sequence = clamp((t-.68)/.22)*n;
+    const sequence = Math.min(n,clamp((t-.68)/.22)*n+1e-10);
     const attempt = Math.min(n-1,Math.floor(sequence));
     let fraction = Math.min(1,sequence-attempt);
     const miss = free ? throws ? !throws[attempt] : !!event.rebounderId : event.type !== 'make';
@@ -413,25 +608,29 @@ export function courtFrame(event = {}, progress = 0, previousEvent = null, sides
       const caughtZ=made ? .135 : .16;
       const handoff=interval(fraction,.24,.40);
       const [x,y]=blend(last,attack[shooter],handoff);
-      const z=.16+(caughtZ-.16)*interval(fraction,0,.24)+(.09-caughtZ)*handoff;
+      const z=.16+(caughtZ-.16)*interval(fraction,0,.24)+(launch-caughtZ)*handoff;
       ball={x,y,z};
       phase=made && fraction<.24 ? 'finish' : 'freeThrow';
     }else{
       if(free && attempt>0)fraction=clamp((fraction-.40)/.60);
       if(swat){
         const hit = interval(t,.68,.81);
-        ball = flight(attack[shooter],contact,hit,.025,.19);
+        ball = flight(attack[shooter],contact,hit,.023,.207,launch);
         if(t>.81){
-          const deflect = interval(t,.81,.96);
-          const [x,y] = blend(contact,loose,deflect);
-          ball = {x,y,z:.19-.1*deflect};
+          const deflect=clamp((t-.81)/.19);
+          const [x,y]=blend(contact,loose,deflect*(1.62-.62*deflect));
+          // One floor bounce, then scoop the loose ball at waist height.
+          const z=deflect<.65?.207-.185*(deflect/.65)**1.4:
+            .022+.058*(1-((1-deflect)/.35)**2);
+          ball={x,y,z};
         }
       }else if(slam){
         const [x,y]=blend(attack[shooter],hoop,interval(t,.72,.88));
-        ball={x,y,z:.09+.125*interval(t,.68,.82)-.055*interval(t,.85,.90)};
+        ball={x,y,z:launch+.032*interval(t,.68,.80)-.062*interval(t,.83,.90)};
       }else{
-        const arc={floater:.137,hook:.122,hammerUp:.065,scoop:.082,snap:.207,pull:.173,fade:.163}[move]??.19;
-        ball = flight(attack[shooter],end,fraction,arc,.16);
+        const arc=free?.124:shot==='threePoint'?(move==='snap'?.158:.144):
+          ({floater:.101,hook:.086,hammerUp:.036,scoop:.047,fade:.112}[move]??.1);
+        ball = flight(attack[shooter],end,fraction,arc*(1-.085*rhythm),.16,launch);
       }
     }
     if(swat && t>=.81)phase='rebound';
@@ -456,15 +655,20 @@ export function courtFrame(event = {}, progress = 0, previousEvent = null, sides
   // Hand displacement in attacking-direction units is interpolated through release and catch.
   let hand = holder ? (holder.side === side ? 1 : -1) : 0;
   if (phase === 'pass') hand = 1;
-  if (phase === 'shot' || phase === 'freeThrow') hand = 1-interval(t,.68,.75);
+  if (phase === 'shot' || phase === 'freeThrow') hand = (free && at>.68?extension:1)*(1-interval(t,at,Math.min(at+.07,fade)));
   if (phase === 'rebound' && boardIndex >= 0) hand = (event.reboundSide === side ? 1 : -1)*interval(t,.9,1);
   if (event.type === 'steal' && t >= .66) hand = 1-2*interval(t,.66,.85);
+  if(strip && t<.66)ball.z+=(.065-ball.z)*interval(t,.612,.66);
   const handlingZ = ball.z;
+  if(shot && t<.68 && holder?.id===home[shooter]){
+    const prepare=interval(t,passer>=0?Math.max(load,passEnd):load,.68);
+    ball.z+= (launch-ball.z)*prepare;
+  }
   if(holder?.side===side && !free) {
     const gatherForPass = passer >= 0 ? interval(t,passStart-.025,passStart)*(1-interval(t,passEnd,passEnd+.025)) : 0;
-    const gatherForShot = shot ? interval(t,.65,.68) : 0;
+    const gatherForRelay=relay?interval(t,relayStart-.024,relayStart)*(1-interval(t,relayEnd,relayEnd+.024)):0;
     const catchInbound = afterBasket && t >= .19 ? 1-interval(t,.19,.22) : 0;
-    ball.z += (.09-handlingZ)*Math.max(gatherForPass,gatherForShot,catchInbound);
+    ball.z += (.09-handlingZ)*Math.max(gatherForPass,catchInbound,gatherForRelay);
   }
   if(inbound && t < .19){
     if(t < .065){
@@ -481,7 +685,7 @@ export function courtFrame(event = {}, progress = 0, previousEvent = null, sides
     }else{
       phase = 'inboundPass';
       hand = 1;
-      ball = flight(attack[inbounder],attack[handlerIndex],interval(t,.12,.19),.045,.09);
+      ball = passFlight(event,sides,previousEvent,t,.12,.19,inbounder,outletIndex,.045);
       holder = null;
     }
   }
@@ -489,24 +693,36 @@ export function courtFrame(event = {}, progress = 0, previousEvent = null, sides
   // move a pass, a catch or a steal. Keep the broadcast sound on the bounce.
   const dribbler=holder?.side===side && !free && ['advance','set'].includes(phase);
   const handleStyle=dribbler?playerStyle(offense(handler)):'';
-  if(handleStyle==='creator'||handleStyle==='slasher'){
-    const change=interval(t,.25,.37)*(1-interval(t,.44,.56));
-    const grip=handler===passer?1-interval(t,passStart-.09,passStart):interval(t,passEnd,passEnd+.06);
-    const cross=change*(passer<0?1:grip);
-    hand*=1-(handleStyle==='creator'?2:1.35)*cross;
-    ball.z*=1-.27*cross;
+  let crossover=0;
+  if(dribbler && handleStyle){
+    const since=passer>=0 && handler!==passer ? passEnd : relay ? relayEnd : afterBasket ? .19 : .14;
+    const until=handler===passer?passStart-.026:.56;
+    const cross=carry(t,offense(handler),handleStyle,action,since,until);
+    hand*=1-2*cross;
+    crossover=4*cross*(1-cross);
+    // Keep the dribble sound and the bounce trough locked together.
+    ball.z-=(ball.z-.025)*.27*cross;
   }
+  const gripWeight=slam?1-interval(t,.837,.893):1-interval(t,at,fade);
+  const approach=free && at>.68?extension:interval(t,passer>=0?Math.max(load,passEnd):load,at);
+  const grip=shot && t>=load && gripWeight>0 ?
+    {side,id:home[shooter],weight:approach*gripWeight,at,airborne:!slam && t>at+1e-9}:null;
+  const gesture=start=>interval(t,start-.04,start)*(1-interval(t,start,start+.058));
   const orient = ([x,y]) => side ? [1-x,y] : [x,y];
   const players = [home,away].flatMap((ids,group)=>ids.map((id,i)=>{
     const playerSide = group ? 1-side : side;
     const [x,y] = orient((group ? defense : attack)[i]);
-    const role = !group && i===shooter ? 'shooter' : !group && i===passer ? 'passer' : group && i===guard ? 'defender' : playerSide===event.reboundSide && id===event.rebounderId ? 'rebounder' : 'teammate';
+    const passing=relay&&t>=relayStart&&t<relayEnd?outletIndex:passer;
+    const role=!group && i===passing ? 'passer' : !group && i===shooter ? 'shooter' :
+      group && i===guard ? 'defender' : playerSide===event.reboundSide && id===event.rebounderId ? 'rebounder' : 'teammate';
     const planted = !group && !free && i===screener &&
       (play==='Pick and Roll' && t>=.33 && t<=.51 || flareScreen && t>=.315 && t<=.443);
     const running = !group && !free && play === 'Run and Gun' && t < .42 && (i !== handlerIndex || t >= .10);
-    let pose=planted?'screen':running?'sprint':undefined;
+    let pose=planted?'screen':(group?cover:support)[i]??(running?'sprint':undefined);
     let lift=0;
-    if(action && !group && t>=.315 && t<.674){
+    // A wing seal belongs to the counter, even when the finish is a layup.
+    const sealing=(second==='post'||second==='highLow') && (pose==='post'||t<.36);
+    if(action && !group && !sealing && t>=.315 && t<.674){
       if((i===shooter && action==='postSeal') || (i===passer && ['postKick','postCut'].includes(action) && t<.36))pose='post';
       else if(i===shooter && !planted && ['backdoor','drive','postCut','breakRim','flare','postKick','roll'].includes(action))pose='sprint';
     }
@@ -518,30 +734,50 @@ export function courtFrame(event = {}, progress = 0, previousEvent = null, sides
     if(group && i===guard && swat && t>=.69 && t<.91){
       pose='block';
       lift=9*Math.sin(Math.PI*(t-.69)/.22);
-    }else if(group && i===guard && strip && t>=.58)pose=t<.81?'steal':'sprint';
+    }else if(group && i===guard && strip && t>=.58)pose=t<.85?'steal':'sprint';
+    else if(swat && playerSide===event.reboundSide && id===event.rebounderId && t>=.91)pose='sprint';
     else if(!group && i===shooter && slam && t>=.68){
       pose='dunk';
-      lift=10*Math.sin(Math.PI*(t-.68)/.32);
-    }else if(playerSide===event.reboundSide && id===event.rebounderId && t>=.9){
+    }else if(!swat && playerSide===event.reboundSide && id===event.rebounderId && t>=.9){
       pose='rebound';
       lift=6*Math.sin(Math.PI*(t-.9)/.1);
     }
     const profile=group?sides?.[playerSide]?.find(p=>p.id===id):offense(i);
     const gait=playerStyle(profile);
-    const finish=!group&&i===shooter&&move&&!free&&t>=.56&&t<.91&&!(swat&&t>=.81);
-    const release=finish?interval(t,.625,.712)*(1-interval(t,.81,.91)):0;
-    const gather=finish?interval(t,.56,.625)*(1-interval(t,.625,.68)):0;
-    if(finish&&!slam){
-      const jump={pull:9,snap:5,fade:8,scoop:8,hook:6,hammerUp:7,floater:9,set:3}[move];
-      lift=jump*interval(t,.625,.728)*(1-interval(t,.728,swat?.81:.89));
+    const rebounding=pose==='rebound';
+    const finish=!group && i===shooter && !!shot && !rebounding && t>=load && t<=(free?settle:slam?1:swat?.911:.95);
+    const release=finish?stroke:0;
+    const gather=finish?dip:0;
+    const landing=slam?.946:swat?.84:inside(shot)?.88:.85;
+    const land=finish&&!free ? interval(t,landing,landing+.024)*(1-interval(t,landing+.024,Math.min(1,landing+.088))):0;
+    if(finish&&!free){
+      // Accelerate off the planted foot, approach the apex at release and
+      // fall without hovering. Dunk and scoop retain a longer hang time.
+      const jump=slam?11:({pull:8,snap:5,fade:8,scoop:8,hook:6,hammerUp:7,floater:9,set:3}[move]??5);
+      const apex=slam?.796:inside(shot)?.736:.696+.016*rhythm;
+      const distance=t<apex?(apex-t)/(apex-extend):(t-apex)/(landing-apex);
+      lift=Math.max(lift,jump*(1-.18*rhythm)*clamp(1-distance*distance));
     }
+    // Keep the guide hand on the side of the ball through the instant of
+    // release. Normalize within this attempt for multiple FTs and and-ones.
+    const follow=finish ? interval(t,at,Math.min(hold,at+.07)) : 0;
+    if(!group && i===inbounder && t>=.115 && t<=.19)pose='inbound';
+    const pass=group?0:Math.max(i===inbounder?interval(t,.075,.12)*(1-interval(t,.19,.236)):0,
+      i===passer?gesture(passStart):relay && i===outletIndex?gesture(relayStart):0);
+    const recovery=swat && playerSide===event.reboundSide && id===event.rebounderId;
+    const receive=recovery?interval(t,.935,.998):group?0:Math.max(i===shooter && passer>=0?gesture(passEnd)*(1-extension):0,
+      relay && i===passer?gesture(relayEnd):0,afterBasket && i===outletIndex?gesture(.19):0);
     if(!group && i===handler && dribbler && !gather && (!pose || pose==='sprint'&&handleStyle==='creator'))pose='handle';
     if(!pose && group && !free && t>.22&&t<.69){
       if(i===guard && grade(profile,'perimeterDefense')>=78)pose='press';
       else if(['PF','C'].includes(profile?.pos)&&grade(profile,'block')>=75)pose='anchor';
     }
-    return {id,side:playerSide,x,y,role,pose,lift,gait,move:finish?move:'',release,gather,
-      hand:pose==='handle'?hand:0};
+    return {id,side:playerSide,x,y,role,pose,lift,gait,move:finish?(free?'set':move):'',release,gather,
+      shooting:finish,land,follow,pass,catch:receive,
+      poke:group && i===guard && strip?interval(t,.58,.66)*(1-interval(t,.66,.755)):0,
+      swat:pose==='block'?interval(t,.736,.81)*(1-interval(t,.81,.905)):0,
+      rhythm:finish?rhythm:0,crossover:!group&&i===handler?crossover:0,
+      hand:!group && i===handler && dribbler?hand:0};
   }));
   if(side) ball.x = 1-ball.x;
   if(previous && !inbound && t < .14) {
@@ -555,5 +791,7 @@ export function courtFrame(event = {}, progress = 0, previousEvent = null, sides
   }
   const impact = swat && t>=.81 && t<.92 ? 'block' : strip && t>=.68 && t<.81 ? 'steal' :
     slam && t>=.87 && t<.96 ? 'dunk' : phase==='rebound' && boardIndex>=0 && t>=.95 && t<1 ? 'board' : null;
-  return {players,ball,phase,holder,impact,action,handOffset:(side ? -1 : 1)*hand};
+  applyContest({players,ball,event,t,sides,side,shot,free,swat,holder,action,
+    atRelease:()=>courtFrame(event,.68,previousEvent,sides).players});
+  return {players,ball,phase,holder,impact,action,grip,handOffset:(side ? -1 : 1)*hand};
 }

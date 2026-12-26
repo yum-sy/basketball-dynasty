@@ -1,5 +1,6 @@
 import {signStartingFive} from './fixtures/match-roster.js';
 import test from 'node:test';
+import {decisionEffect} from '../src/events.js';
 import assert from 'node:assert/strict';
 import {createGame,command} from '../src/game.js';
 test('career offers actionable events and preserves the old checkpoint on failed choice',()=>{
@@ -8,10 +9,12 @@ test('career offers actionable events and preserves the old checkpoint on failed
   assert(s.event.title.length);
   assert.throws(()=>command(s,'event',{choice:'invalid'}));
   const prior=s.event;
+  const message=decisionEffect(s,'accept');
   const after=command(s,'event',{choice:'accept'});
   assert.equal(s.event,prior);
   assert.equal(after.event,null);
   assert(after.news.at(-1).includes(prior.title));
+  assert(after.news.at(-1).endsWith(message));
 });
 test('emergency signing chooses position and staff changes replace previous assignments',()=>{
   let s=command(createGame('career','ATL',5),'emergency',{pos:'C'});

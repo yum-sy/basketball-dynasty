@@ -1,6 +1,7 @@
+import {filmOptions,startFilmPlan} from './film-room.js';
 import {draftOptions,scoutCost} from './run-plan.js';
 import {legacyMemory} from './legacy-memory.js';
-import {specializations} from './identity-play.js';
+import {specializations,identities as playStyles} from './identity-play.js';
 import {settleRunGoal,gameGoal,entryFloor,spotlight,bonusPick,refreshCost} from './tower-goals.js';
 import {matchMemory,signatureGame} from './game-memories.js';
 import {rotationStrategies,applyRotationStrategy} from './rotation-strategy.js';
@@ -119,7 +120,13 @@ function startMatch(s){
     chosen=assemble(s,team,s.opponentYear,target);
   }
   s.aiTactics=coachPlan(s,chosen.filter(available));
+  const trial=startFilmPlan(s);
   s.match=openMatch(s,chosen);
+  if(trial){
+    s.match.filmTrial=trial;
+    s.match.playCalls=[null,null];
+    s.match.playCalls[trial.side]=trial.tactic;
+  }
   delete s.lastTeamRecovery;
   startMatchPrep(s,s.match);
   startRoleGame(s,s.match);
@@ -166,7 +173,7 @@ function settle(s){
   finishRoleGame(s,m);
   stats(s,m);
   collectAwardGame(s,m);recordMilestones(s,m);
-  s.history.push({season:s.season,phase:s.phase,opponent,...(memory?{memory}:{}),
+  s.history.push({season:s.season,phase:s.phase,opponent,...(s.phase==='tower' && s.towerDraw?{drawKind:s.towerDraw.kind}:{}),...(memory?{memory}:{}),
     ...(s.mode==='legendary'?{opponentYear:s.opponentYear}:{}),...(m.forfeitSide!=null?{forfeitSide:m.forfeitSide}:{}),score:[...m.score],won,quarter:m.quarter});
   for(const p of s.roster){
     const mins=m.box[0][p.id].seconds/60;
@@ -513,6 +520,43 @@ export function rewardTraining(r){
 function secondPick(s,options){
   return draw({...options,excludedIdentities:[s.pending[0].identityId]},1,()=>random(s))[0];
 }
+// Forecast and grant use exactly the same capped player transformation.
+// Camp develops a single signature skill in addition to the shared workout.
+function practicePlayer(p,choice,won,style){
+  const camp=choice==='prospectCamp';
+  develop(p,camp?(won?2:1):.8,'legendary');
+  if(!camp)return null;
+  const keys=style?.keys??courtSkills;
+  const key=keys.filter(k=>p.attributes[k]<naturalAttributeCeiling(p,k))
+    .sort((a,b)=>p.attributes[b]-p.attributes[a])[0];
+  if(!key)return null;
+  const before=p.attributes[key];
+  p.specialization??={};
+  p.specialization[key]=(p.specialization[key]??0)+1/(1+rules.stars[p.stars]);
+  refresh(p,'legendary');
+  return p.attributes[key]>before?key:null;
+}
+export function individualForecast(s,id){
+  const p=s.roster.find(p=>p.id===id);
+  if(!p || !s.reward)return null;
+  const next=structuredClone(p);
+  const {category,amount}=rewardTraining(s.reward);
+  applyRewardTraining(next,category,amount);
+  const gains=Object.keys(p.attributes).filter(k=>next.attributes[k]>p.attributes[k])
+    .map(key=>({key,from:p.attributes[key],to:next.attributes[key]}));
+  return {before:p.ovr,after:next.ovr,gains};
+}
+export function practiceForecast(s,choice){
+  if(!s.reward || !['prospectCamp','teamPractice'].includes(choice))return [];
+  const style=playStyles.find(x=>x.id===s.identity?.id);
+  const players=choice==='prospectCamp'?(s.reward.prospectIds??[]).map(id=>s.roster.find(p=>p.id===id)).filter(Boolean):s.roster;
+  return players.map(p=>{
+    const next=structuredClone(p);
+    const skill=practicePlayer(next,choice,s.reward.won,style);
+    const gains=Object.keys(p.attributes).filter(k=>next.attributes[k]>p.attributes[k]);
+    return {id:p.id,name:p.name,before:p.ovr,after:next.ovr,skill,gains:gains.length};
+  });
+}
 function chooseReward(s,o){
   const reward=s.reward;check(reward,'선택할 보상이 없습니다.');
   check(['draw',...rewardOffers(reward)].includes(o.choice),'보상 종류를 확인하세요.');
@@ -530,10 +574,10 @@ function chooseReward(s,o){
     check(target,'성장 여유가 있는 선수를 선택하세요.');
     const {category,amount}=rewardTraining(reward);
     grantPlayerTraining(s,target,category,amount);
-  }else if(o.choice==='prospectCamp'){
-    for(const id of reward.prospectIds)develop(findPlayer(s,id),reward.won?2:1,s.mode);
-  }else if(o.choice==='teamPractice'){
-    for(const p of s.roster)develop(p,.8,s.mode);
+  }else if(o.choice==='prospectCamp'||o.choice==='teamPractice'){
+    const style=playStyles.find(x=>x.id===s.identity?.id);
+    const players=o.choice==='prospectCamp'?reward.prospectIds.map(id=>findPlayer(s,id)):s.roster;
+    for(const p of players)practicePlayer(p,o.choice,reward.won,style);
   }else if(o.choice==='tactics')s.towerCoachBonus=.026;
   else if(o.choice==='heal'){
     const target=findPlayer(s,o.id??s.roster.find(p=>p.injury>0)?.id);
@@ -674,6 +718,12 @@ export function command(state,type,o={}){
   check(s.phase!=='ended'||(s.mode==='legendary' && ((type==='reward'&&s.reward)||(type==='sign'&&s.pending.length))),'이 도전은 종료되었습니다.');
   if(s.match)check(['step','skip','tactics','lineup','autoLineup','assignRole','rotation','rotationStrategy','matchup','timeout','callPlay','restFouls'].includes(type),'경기 종료 후 이용하세요.');
   switch(type){
+    case 'filmPlan':{
+      check(!o.tactic || filmOptions(s).includes(o.tactic),'전술을 확인하세요.');
+      if(o.tactic)s.filmPlan={game:s.history.length,tactic:o.tactic};
+      else delete s.filmPlan;
+      break;
+    }
     case 'prepareMatch':selectMatchPrep(s,o.selected);break;
     case 'roleTrial':manageRoleTrial(s,o);break;
     case 'clubIssue':respondToClubIssue(s,o);break;

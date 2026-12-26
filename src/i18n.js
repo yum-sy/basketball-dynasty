@@ -45,11 +45,11 @@ function apply(node,key,current,write) {
 export function translateTree(root) {
   if(!root)return;
   if(root.nodeType===3) {
-    if(root.parentElement?.closest('script,style,noscript,textarea,[contenteditable=true]'))return;
+    if(root.parentElement?.closest('script,style,noscript,textarea,[contenteditable=true],[translate=no]'))return;
     apply(root,'text',root.data,v=>{root.data=v;});return;
   }
   if(root.nodeType===1) {
-    if(root.matches('script,style,noscript,textarea,[contenteditable=true]'))return;
+    if(root.matches('script,style,noscript,textarea,[contenteditable=true],[translate=no]'))return;
     if(root.tagName==='OPTION'&&!root.hasAttribute('value'))root.value=root.textContent;
     for(const attr of attrs)if(root.hasAttribute(attr))apply(root,attr,root.getAttribute(attr),v=>root.setAttribute(attr,v));
   }

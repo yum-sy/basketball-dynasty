@@ -1,3 +1,4 @@
+import {openingOpponents} from './match.js';
 import {freshDuo} from './run-rules.js';
 import {identities} from './identity.js';
 import {assemble} from './league.js';
@@ -21,8 +22,8 @@ export function draftOptions(s){
 export function scouting(s){
   const scratch={...s};
   const roster=assemble(scratch,s.opponent,s.opponentYear,s.aiStrength[s.opponent]+(s.phase==='tower'?s.floor*.55:0));
-  const five=roster.slice(0,5);
   const plan=coachPlan(scratch,roster.filter(available));
+  const five=openingOpponents(scratch,roster,plan);
   const areas=['threePoint','postScoring','driving','passing','perimeterDefense','interiorDefense'];
   const threats=areas.map(key=>{
     const ordered=[...five].sort((a,b)=>b.attributes[key]-a.attributes[key]);

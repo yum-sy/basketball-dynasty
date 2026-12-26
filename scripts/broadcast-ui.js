@@ -30,6 +30,7 @@ try {
       limits.set(e.quarter,Math.abs(score[0]-score[1])<=10?start:start/2);
     }
     return {
+      makes:result.events.flatMap((e,i)=>e.type==="make" ? [i+1] : []),
       finish:result.score,
       periods:result.quarter,
       indices:result.events.flatMap((e,i)=>e.clock<=limits.get(e.quarter) ? [i+1] : [])
@@ -43,15 +44,21 @@ try {
   assert.deepEqual(await page.locator('[data-act="watchMode"]').evaluateAll(els=>els.map(el=>el.dataset.mode)),["FAST","SMART","CLUTCH"]);
   await page.click('[data-act="watchMode"][data-mode="CLUTCH"]');
   if(await page.locator("#modal").evaluate(el=>el.open)) await page.locator(".dialoghead button").click();
-  await page.evaluate(()=>{
+  await page.evaluate(makes=>{
+    window.settledClocks=[];
     window.seenEvents=new Set();
     const sample=()=>{
       const board=document.querySelector(".live-match");
       if(board?.dataset.watchMode==="CLUTCH" && board.dataset.watchDetailed==="true" && Number(board.dataset.watchEvent)>0)
         window.seenEvents.add(Number(board.dataset.watchEvent));
+      if(board?.dataset.watchDetailed==="true" && Number(board.dataset.watchProgress)>.91 &&
+          makes.includes(Number(board.dataset.watchEvent))){
+        const clock=board.querySelector("[data-shot-clock]");
+        if(clock)window.settledClocks.push(clock.textContent);
+      }
     };
     new MutationObserver(sample).observe(document.querySelector("main"),{subtree:true,attributes:true,childList:true});
-  });
+  },expected.makes);
   await page.clock.install();
   await page.locator('[data-act="play"]').click();
   // Advance the display clock in small increments so the test exercises each actual playback event.
@@ -61,6 +68,7 @@ try {
     if(n%10===0 && await page.locator('[data-act="finalStats"]').count()) {finished=true;break;}
   }
   assert(finished,"The final horn should return to the result screen.");
+  assert.deepEqual(await page.evaluate(()=>[...new Set(window.settledClocks)]),["—"],"No live shot clock after a basket");
   const shown=await page.evaluate(()=>[...window.seenEvents]);
   assert.deepEqual(shown.filter(i=>expected.indices.includes(i)),expected.indices,"Closing plays should be displayed in order across all five periods");
   const score=await page.evaluate(async()=>(await (await import("/src/storage.js")).load("career")).lastMatch.score);

@@ -39,3 +39,12 @@ export function openingClass(state){
   }
   return {decisions,next:command(next,'autoLineup',{mode:'balanced'})};
 }
+
+// The sign commands pair a cut with an arrival to enforce the roster limit.
+// They are not one-for-one basketball recommendations.
+export function openingImpact(state){
+  const starters=state.roster.slice(0,5);
+  const mean=starters.length===5?Math.round(starters.reduce((n,p)=>n+p.ovr,0)/5):null;
+  const gaps=['PG','SG','SF','PF','C'].filter(pos=>!state.roster.some(p=>p.pos===pos || p.secondaryPositions?.includes(pos)));
+  return {mean,gaps};
+}

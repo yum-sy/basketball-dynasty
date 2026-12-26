@@ -60,3 +60,20 @@ test("already-addressed player situations cannot hide another eligible concern",
   s.lastMatch={box:[{card:{seconds:1140,threeAtt:6,threeMade:0}}]};
   assert.equal(getRelationship(s).kind,"coldShot");
 });
+
+test("signings ask for minutes based on their role and keep the terms when the coach edits the rotation",()=>{
+  const s=create();
+  s.roster[0].minutes=31;
+  for(let i=1;i<12;i++)s.roster.push({id:'x'+i,identityId:'other'+i,age:20,years:1});
+  assert.equal(getRelationship(s).promise.target,34);
+  respondToRelationship(s,{playerId:p.id,choice:"trust"});
+  s.roster[0].minutes=36;
+  assert.equal(getRelationship(s).promise.target,34);
+  settleRelationship(s,{sides:[s.roster,[]],box:[{card:{seconds:32*60}}]});
+  assert.equal(s.relationships.lastResult.outcome,"missed");
+  delete s.relationships;
+  s.roster[0].minutes=11;
+  assert.equal(getRelationship(s).promise.target,16);
+  s.roster.length=5;
+  assert.equal(getRelationship(s),null);
+});

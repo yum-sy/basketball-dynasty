@@ -1,3 +1,4 @@
+import {planName} from './dynasty.js';
 import {callReport,callSource,boostLabel} from './call-report.js';
 import {finishingMove} from './showcase.js';
 import {tacticLabels} from './ko.js';
@@ -12,7 +13,7 @@ const text=(ko,en)=>getLanguage()==='en'?en:ko;
 const names={
   horn:['버저와 동시에','At the horn'],lead:['리드 탈환','Takes the lead'],tie:['동점','All square'],
   plan:['작전 득점','Set play scores'],stop:['수비 성공','Defensive stop'],
-  break:['스틸 후 득점','Steal to score'],second:['두 번째 기회','Second chance'],
+  break:['스틸 후 득점','Steal to score'],second:['재공격 득점','Second chance'],putback:['리바운드 후 직접 득점','Own board → score'],
   hot:['득점 폭발','On fire'],block:['블록','Blocked'],steal:['스틸','Steal'],dunk:['슬램 덩크','Slam dunk']
 };
 function headline(beat){
@@ -38,14 +39,24 @@ export function paintBeat(root,clip,progress,colors){
   bar.querySelector('span').textContent=localize(p?.name??'')+extra;
 }
 
-export function openReel(match,{court={},floor=0,modal,h,periodLabel,clockLabel,colors,emit,quiet,reduced,teamLabel}){
+export function openReel(match,{switches=null,court={},floor=0,modal,h,periodLabel,clockLabel,colors,emit,quiet,reduced,teamLabel}){
   const events=match.events;
-  const highlights=buildReel(events,match.forfeitSide!=null);
-  const calls=calledPlays(events);
-  let reel=highlights.length?highlights:calls;
+  const highlights=switches?[]:buildReel(events,match.forfeitSide!=null);
+  const calls=switches?[]:calledPlays(events);
+  let reel=switches?.plays??(highlights.length?highlights:calls);
   if(!reel.length)return false;
-  const title=text('경기 하이라이트','Game highlights');
+  const title=switches?planName(switches.plan,text):text('경기 하이라이트','Game highlights');
+  // Keep completed reviews visible while the coach compares calls. This is
+  // local to the open film room and never reveals an unviewed outcome.
+  const reviewed=new Set();
   const rows=()=>reel.map(({index,beat,details,category,tactic},n)=>{
+    if(switches){
+      const {start,response,defense,points}=reel[n];
+      const e=events[start];
+      const label=response?text('대응','Counter'):planName(switches.plan,text);
+      const result=points?text(points+'실점',points+' PTS'):text('저지','Stop');
+      return '<button type="button" data-seek="'+n+'"><small>'+periodLabel(e.quarter)+' '+clockLabel(e.clock)+'</small><span>'+h(label)+'<small>'+h(localize(tacticLabels[defense]??defense))+'</small></span><b>'+result+'</b></button>';
+    }
     if(tactic){
       const e=events[index];
       const side=e.side===0?text('공격','Offense'):text('수비','Defense');
@@ -80,14 +91,18 @@ export function openReel(match,{court={},floor=0,modal,h,periodLabel,clockLabel,
   function select(n){
     position=n;camera={};paused=ended=false;
     quiet();load(reel[n].start);update();
-    if(reel===calls){
-      list.children[n].querySelector('span small').textContent='';
-      list.children[n].querySelector('b').textContent='▶';
-    }
     for(const row of list.children)row.setAttribute('aria-current',String(Number(row.dataset.seek)===n));
     const row=list.children[n];
     list.scrollTop=row.offsetTop-list.clientHeight/2+row.offsetHeight/2;
     schedule();
+  }
+  function showReceipt(n){
+    const e=events[calls[n].index];
+    const row=list.children[n];
+    const {path,result}=callReport(e,match.sides,text);
+    row.querySelector('span small').textContent=[path,result].filter(Boolean).join(' → ')+' · '+boostLabel(e,text);
+    row.querySelector('b').textContent=e.score.join('–');
+    reviewed.add(n);
   }
   function schedule(){cancelAnimationFrame(frame);frame=requestAnimationFrame(draw);}
   function draw(time){
@@ -103,13 +118,12 @@ export function openReel(match,{court={},floor=0,modal,h,periodLabel,clockLabel,
     score.firstElementChild.textContent=teams[0]+' '+shown.score[0];
     score.lastElementChild.textContent=shown.score[1]+' '+teams[1];
     score.children[1].textContent=periodLabel(shown.quarter)+' '+clockLabel(shown.clock);
-    if(shot.tactic && elapsed>=clip.duration){
+    if(reel===calls && elapsed>=clip.duration && !reviewed.has(position)){
       const row=list.children[position];
-      const receipt=row.querySelector('span small');
-      if(!receipt.textContent){
-        const {path,result}=callReport(clip.event,match.sides,text);
-        receipt.textContent=[path,result].filter(Boolean).join(' → ')+' · '+boostLabel(clip.event,text);
-        row.querySelector('b').textContent=clip.event.score.join('–');
+      const visible=row.offsetTop+row.offsetHeight>list.scrollTop && row.offsetTop<list.scrollTop+list.clientHeight;
+      showReceipt(position);
+      if(visible && row.offsetTop+row.offsetHeight>list.scrollTop+list.clientHeight){
+        list.scrollTop=row.offsetTop+row.offsetHeight-list.clientHeight;
       }
     }
     if(elapsed>=clip.duration && index<shot.index)load(index+1);
@@ -126,6 +140,7 @@ export function openReel(match,{court={},floor=0,modal,h,periodLabel,clockLabel,
       reel=b.dataset.cut==='best'?highlights:calls;
       for(const tab of root.querySelectorAll('[data-cut]'))tab.setAttribute('aria-pressed',String(tab===b));
       list.innerHTML=rows().join('');
+      if(reel===calls)reviewed.forEach(showReceipt);
       select(0);
     }
     if(b.hasAttribute('data-seek'))select(Number(b.dataset.seek));

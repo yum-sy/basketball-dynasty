@@ -1,3 +1,4 @@
+import {towerStyle} from './tower-style.js';
 import {available,fitness} from './health.js';
 import {matchBalance} from '../data/match-balance.js';
 import {legendarySeasons} from './legend-rosters.js';
@@ -158,7 +159,12 @@ export function matchBrief(s){
   const target=s.aiStrength[s.opponent]+(s.phase==='tower'?s.floor*.55:0);
   const opponents=s.mode==='career' && s.aiRosters?.[s.opponent] ||
     assemble({...s},s.opponent,s.mode==='legendary'?s.opponentYear:s.season,target);
-  return briefFor(s,opponents);
+  const brief=briefFor(s,opponents);
+  if(brief && s.phase==='tower'){
+    const profile=towerStyle(s,opponents);
+    if(profile)brief.rivalStyle=profile.id;
+  }
+  return brief;
 }
 
 export function selectMatchPrep(s,selected){

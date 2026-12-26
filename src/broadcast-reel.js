@@ -1,6 +1,6 @@
 import {reviewedPlay} from './call-report.js';
 import {unanswered,responseRun} from './bench-signal.js';
-import {highlightDetails,playTimeline} from './watch-playback.js';
+import {highlightDetails,playTimeline,retainedBoard} from './watch-playback.js';
 import {rules} from './rules.js';
 
 // Use only the possessions already shown. The final box score contains future points.
@@ -29,7 +29,11 @@ export function storyBeat(events,index){
   else if(e.points && margin===0 && e.quarter>=4 && e.clock<=120)kind='tie';
   else if(coached && (k===0?e.points:!e.points && e.reboundSide!==k && (stopped || e.type==='miss')))kind=k?'stop':'plan';
   else if(e.points && linked && prior.type==='steal' && prior.side!==k)kind='break';
-  else if(e.points && linked && prior.type==='offReb' && prior.side===k)kind='second';
+  else if(e.points && linked && retainedBoard(prior) && prior.side===k){
+    kind=prior.rebounderId===e.playerId && !e.assistId &&
+      (e.type==='make'||e.court?.andOne) &&
+      ['dunk','layup','inside'].includes(e.shotType)?'putback':'second';
+  }
   else if(responseRun(run,e.points))kind='run';
   else if(total>=20 && Math.floor(total/10)>Math.floor((total-e.points)/10))kind='hot';
   else if(stopped)kind=e.type;
@@ -41,7 +45,7 @@ export function storyBeat(events,index){
 
 function linkedFinish(previous,shot){
   return shot?.points>0 && shot.court?.active && previous?.court?.active && previous.quarter===shot.quarter &&
-    ((previous.type==='steal' && previous.side!==shot.side) || (previous.type==='offReb' && previous.side===shot.side));
+    ((previous.type==='steal' && previous.side!==shot.side) || (retainedBoard(previous) && previous.side===shot.side));
 }
 
 // Keep a varied reel, always keeping late changes of lead ahead of routine makes.
@@ -58,14 +62,19 @@ export function buildReel(events,forfeit=false){
     const decisive=!forfeit && index===clincher && event.side===winner && event.points>0 && event.quarter>=4 && event.clock<=24;
     const category=decisive?'winner':beat?.kind??details[0]?.kind;
     if(!category)continue;
-    if(['steal','secondChance'].includes(category) && linkedFinish(event,events[index+1]))continue;
+    // Merge the recovery and finish, but keep standalone records. An exit
+    // on the next possession can suppress its story, so do not discard the
+    // setup until there is a real clip that includes it.
+
     const combo=linkedFinish(events[index-1],event);
     const late=event.quarter>=4 && event.clock<=60 && Math.abs(event.score[0]-event.score[1])<=3;
     const priority=(details[0]?.priority??(combo?76:52))+(late?32:0)+(category==='horn'?50:0)+(decisive?100:0);
     const start=combo?index-1:index;
     entries.push({index,category,beat,details,priority,start});
   }
-  const ranked=entries.sort((a,b)=>b.priority-a.priority||b.index-a.index);
+  const grouped=new Set(entries.filter(play=>play.start<play.index).map(play=>play.start));
+  const ranked=entries.filter(play=>!grouped.has(play.index) ||
+    !['steal','secondChance','block','stop'].includes(play.category)).sort((a,b)=>b.priority-a.priority||b.index-a.index);
   const diverse=ranked.filter((play,i)=>ranked.findIndex(other=>other.category===play.category)===i);
   return [...new Set([...diverse,...ranked])].slice(0,12).sort((a,b)=>a.index-b.index);
 }

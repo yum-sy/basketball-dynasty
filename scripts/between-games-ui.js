@@ -54,6 +54,7 @@ try{
     const start=button("openmatch");const rect=await start.boundingBox();
     assert(rect && rect.y>=0 && rect.y+rect.height<=640);
     await start.click();await button("skip").click();
+    if(plan!=="report")await page.locator(".legendResult .resultDetails > summary").click();
     await page.locator(plan==="report"?".legendResult .rewardGrid":".legendResult .desk-recap").waitFor();
     const state=await page.evaluate(async()=>(await import("/src/storage.js")).load("legendary"));
     if(plan==="report")assert(!state.lastMatch.prepResult);

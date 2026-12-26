@@ -30,16 +30,22 @@ try{
    await save(c);
    const {draftOptions}=await import('/src/run-plan.js');
    const {identityFit}=await import('/src/identity.js');
-   let s=createGame('legendary','LAL',12355);
+   const {identityPlan}=await import('/src/identity-plan.js');
+   // Natural growth-policy clear from the 36700 tower-sample wave.
+   let s=createGame('legendary','IND',36711);
    for(let i=0;i<98;i++){
-     s=command(s,'autoLineup',{mode:'overall'});
      const ids=draftOptions(s);
-     if(ids.length)s=command(s,'chooseIdentity',{id:s.identity?.id??ids.sort((a,b)=>identityFit(s,b)-identityFit(s,a))[0]});
+     if(ids.length){
+       const id=s.identity?.id??ids.sort((a,b)=>identityFit(s,b)-identityFit(s,a))[0];
+       s=command(s,'chooseIdentity',{id});
+       const plan=identityPlan(s,id);
+       if(plan?.after>plan?.before)s=plan.next;
+     }
      if(s.towerEntry&&!s.towerEntry.seen)s=command(s,'enterTower');
      if(s.floor===15)break;
      s=command(s,'skip');
      if(s.phase==='ended')throw Error('Final fixture no longer reaches floor 15');
-     s=command(s,'reward',{choice:['teamPractice','tactics','prospectCamp','growth','recover','heal'].find(k=>s.reward.offers.includes(k))});
+     s=command(s,'reward',{choice:['teamPractice','prospectCamp','growth','tactics','recover','heal'].find(k=>s.reward.offers.includes(k))});
    }
    s=command(s,'step',{count:21});
    await save(s);

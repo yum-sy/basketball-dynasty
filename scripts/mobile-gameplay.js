@@ -32,6 +32,8 @@ try {
     await page.locator(".fixture").waitFor();
     for(const route of ["home","match"]){
       await page.locator('nav a[href$="/'+route+'"]').click();
+      await page.waitForURL("**#career/"+route);
+      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
       await controlFits(".recruitBeforeTipoff");
       assert.equal(await act("openmatch").count(),0);
       assert.match(await page.locator(".matchRosterNote").innerText(),/0\/5/);

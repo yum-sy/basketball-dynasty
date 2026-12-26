@@ -1,7 +1,10 @@
+import {secondPlan,planName,answerTo} from './dynasty.js';
+import {rivalReport} from './tower-report.js';
 import {runRule,freshDuo,isRevenge,rivalTeam} from './run-rules.js';
 import {runGoals} from './tower-goals.js';
 import {draftOptions,scouting,franchiseSeries,scoutCost} from './run-plan.js';
 import {branchOf,specialty,branchEligible} from './identity-branches.js';
+import {identityPlan,identityUsage} from './identity-plan.js';
 import {identities,identityFit,pathPreview} from './identity.js';
 import {legendOdds} from './legend-rosters.js';
 import {ranking,rotationStrength} from './league.js';
@@ -43,13 +46,39 @@ export function runNotes(s,{rosterText:t,h,localize,teamLabel}){
     pairs.map(d=>'<article><b>'+name(d.passer)+' → '+name(d.scorer)+'</b><small>'+
       (d.key===duo?.key?t('지난 경기 도움 '+duo.count+' · ','Last game '+duo.count+' AST · '):'')+t('최다 '+d.record+' · '+d.games+'경기','Best '+d.record+' · '+d.games+' games')+'</small></article>').join('')+'</section></div>';
 }
-export function identityDesk(s,{rosterText:t,btn,h,localize},selected){
+function planCard(s,id,drafting,{rosterText:t,btn,h,localize,tacticLabels}){
+  const plan=identityPlan(s,id);
+  if(!plan)return '';
+  const {scheme,focus,swap,lead,before,after,manual,matched}=plan;
+  const name=p=>h(localize(p.name));
+  const lines=[];
+  if(scheme){
+    const change=scheme==='deep'?t('벤치 확대','Deep bench'):h(localize(tacticLabels[scheme]??scheme));
+    const loss=(s.familiarity??0)-(plan.next.familiarity??0);
+    lines.push(change+(loss>0?t(' · 숙련 −',' · Familiarity −')+loss:''));
+  }
+  if(focus)lines.push(t('공격 중심 ','Focus · ')+name(focus));
+  if(swap)lines.push(t('선발 ','Start ')+name(swap.in)+' ← '+name(swap.out));
+  if(!lines.length){
+    if(!matched && id==='bench' && manual)lines.push(t('수동 시간 유지 · 벤치 확대 검토','Custom minutes kept · consider deep bench'));
+    else if(lead)lines.push(t('강점 선수 · ','Key player · ')+name(lead));
+    else lines.push(t('필요한 역할의 선수 부족','Missing a rotation player'));
+  }
+  if(lead && scheme && !swap && !focus && !s.identity?.level)lines.push(t('강점 선수 · ','Key player · ')+name(lead));
+  const fit=t('적합도 ','Fit ')+before+'%'+(after>before?' → '+after+'%':'');
+  const option=after<=before?'':drafting?
+    '<label><input type="checkbox" id="styleProposal">'+t('추천 적용','Use plan')+'</label>':
+    btn('applyStylePlan',t('추천 적용','Apply plan'),'compact');
+  return '<aside class="stylePlan"><b>'+fit+'</b><span>'+lines.join('<br>')+'</span>'+option+'</aside>';
+}
+export function identityDesk(s,ctx,selected){
+  const {rosterText:t,btn,h,localize}=ctx;
   const draft=draftOptions(s), current=byId(s.identity?.id);
   const ids=draft.length?draft:current?[current.id]:identities.map(x=>x.id);
   const [picked,key]=(selected??'').split('/');
   const id=ids.includes(picked)?picked:ids[0], x=byId(id);
-  const intro=draft.length?(current?t('마지막 선택 · 현재 철학 진화 또는 새 철학 Ⅰ','Final choice · Evolve or switch to level I'):
-    t('이번 도전의 세 후보입니다. 41경기 후 한 번 더 선택합니다.','Choose one of three. Refine your style after game 41.')):
+  const intro=draft.length?(current?t('마지막 선택 · 진화 또는 전환','Final pick · Evolve or switch'):
+    t('첫 선택 · 41경기 후 진화 또는 전환','Pick one · Evolve or switch after 41')):
     current?(s.identity.decided?t('이번 도전의 팀 철학','Locked for this run'):t('41경기 후 강화 또는 전환','Evolve or switch after game 41')):
     s.phase==='tower'?t('다음 도전에서 선택할 수 있습니다.','Available on your next run.'):t('5경기를 치르면 이 중 세 가지가 제시됩니다.','Three of these styles will be offered after game 5.');
   const evolve=current?.id===id && draft.length;
@@ -66,9 +95,10 @@ export function identityDesk(s,{rosterText:t,btn,h,localize},selected){
   return '<section class="styleDesk"><p>'+intro+'</p><div>'+ids.map(key=>{
     const item=byId(key),fit=identityFit(s,key);
     return btn('viewStyle','<i>'+badges[key]+'</i>'+localized(item,t)+'<b>'+fit+'%</b><meter min="0" max="100" value="'+fit+'"></meter>','',`data-id="${key}" aria-pressed="${key===id}"`);
-  }).join('')+'</div><small>'+(evolve?t('★ 추천 기준 · 특기와 시즌 기록','★ Pick by skills and stats'):t('선수단·전술 적합도 · 코트 위 5인에 따라 변동','Roster & tactic fit · changes with the five on court'))+'</small>'+
+  }).join('')+'</div><small>'+(evolve?t('★ 추천 기준 · 특기와 시즌 기록','★ Pick by skills and stats'):t('선수단·전술 적합도 · 승률과 별도','Fit measures roster and tactics'))+'</small>'+
     '<h3>'+localized(x,t)+(evolve?' Ⅰ → Ⅱ':'')+'</h3><p>'+localized(x,t,'fit')+'</p><p class="perk">+ '+localized(x,t,'benefit')+'</p><p class="cost">− '+localized(x,t,'cost')+'</p>'+
-    paths+
+    paths+planCard(s,id,draft.length,ctx)+
+    (!draft.length&&current?identityEvidence(s,t):'')+
     (draft.length?btn('chooseIdentity',localized(path??x,t)+' · '+(evolve?t('강화 확정','Upgrade'):current?t('전환 확정','Switch'):t('선택 확정','Confirm')),'primary','data-id="'+id+'"'+(path?' data-branch="'+path.key+'"':'')):'')+'</section>';
 }
 export function scoutDesk(s,{rosterText:t,btn,localize,h,tacticLabels}){
@@ -77,7 +107,17 @@ export function scoutDesk(s,{rosterText:t,btn,localize,h,tacticLabels}){
   const {plan,attack,defense,best,weak}=scouting(s);
   const names={threePoint:t('3점','Threes'),postScoring:t('포스트','Post'),driving:t('돌파','Drives'),passing:t('패스','Passing'),perimeterDefense:t('외곽 수비','Perimeter D'),interiorDefense:t('골밑 수비','Interior D')};
   const label=key=>h(localize(tacticLabels[key]??key));
-  return '<section class="styleDesk"><p class="cost">'+t('경계 · ','Watch · ')+names[best.key]+' '+best.rating+' · '+h(localize(best.player.name))+'</p><p class="perk">'+t('약점 · ','Weak spot · ')+names[weak.key]+' '+weak.rating+'</p><small>'+t('선발 5인 평균 · 6개 영역 비교','Starting five averages · six categories')+'</small><h3>'+t('예상 전술 → 대응','Projected → Counter')+'</h3><p>'+label(plan.offense)+' → '+label(defense)+'</p><p>'+label(plan.defense)+' → '+label(attack)+'</p><small>'+t('우리 전술에 따라 상대도 변경할 수 있습니다.','The opponent can adjust to your setup.')+'</small>'+btn('scoutTactics',t('전술 설정','Set tactics'),'primary')+'</section>';
+  const style=plan.rivalStyle && rivalReport(plan.rivalStyle,t,s);
+  const fallback=style && (s.floor>=10 || s.towerDraw?.kind==='ambush')?secondPlan(plan.rivalStyle,s.opponent,s.opponentYear):null;
+  const extra=fallback?'<p class="perk">'+t('전환 시 · ','On switch · ')+planName(fallback,t)+' → '+label(answerTo(fallback))+'</p>':'';
+  const onBall=plan.rivalStyle==='press' || (style && plan.defense==='2-3 Zone');
+  const current=onBall?s.tactics.offense:s.tactics.defense;
+  const next=onBall?attack:defense;
+  const loss=Math.min(s.familiarity??0,12);
+  const action=style?(current===next?'<p class="perk">✓ '+label(next)+t(' 사용 중',' active')+'</p>':
+    btn('towerCounter',t('기본 ','Set ')+(onBall?t('공격','offense'):t('수비','defense'))+' · '+label(next)+
+      (loss?t(' · 숙련 −',' · Familiarity −')+loss:''),'primary')):'';
+  return '<section class="styleDesk">'+(style?'<p><b>'+h(style.title)+'</b> · '+h(style.read)+'</p>':'')+'<p class="cost">'+t('강점 · ','Strength · ')+names[best.key]+t(' 평균 ',' avg ')+best.rating+' · '+h(localize(best.player.name))+'</p><p class="perk">'+t('약점 · ','Weak spot · ')+names[weak.key]+t(' 평균 ',' avg ')+weak.rating+'</p><small>'+t('선발 5인 평균 · 6개 영역 비교','Starting five averages · six categories')+'</small><h3>'+t('예상 전술 → 대응','Projected → Counter')+'</h3><p>'+label(plan.offense)+' → '+label(defense)+'</p><p>'+label(plan.defense)+' → '+label(attack)+'</p>'+extra+'<small>'+t('우리 전술에 따라 상대도 변경할 수 있습니다.','The opponent can adjust to your setup.')+'</small>'+action+btn('scoutTactics',t('전술 설정','Set tactics'),style?'':'primary')+'</section>';
 }
 export function routeDesk(s,{h,btn,teamLabel,seasonLabel,localize,rosterText:t}){
   const style=branchOf(s.identity)??byId(s.identity?.id);
@@ -133,11 +173,25 @@ export function seasonRace(s,t){
 }
 
 // Actual box scores, not estimates of points caused by a modifier.
-export function identityLine(s,t){
+export function identityEvidence(s,t){
+  const report=identityUsage(s.lastMatch);
+  if(!report)return '';
+  const {id,active,total,value}=report;
+  const unit=id==='press'?t('수비','Defense'):id==='towers'?t('공수','Both ends'):t('공격','Offense');
+  const label={break:t('속공 득점','Break points'),towers:t('리바운드','REB'),arc:t('3점 성공','3PM'),motion:t('도움','AST'),press:t('상대 실책','Opp TO'),bench:t('벤치 득점','Bench points'),ace:t('에이스 득점','Ace points')}[id];
+  const duo=freshDuo(s);
+  return (duo?'<small>'+t('듀오 '+duo.count+'도움','Duo '+duo.count+' AST')+'</small>':'')+'<aside class="styleEvidence">'+t('지난 경기 · ','Last game · ')+localized(byId(id),t)+' · '+unit+' '+active+'/'+total+'<b>'+t('발동 중 ','While active · ')+label+' '+value+'</b></aside>';
+}
+export function identityLine(s,t,compact=false){
   const style=byId(s.identity?.id),m=s.lastMatch;
   const duo=freshDuo(s);
   const notice=duo?t('듀오 '+duo.count+'도움','Duo '+duo.count+' AST'):'';
   if(!style || !m?.box?.[0] || !m.starters?.[0])return notice;
+  const usage=identityUsage(m);
+  if(usage){
+    const stat={break:t('속공 득점','Break PTS'),towers:t('리바운드','REB'),arc:t('3점 성공','3PM'),motion:t('도움','AST'),press:t('상대 실책','Opp TO'),bench:t('벤치 득점','Bench PTS'),ace:t('에이스 득점','Ace PTS')}[usage.id];
+    return localized(branchOf(m.playedIdentity)??byId(usage.id),t)+(compact?'':t(' · 발동 ',' · Active ')+usage.active+t('회',''))+' · '+stat+' '+usage.value;
+  }
   const rows=Object.values(m.box[0]);
   const sum=(key,list=rows)=>list.reduce((v,p)=>v+p[key],0);
   const metric={

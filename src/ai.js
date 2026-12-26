@@ -1,3 +1,4 @@
+import {towerStyle} from './tower-style.js';
 import {available} from './health.js';
 import {matchBalance} from '../data/match-balance.js';
 import {clamp, positions, random, rules} from './rules.js';
@@ -113,6 +114,28 @@ export function coachPlan(state, roster, match) {
   const players = [...roster].sort((a, b) => b.ovr - a.ovr).slice(0, 8);
   const read = random(state);
   const awareness = coachingAttention(state);
+  // Freeze the identity at tipoff, but re-evaluate the available initiator.
+  // Old matches without a recorded identity continue under the original AI.
+  const rival=(!match || match.rivalStyle) && towerStyle(state,roster,match?.rivalStyle);
+  if(rival){
+    const {id,offense,defense,focusId,outside,tempo}=rival;
+    const plan={rivalStyle:id,offense,defense,focusId,outside,tempo,automated:true};
+    if(match && read<awareness*scoutingDepth(state)){
+      const response=scoutingPlan(state,players,offense,players[0],match);
+      plan.primaryThreat=response.primaryThreat;
+      // Keep the team system, changing the outlet against observed coverage.
+      plan.outside=clamp(outside+response.outside*.4,-1,1);
+      // After halftime, a repeatedly shown set earns a counter even in a
+      // close game. A single bench call cannot give away the next tactic.
+      const recent=match.events.slice(-16).filter(e=>e.side===0).slice(-5);
+      const repeated=match.quarter>=3 && recent.filter(e=>e.court?.offense===state.tactics.offense).length>=4;
+      if(repeated || response.closeOut || response.primaryThreat || match.score[0]-match.score[1]>=6){
+        plan.defense=response.defense;
+        plan.closeOut=response.closeOut;
+      }
+    }
+    return plan;
+  }
   if (read > awareness) {
     return {offense: sample(state, rules.offense), defense: sample(state, rules.defense), automated: true};
   }
@@ -161,6 +184,6 @@ export function intervalAdjustment(state, match) {
   const deficit = match.score[0] - match.score[1];
   if (match.quarter < 4 || Math.abs(deficit) < 5) return;
   state.aiTactics.tempo = deficit > 0 ? 1 : -1;
-  state.aiTactics.outside = deficit > 8 ? .75 : 0;
+  if(!state.aiTactics.rivalStyle || deficit>8)state.aiTactics.outside = deficit > 8 ? .75 : 0;
   if (deficit > 10 && (!state.aiTactics.primaryThreat && !state.aiTactics.closeOut || match.clock<=120)) state.aiTactics.defense = 'Full Court Press';
 }

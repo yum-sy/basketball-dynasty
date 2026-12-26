@@ -121,3 +121,75 @@
  .in-game main .game-page .live-match .score>div:nth-child(2){grid-column:1/-1;grid-row:2;display:flex;gap:6px;padding:2px;line-height:1.2}
  .in-game main .game-page .live-match .score [data-court-count]{width:auto}
 }
+
+@media(orientation:landscape) and (max-height:510px){
+ #modal:has(.call-choices){max-height:96dvh;width:min(97vw,880px);--ui-gap:4px;--ui-inset:5px}
+ #modal:has(.call-choices) .dialoghead{padding-block:1px}
+ #modal:has(.call-choices) #dialogbody{display:grid;grid-template-columns:minmax(150px,30%) minmax(0,1fr);gap:4px 8px;align-items:center}
+ #modal:has(.call-choices) #dialogbody>*{grid-column:1;min-width:0}
+ #modal:has(.call-choices) #dialogbody .call-choices{grid-column:2;grid-row:1/span 6;gap:4px;margin:0;align-self:stretch;grid-auto-rows:1fr}
+ #modal:has(.call-choices) .call-choices button{min-height:42px;padding:3px 4px}
+ #modal:has(.call-choices) .call-choices strong{font-size:13px}
+ #modal:has(.call-choices) #dialogbody :is(p,.filmRead,.filmRead b,button:not([data-act=callPlay])){font-size:12px;line-height:1.25;margin:0}
+ #modal:has(.call-choices) #dialogbody button:not([data-act=callPlay]){min-height:34px;padding:2px}
+ #modal:has(.call-choices) .filmRead{display:block;padding:3px}
+ #modal:has(.call-choices) .filmRead b{display:block}
+ #modal:has(.call-choices) .timeout-floor{height:clamp(43px,16dvh,78px);width:100%;object-fit:contain;margin:0}
+}
+
+#modal .floorUnits{display:grid;gap:7px}
+#modal .floorUnits :is(.unitHead,.lineItem){display:grid;grid-template-columns:minmax(0,1fr) 50px 37px;gap:3px;font-size:13px;padding:5px;line-height:1.2;text-align:center;align-items:center}
+#modal .floorUnits :is(.unitHead,.lineItem)>:first-child{text-align:left}
+#modal .floorUnits .unitHead{color:var(--cream);background:var(--green)}
+#modal .floorUnits .lineItem>*{color:var(--ink);min-width:0;overflow-wrap:anywhere}
+#modal .floorUnits .lineItem .dangerFouls{background:#932e26;color:white}
+@media(min-width:580px),(orientation:landscape){
+ #modal .floorUnits{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(orientation:portrait) and (max-height:680px){
+ #modal:has(.call-choices){width:97vw;max-height:96dvh;--ui-inset:5px;--ui-gap:4px}
+ #modal:has(.call-choices) #dialogbody{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+ #modal:has(.call-choices) #dialogbody>*:not(.call-choices,[data-act=resumeCourt]){grid-column:span 2;margin:0}
+ #modal:has(.call-choices) .call-choices{display:contents}
+ #modal:has(.call-choices) #dialogbody :is(p,.filmRead,.filmRead b,[data-act=resumeCourt]){font-size:12px;line-height:1.25;padding:3px}
+ #modal:has(.call-choices) .call-choices button{padding:3px 4px}
+}
+
+/* Retain the player as the coach scrolls from shooting to defensive stats. */
+#modal .boxTable table{border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}
+#modal .boxTable :is(th,td){padding:5px;text-align:center}
+#modal .boxTable :is(th,td):first-child{position:sticky;left:0;text-align:start;box-shadow:2px 0 #35535b}
+#modal .boxTable tr:nth-child(odd) td:first-child{background:#fff8e3}
+@media(max-width:490px){
+ #modal:has(.boxTable){width:97vw;--ui-inset:5px}
+ #modal .boxTable :is(th,td){font-size:12px;padding:4px;line-height:1.2}
+ #modal .boxTable :is(th,td):first-child{min-width:94px;max-width:112px;white-space:normal;overflow-wrap:anywhere}
+}
+
+/* The amber keys control play. Keep reference screens on a separate dark rail. */
+.in-game .game-page .live-match .match-sheets button{
+ background:#193b46;color:#ffefcc;border:1px solid #597d80;box-shadow:inset 0 -2px #0c2630;
+}
+.in-game .game-page .live-match .match-sheets button:is(:hover,:focus-visible,[aria-pressed=true]){
+ background:#255257;color:#ffdb83;border-color:#ffcf70;
+}
+.in-game .game-page .live-match .match-sheets button:active{box-shadow:none;background:#10282f}
+.in-game .game-page .live-match [data-watch-beat]:not(:empty){color:#80e4bd;padding-inline:3px}
+.live-match .score b,.live-match .metrics b{font-variant-numeric:tabular-nums}
+.in-game .game-page .live-match[data-watch-side="0"] .score>div:first-child,
+.in-game .game-page .live-match[data-watch-side="1"] .score>div:last-child{
+ background:#214244;box-shadow:inset 0 -2px #ffce6c;
+}
+@media(orientation:landscape) and (min-height:511px),(orientation:portrait) and (min-width:701px){
+ .in-game main .game-page .live-match .match-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .in-game main .game-page .live-match .match-controls:has(>button:nth-child(5)){grid-template-columns:repeat(6,minmax(0,1fr))}
+ .in-game main .game-page .live-match .match-controls:has(>button:nth-child(5)) button{grid-column:span 2}
+ .in-game main .game-page .live-match .match-controls:has(>button:nth-child(5)) button:nth-child(-n+2){grid-column:span 3}
+ .in-game main .game-page .live-match .match-controls button{font-size:clamp(12px,1.15vw,15px);padding:3px;min-width:0}
+ .in-game main .game-page .live-match .match-sheets button{font-size:clamp(11px,1vw,14px);padding:3px 1px;line-height:1.15;min-height:36px}
+}
+@media(orientation:portrait) and (min-height:730px) and (max-width:900px){
+ .in-game main .game-page .live-match .match-sheets button{min-height:39px}
+ .in-game main .game-page .live-match .match-controls button{min-height:43px}
+ .in-game main .game-page .live-match .match-tactics select{height:38px}
+}

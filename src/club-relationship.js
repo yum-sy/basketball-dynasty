@@ -1,6 +1,17 @@
 import {available} from "./health.js";
 import {clamp} from "./rules.js";
 
+import {projectedMinutes} from "./rotation-strategy.js";
+import {roleMinutes,rosterAssignments} from "./roster-plan.js";
+import {matchBalance} from "../data/match-balance.js";
+
+// Match the rotation editor, including manual minute overrides.
+export function plannedRoleMinutes(s,p,slot){
+  if(s.rotationStrategy)return projectedMinutes(s)[p.id]??0;
+  if(p.minutes!=null)return p.minutes;
+  if(slot)return roleMinutes(slot);
+  return s.roster.indexOf(p)<5?matchBalance.rotation.starterMinutes:matchBalance.rotation.benchMinutes;
+}
 function concerns(s,p) {
   const game=s.history.length;
   const offers=[];
@@ -33,6 +44,26 @@ function concerns(s,p) {
   if ((p.version==="VETERAN" || p.age>=30) && p.joinedAtGame!=null &&
       game>=p.joinedAtGame && game-p.joinedAtGame<=2)
     propose("arrival",74);
+  if(offers.length && s.roster.length>=5){
+    const slot=s.rotationPlan && Object.entries(rosterAssignments(s)).find(([,id])=>id===p.id)?.[0];
+    const planned=plannedRoleMinutes(s,p,slot);
+    const depth=s.roster.filter(available).length;
+    for(const offer of offers){
+      const goal=offer.promise;
+      if(goal.stat!=="minutes")continue;
+      if(goal.direction==="max"){
+        goal.target=Math.min(24,Math.max(12,planned-5));
+      }else{
+        // A bench breakout earns a longer shift. A player who lost his role
+        // wants his old share back. Do not ask for more than regulation allows.
+        const stretch=planned+(planned>=25?3:5);
+        goal.target=Math.min(48,Math.max(goal.target,stretch,
+          offer.usualMinutes??0,offer.kind==="benchBreak"?offer.lastMinutes+2:0));
+      }
+    }
+    // A team with no bench cannot promise rest or a competitive minute increase.
+    return offers.filter(o=>o.promise.stat!=="minutes" || depth>5);
+  }
   return offers;
 }
 

@@ -144,13 +144,9 @@ function applyEffects(s, effects, targets, develop) {
       treatment(p, s, -effects.injury * intervalDays(s));
   }
 }
-export function resolveEvent(s, choice, develop) {
-  const pending = s.event;
-  if (!pending || !["accept", "pass"].includes(choice))
-    throw Error("이벤트 선택을 확인하세요.");
-  const definition = eventById.get(pending.kind);
-  if (!definition && choice === "accept")
-    throw Error("이벤트를 확인할 수 없습니다.");
+function eventTerms(s,choice){
+  const pending=s.event;
+  const definition=eventById.get(pending.kind);
   const targets = definition?.pick
     ? (pending.targets ?? []).map((t) =>
         s.roster.find((p) => p.id === t.id && p.identityId === t.identityId),
@@ -158,19 +154,31 @@ export function resolveEvent(s, choice, develop) {
     : s.roster.filter((p) => !definition?.young || p.age <= 23);
   const stale =
     definition?.pick && (!targets.length || targets.some((p) => !p));
-  if (stale && choice === "accept")
-    throw Error("대상 선수가 변경되었습니다. 다른 선택으로 제안을 종료하세요.");
   const effects =
     choice === "accept"
       ? (definition?.effects ?? definition)
       : definition?.alternative;
+  const result=stale?"대상 선수 변경으로 종료":outcomeText(effects??{});
+  return {definition,targets,stale,effects,result};
+}
+export function decisionEffect(s,choice){
+  return eventTerms(s,choice).result;
+}
+export function resolveEvent(s, choice, develop) {
+  const pending = s.event;
+  if (!pending || !["accept", "pass"].includes(choice))
+    throw Error("이벤트 선택을 확인하세요.");
+  const {definition,targets,stale,effects,result}=eventTerms(s,choice);
+  if (!definition && choice === "accept")
+    throw Error("이벤트를 확인할 수 없습니다.");
+  if (stale && choice === "accept")
+    throw Error("대상 선수가 변경되었습니다. 다른 선택으로 제안을 종료하세요.");
   if (effects && !stale) applyEffects(s, effects, targets, develop);
   const action =
     choice === "accept"
       ? (pending.acceptLabel ?? "수락")
       : (pending.declineLabel ?? "거절");
   const names = pending.targets?.map((t) => t.name).join(", ");
-  const result = stale ? "대상 선수 변경으로 종료" : outcomeText(effects ?? {});
   s.news = [
     ...(s.news ?? []),
     [s.season, s.games, pending.title ?? pending.kind, names, action, result]

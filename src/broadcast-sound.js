@@ -48,7 +48,7 @@ export function broadcastSoundCues(clip,previousEvent){
   const live=event.type!=="free" || field!==1;
   const samePeriod=previousEvent && previousEvent.quarter===event.quarter;
   const afterSteal=samePeriod && previousEvent.type==="steal" && previousEvent.side!==event.side;
-  const transition=event.court?.offense==="Run and Gun" || afterSteal;
+  const transition=event.court?.offense==="Run and Gun" || afterSteal || (event.court?.styleId==="break" && !event.court.playCall);
   const drive=["inside","layup","dunk"].includes(event.shotType);
 
   if(live){

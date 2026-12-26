@@ -1,3 +1,4 @@
+import {athletePose} from "./athlete.js";
 import { courtFrame, reducedCourtProgress, shotArrivalPhase } from "./choreography.js";
 // Original pixel artwork. All geometry is drawn on a fixed-resolution grid.
 const skins = [
@@ -114,6 +115,105 @@ function jerseyNumber(c, number, ink) {
           );
     });
 }
+function drawHead(c,a,high){
+  const {skin,hairColor:hair}=a,dark="#25332e";
+  box(c, -3, -26 - high, 6, 7, skin);
+  box(c, -4, -25 - high, 1, 4, skin);
+  if (a.hair > 1) {
+    box(c, -3, -27 - high, 6, 2, hair);
+    box(c, -4, -26 - high, 2, 2 + (a.hair % 4), hair);
+    if (a.hair >= 8) box(c, -2, -28 - high, (a.hair % 4) + 2, 2, hair);
+    if (a.hair >= 16) box(c, -5, -27 - high, 3, 2 + (a.hair % 5), hair);
+  }
+  if (a.beard >= 6)
+    box(
+      c,
+      -2,
+      -21 - high,
+      3 + (a.beard % 2),
+      1 + (a.beard % 3 === 0 ? 1 : 0),
+      hair,
+    );
+  if (a.headband > 1) box(c, -3, -25 - high, 6, 1, gearColors[a.headband % 5]);
+  box(c, 2, -23 - high, 1, 1, dark);
+}
+function athleteScale(a,scale,facing,b){
+  return [facing*scale*(.94+a.build*.025)*(b.gait==="pivot"||b.gait==="power"?1.08:1),scale*(.94+a.height*.02)];
+}
+
+function worldBall(x,y,sx,sy,rig){
+  return [Math.round(x)+sx*rig.ball[0],Math.round(y)+sy*rig.ball[1]];
+}
+
+export function athleteBall(x,y,seed,size,motion,facing,body){
+  const [sx,sy]=athleteScale(appearance(seed),size,facing,body);
+  return worldBall(x,y,sx,sy,athletePose(motion,body));
+}
+
+function drawAthlete(c,x,y,a,jersey,scale,motion,facing,year,body){
+  const [sx,sy]=athleteScale(a,scale,facing,body);
+  const rig=athletePose(motion,body);
+  const {feet,arms,hip,chest}=rig;
+  const dark="#172c3b",trim=jersey==="#f1e5bd"?dark:"#fff1c8";
+  const bone=(u,v,color,w=2)=>line(c,u[0]-w/2,u[1]-w/2,v[0]-w/2,v[1]-w/2,color,w);
+  const arm=(points,near)=>{
+    const [shoulder,elbow,wrist,fingers]=points;
+    bone(shoulder,elbow,dark,3);
+    bone(elbow,wrist,dark,3);
+    bone(shoulder,elbow,a.skin);
+    bone(elbow,wrist,!near&&a.sleeve>5?gearColors[a.sleeve%5]:a.skin);
+    if(rig.twoHands)bone(wrist,fingers,dark,3);
+    bone(wrist,fingers,a.skin);
+    if(rig.twoHands)box(c,wrist[0]-1,wrist[1],2,1,trim);
+    box(c,shoulder[0]-1,shoulder[1]-1,2,2,a.undershirt>5?trim:jersey);
+  };
+  c.save();
+  c.translate(Math.round(x),Math.round(y));
+  c.scale(sx,sy);
+  for(const [i,[thigh,knee,ankle]] of feet.entries()){
+    bone(thigh,knee,dark,3);
+    bone(knee,ankle,dark,3);
+    bone(thigh,knee,a.skin);
+    bone(knee,ankle,!i&&a.leg>4?gearColors[a.leg%5]:a.skin);
+    box(c,ankle[0]-1,ankle[1]-2,2,2,"#eadcbb");
+    box(c,ankle[0]-2,ankle[1],5,2,dark);
+    box(c,ankle[0]-1,ankle[1],4,1,gearColors[a.shoe%5]);
+  }
+  arm(arms[0],false);
+  const [hx,hy]=hip;
+  box(c,hx-4,hy-1,9,year<1995?4:5,dark);
+  box(c,hx-4,hy,9,year<1995?2:3,jersey);
+  box(c,hx-4,hy+1,1,2,trim);box(c,hx+4,hy+1,1,2,trim);
+  if(year<1995)box(c,hx-4,hy+2,9,1,trim);
+  for(let i=0;i<9;i++){
+    const mid=chest[0]+(hx-chest[0])*i/8;
+    box(c,mid-4,chest[1]+i,9,1,dark);
+    box(c,mid-3,chest[1]+i,7,1,jersey);
+  }
+  c.save();
+  c.translate(Math.round((hx+chest[0])/2),Math.round(chest[1]+18));
+  if(facing<0){c.translate(1,0);c.scale(-1,1);}
+  jerseyNumber(c,a.number,trim);
+  c.restore();
+  c.save();
+  c.translate(Math.round(chest[0]),Math.round(chest[1]+18));
+  box(c,-2,-20,5,2,a.skin);
+  drawHead(c,a,0);
+  c.restore();
+  // Keep the guide forearm readable over hair, behind the ball. Leave
+  // the face clear while the player is still bringing the ball up.
+  if(rig.twoHands && arms[0][2][1]<chest[1]-7){
+    const [,elbow,wrist,fingers]=arms[0];
+    bone(elbow,wrist,dark,3);
+    bone(elbow,wrist,a.skin);
+    bone(wrist,fingers,a.skin);
+    box(c,wrist[0]-1,wrist[1],2,1,trim);
+  }
+  arm(arms[1],true);
+  c.restore();
+  return worldBall(x,y,sx,sy,rig);
+}
+
 export function sprite(
   c,
   x,
@@ -131,8 +231,8 @@ export function sprite(
 ) {
   const a = appearance(seed),
     skin = a.skin,
-    dark = "#25332e",
-    hair = a.hairColor;
+    dark = "#25332e";
+  if(body.role)return drawAthlete(c,x,y,a,jersey,scale,motion,facing,year,body);
   c.save();
   c.translate(Math.round(x), Math.round(y));
   c.scale(
@@ -267,25 +367,7 @@ export function sprite(
   if (a.sleeve > 2)
     box(c, -6, -15 + step, 2, 2 + (a.sleeve % 3), gearColors[a.sleeve % 5]);
   jerseyNumber(c, a.number,jersey==="#f1e5bd"?"#112e43":"#fff1c8");
-  box(c, -3, -26 - high, 6, 7, skin);
-  box(c, -4, -25 - high, 1, 4, skin);
-  if (a.hair > 1) {
-    box(c, -3, -27 - high, 6, 2, hair);
-    box(c, -4, -26 - high, 2, 2 + (a.hair % 4), hair);
-    if (a.hair >= 8) box(c, -2, -28 - high, (a.hair % 4) + 2, 2, hair);
-    if (a.hair >= 16) box(c, -5, -27 - high, 3, 2 + (a.hair % 5), hair);
-  }
-  if (a.beard >= 6)
-    box(
-      c,
-      -2,
-      -21 - high,
-      3 + (a.beard % 2),
-      1 + (a.beard % 3 === 0 ? 1 : 0),
-      hair,
-    );
-  if (a.headband > 1) box(c, -3, -25 - high, 6, 1, gearColors[a.headband % 5]);
-  box(c, 2, -23 - high, 1, 1, dark);
+  drawHead(c,a,high);
   c.restore();
 }
 const arenaWidth = 944;
@@ -421,6 +503,18 @@ function background(floor=0) {
     for (let i=0;i<3;i++) courtLine(c,mirror(lane[i][0]),lane[i][1],mirror(lane[i+1][0]),lane[i+1][1]);
     const arc=(cx,rx,ry,from,to)=>courtArc(c,mirror(cx),.5,side ? -rx : rx,ry,from,to);
     arc(.2,.063,.119,-Math.PI/2,Math.PI/2);
+    // Lane spaces and the broken half of the free-throw circle make
+    // the key readable even in a tight baseline crop.
+    for(const y of [.34,.66]){
+      const d=y<.5?-1:1;
+      for(const x of [.074,.106,.138,.17]){
+        courtLine(c,mirror(x),y,mirror(x),y+.024*d,floorInk,x===.074?3:1);
+      }
+    }
+    for(let j=0;j<10;j++){
+      const a=Math.PI*(.5+j/10);
+      arc(.2,.063,.119,a,a+.055*Math.PI);
+    }
     arc(.05,.042,.08,-Math.PI/2,Math.PI/2);
     arc(.05,.251,.44,-Math.PI/2,Math.PI/2);
     for(const y of [.06,.94]) courtLine(c,mirror(0),y,mirror(.05),y);
@@ -539,7 +633,9 @@ function drawTimeout(c,width,match,frame,endsFlipped,progress,reduced,colors,flo
     const [x,y]=project(p.x,p.y);
     const seed=match?.sides?.[p.side]?.find(v=>v.id===p.id)?.identityId??p.id;
     ellipse(c,x+1,y,6,2,"#967c62");
-    sprite(c,x,y,seed,colors[p.side],walking && p.moving?Math.floor(t*16)%3:0,.96+p.y*.23,"idle",p.facing);
+    const walkingNow=walking && p.moving;
+    sprite(c,x,y,seed,colors[p.side],0,.96+p.y*.23,"idle",p.facing,2020,"",0,
+      {role:"bench",running:walkingNow ? .72 : 0,cycle:(t*5+hash(seed)%7/7)%1});
   }
   c.restore();
 }
@@ -688,6 +784,15 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
     }
     camera.x=Math.max(low,Math.min(high,camera.x));
   }
+  // During a backcourt trap frame the handler and both defenders first.
+  // Release the extra space smoothly as the ball reaches the frontcourt.
+  if(live && side===0 && event?.court?.rivalStyle==='press' && event.court.defense==='Full Court Press'){
+    const t=event.court.andOne?progress/.6:progress;
+    const weight=smooth((t-.13)/.12)*(1-smooth((t-.43)/.17));
+    const margin=Math.min(shotWidth*.28,68);
+    const framed=Math.max(ballPoint[0]-shotWidth+margin,Math.min(ballPoint[0]-margin,camera.x));
+    camera.x+=(framed-camera.x)*weight;
+  }
   camera.x=Math.max(0,Math.min(arenaWidth-shotWidth,camera.x));
   const offset = Math.round(camera.x);
   const ballHeight = ballPoint[1]-frame.ball.z*200;
@@ -765,7 +870,31 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
     c.globalAlpha=1;
   }else camera.routeEvent=null;
   const carrier=p=>frame.holder?.id===p.id && frame.holder.side===p.side;
-  const items = frame.players.map(p=>({depth:p.y+(carrier(p)||p.release>.1?.13:0),p}));
+  // Accumulate travelled distance rather than cycling feet on a timer.
+  // The same camera is kept across possessions, but never across a seek.
+  const walking=!reduced && !!event;
+  const lastStep=walking && camera.step?.event===event && pose>=camera.step.pose && pose-camera.step.pose<.12 ?
+    camera.step : null;
+  const step={event,pose,feet:new Map()};
+  camera.step=walking?step:null;
+  let attached=null,releaseOffset=null;
+  const grip=frame.grip;
+  const free=event?.type==="free" && (!event.court?.andOne || pose>.60);
+  const facingOf=p=>(p.side===0?1:-1)*(switchedEnds?-1:1);
+  const sizeOf=(p,stature)=>1.17*(.84+p.y*.27)*stature*Math.sqrt(broadcastZoom/baseLens);
+  // Promote the rebounder only as the ball arrives, never reveal the
+  // outcome during the box-out. Keep the jumping player's feet on the floor plane.
+  const outlet=previous?.quarter===event?.quarter && previous?.rebounderId &&
+    previous.type!=="block" && pose<.09 ? previous : null;
+  const secured=frame.players.find(p=>p.boardWinner && p.boardWeight>=.99);
+  const items=frame.players.map(p=>{
+    // On a congested finish keep the ball-side pair in front of off-ball
+    // bodies. The depth bias is smaller than the gap to a separate row.
+    const emphasis=p.shooting && p.release>.1 ? .23 :
+      p.pose==="block" || p.pose==="steal" ? .18 :
+      carrier(p) ? .17 : (p.boardWeight??0)*.15;
+    return {depth:p.y+emphasis,p};
+  });
   for(const right of [false,true]) items.push({depth:.5,right});
   items.sort((a,b)=>a.depth-b.depth);
   for (const item of items) {
@@ -773,17 +902,18 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
     const p=item.p,[x,y]=floorPoint(worldX(p.x),p.y);
     const athlete=match?.sides?.[p.side]?.find(v=>v.id===p.id);
     const stature=Math.max(.94,Math.min(1.09,1+((athlete?.height||198)-198)*.0038));
-    const size=1.17*(.84+p.y*.27)*stature*Math.sqrt(broadcastZoom/baseLens);
+    const size=sizeOf(p,stature);
     const seed=athlete?.identityId ?? p.id;
-    const action=p.role==="shooter" && ["shot","freeThrow"].includes(frame.phase);
+    const finish=p.move==="wind" || p.move==="hammer" ? "dunk" : "shoot";
     const celebrate=!reduced && options.effects!=="off" && reaction?.big && reaction.points && reaction.side===p.side &&
       p.role!=="shooter" && frame.phase==="finish" && !carrier(p);
-    const motion=celebrate?"celebrate":action ? event?.shotType==="dunk" ? "dunk" : "shoot" :
+    const motion=celebrate?"celebrate":p.pose==="rebound" ? "rebound" : p.shooting ? finish :
       p.role==="passer" && frame.phase==="pass" ? "pass" :
-      p.role==="rebounder" && frame.phase==="rebound" ? "rebound" :
+      event?.type!=="block" && p.role==="rebounder" && frame.phase==="rebound" ? "rebound" :
       p.pose ?? (p.side!==side ? "defend" : "idle");
-    ellipse(c,x+2,y,7,2,"#ac845f");
-    if (carrier(p)) {
+    const lift=reduced?0:p.lift??0;
+    ellipse(c,x+2,y,7-Math.min(2,Math.round(lift/5)),2,"#ac845f");
+    if (carrier(p) || p===secured) {
       ellipse(c,x,y+1,10,3,"#443128",true);
       ellipse(c,x,y+1,9,3,"#ffdf6d",true);
     } else if(p.pose==="contest" || p.pose==="boxOut"){
@@ -795,16 +925,82 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
       line(c,x-8,y+1,x-5,y+3,"#d4eddf",2);
       line(c,x+5,y+3,x+8,y+1,"#d4eddf",2);
     }
-    const lift=reduced?0:p.lift??0;
     const move=p.move;
-    const tempo={creator:27,shooter:23,slasher:25,power:18,pivot:15}[p.gait]??21;
-    sprite(c,x,y-lift,seed,colors[p.side],
-      !reduced && event && motion!=="screen" ? Math.floor(progress*(motion==="sprint"?tempo:8))%3 : 0,size,motion,(p.side===0?1:-1)*(switchedEnds?-1:1),athlete?.year,move,p.release,p);
+    const id=p.side+":"+p.id;
+    const prior=lastStep?.feet.get(id);
+    const distance=prior?Math.hypot((p.x-prior.x)*800,(p.y-prior.y)*365):0;
+    const stride={creator:44,shooter:49,slasher:48,power:54,pivot:56}[p.gait]??50;
+    const delta=prior?pose-lastStep.pose:0;
+    const speed=delta>0?smooth(distance/delta/500):prior?.running??0;
+    const running=prior?prior.running+(speed-prior.running)*(1-Math.exp(-delta*78)):0;
+    // Cap cadence on compressed outlets so feet stay readable at 30 fps.
+    const seconds=Math.min(.1,elapsed/1000);
+    const cycle=((prior?.cycle??(hash(seed)%100)*.01)+Math.min(distance/stride,seconds*3.25))%1;
+    step.feet.set(id,{x:p.x,y:p.y,cycle,running});
+    const held=carrier(p);
+    const body={...p,t:pose,running,cycle,carrier:held,free:free && p.role==="shooter",
+      hand:held?(frame.handOffset??1)*(p.side===0?1:-1):1,
+      dribble:unit((frame.ball.z-.025)/.05)};
+    // Blend the two-handed catch into the outlet, even when the next
+    // play is a putback by the same player. Never advance the ball twice.
+    const leaving=outlet && p.side===outlet.reboundSide && p.id===outlet.rebounderId;
+    if(leaving){
+      body.outlet=true;
+      body.secure=1-smooth(pose/.09);
+      body.land=body.secure*.8;
+    }
+    const facing=facingOf(p);
+    const anchor=sprite(c,x,y-lift,seed,colors[p.side],0,size,motion,facing,athlete?.year,move,p.release,body);
+    if(held && !leaving && anchor && ['advance','set'].includes(frame.phase))attached=anchor;
+    if(p.boardWinner && p.boardWeight && anchor){
+      // Finish exactly at the recorded possession boundary for the outlet.
+      const handoff=smooth(((p.secure??0)-.74)/.26);
+      attached=[anchor[0],anchor[1],p.boardWeight*(1-handoff)];
+    }
+    if(grip && p.id===grip.id && p.side===grip.side && anchor){
+      if(!grip.airborne){
+        if(!attached || grip.weight===1)attached=[anchor[0],anchor[1],grip.weight];
+      }else{
+        // Do not pull the airborne ball back to a descending wrist. Freeze
+        // the exact release delta, then ease it out before the rim or block.
+        if(camera.launch?.event!==event || camera.launch.at!==grip.at){
+          camera.launch={event,at:grip.at,frame:courtFrame(event,grip.at,
+            previous?.quarter===event.quarter?previous:undefined,match.sides)};
+        }
+        const launch=camera.launch.frame;
+        const q=launch.players.find(v=>v.side===p.side && v.id===p.id);
+        if(q){
+          const [sx,sy]=floorPoint(worldX(q.x),q.y);
+          const [ax,ay]=athleteBall(sx,sy-(reduced?0:q.lift),seed,sizeOf(q,stature),"shoot",facing,
+            {...q,t:grip.at,free,running:0,cycle:0,hand:1,dribble:1});
+          const [fx,fy]=floorPoint(worldX(launch.ball.x),launch.ball.y);
+          releaseOffset=[(ax-fx-launch.handOffset*(switchedEnds?-9:9))*grip.weight,
+            (ay-fy+launch.ball.z*200)*grip.weight];
+        }
+      }
+    }
+  }
+  let [bx,by]=ballPoint;
+  by-=frame.ball.z*200;
+  if(releaseOffset){
+    bx+=releaseOffset[0];by+=releaseOffset[1];
+  }else if(attached){
+    const [ax,ay,mix=1]=attached;
+    bx+=(ax-bx)*mix;by+=(ay-by)*mix;
   }
   // Label the ball carrier, then the finisher. Feet stay clear of the arc.
   if(!wide && !overview && event && options.playerName && options.names!=='none'){
     const placed=[];
-    const principal=frame.holder??{id:event.playerId,side};
+    const stop=event.type==="block" && pose>=.81 && pose<1 && event.defenderId;
+    const principal=secured??frame.holder??(stop?{id:stop,side:1-side}:{id:event.playerId,side});
+    // Keep names away from the ball, rim and foreground faces. The main
+    // label may switch above the player in a crowd, then stay on that side.
+    const obstacles=[[bx,by,7,7],[rimX,floorPoint(.5,.5)[1]-32,12,10]];
+    for(const q of frame.players){
+      const [x,y]=floorPoint(worldX(q.x),q.y);
+      const scale=sizeOf(q,1);
+      obstacles.push([x,y-(reduced?0:q.lift??0)-19*scale,9*scale,16*scale]);
+    }
     const key=p=>p.id===principal.id&&p.side===principal.side;
     const ordered=options.names==='all'?[...frame.players].sort((a,b)=>Number(key(b))-Number(key(a))):frame.players.filter(key);
     const font=Math.max(8,Math.min(13,Math.round(12*width/canvas.clientWidth/zoom)));
@@ -817,9 +1013,27 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
       const word=options.playerName(player.name);
       const w=Math.min(shotWidth*.33,Math.ceil(c.measureText(word).width)+7),hh=font+4;
       const x=Math.round(Math.max(offset+w/2,Math.min(offset+shotWidth-w/2,px)));
-      const y=Math.round(Math.min(top+shotHeight-hh-1,py+5));
-      if(!key(p)&&placed.some(a=>Math.abs(a.x-x)<(a.w+w)/2&&Math.abs(a.y-y)<hh))continue;
+      const below=Math.round(py+5);
+      const above=Math.round(py-(reduced?0:p.lift??0)-sizeOf(p,1)*39-hh-4);
+      const clear=y=>y>=top+1 && y+hh<top+shotHeight &&
+        !obstacles.some(([ox,oy,r,h])=>Math.abs(ox-x)<r+w/2 && Math.abs(oy-y-hh/2)<h+hh/2) &&
+        !placed.some(a=>Math.abs(a.x-x)<(a.w+w)/2 && Math.abs(a.y-y)<hh);
+      const preferTop=key(p)&&camera.nameAbove===p.id&&camera.nameEvent===event;
+      let y=(preferTop?[above,below]:[below,above]).find(clear);
+      if(y==null){
+        if(!key(p))continue;
+        // Keep the active name readable even under a double team.
+        y=Math.round(top+3);
+      }
+      if(key(p)){
+        camera.nameEvent=event;
+        camera.nameAbove=y===above?p.id:null;
+      }
       placed.push({x,y,w});
+      if(y===above){
+        const tip=Math.round(Math.max(x-w/2+3,Math.min(x+w/2-3,px)));
+        poly(c,[[tip-3,y+hh-1],[tip+3,y+hh-1],[tip,y+hh+2]],key(p)?'#ffe39d':'#0b2432');
+      }
       box(c,x-w/2,y,w,hh,'#0b2432ec');
       c.fillStyle=key(p)?'#ffe39d':'#e3f8f5';
       c.fillText(word,x,y+hh/2,w-4);
@@ -827,16 +1041,15 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
     c.restore();
   }
   const owner=frame.holder && frame.players.find(p=>p.id===frame.holder.id && p.side===frame.holder.side);
-  if(owner){
+  if(owner && !(owner.shooting && owner.release>.12)){
     const [x,feet]=floorPoint(worldX(owner.x),owner.y);
-    const y=feet-36*1.17*(.84+owner.y*.27)*Math.sqrt(broadcastZoom/lens);
+    const y=feet-(reduced?0:owner.lift??0)-36*1.17*(.84+owner.y*.27)*Math.sqrt(broadcastZoom/baseLens);
     poly(c,[[x-4,y-4],[x+4,y-4],[x,y+2]],"#413125");
     poly(c,[[x-2,y-3],[x+2,y-3],[x,y]],"#ffe77d");
   }
-  const [bx,ground]=ballPoint, by=ground-frame.ball.z*200;
   // Only leave a trace behind an airborne ball. Samples use court coordinates
   // so the trace follows the camera during a long pass.
-  if(live && !reduced && ["pass","inboundPass","shot","freeThrow"].includes(frame.phase)){
+  if(live && options.effects!=="off" && !reduced && ["pass","inboundPass","shot","freeThrow"].includes(frame.phase)){
     const trace = camera.flight;
     const sameFlight = trace && trace.event===event && trace.phase===frame.phase &&
       progress>=trace.progress && time-trace.time<160 && Math.hypot(bx-trace.x,by-trace.y)<34;
@@ -858,19 +1071,27 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
       }
     }
   }
-  if(options.effects!=="off" && frame.impact){
+  if(options.effects!=="off" && frame.impact && (frame.impact!=="block" || pose<.854)){
     const color=frame.impact==="block" || frame.impact==="steal" ? "#bafff8" : "#ffed9a";
-    const reach=frame.impact==="dunk" ? 13 : 10;
+    const dunk=frame.impact==="dunk",board=frame.impact==="board";
+    // Short lateral sparks keep the hand and the net legible.
+    const reach=dunk ? 15 : 10;
+    const gap=dunk ? 10 : 6, spread=dunk || board ? .36 : .78;
     for(const dx of [-1,1]){
       for(const dy of [-1,1]){
-        line(c,bx+dx*5,by+dy*5,bx+dx*reach,by+dy*(reach-2),"#412e2a",3);
-        line(c,bx+dx*5,by+dy*5,bx+dx*reach,by+dy*(reach-2),color,1);
+        if(board && (dy>0 || (secured?.secure??0)>.45))continue;
+        line(c,bx+dx*gap,by+dy*gap*spread,bx+dx*reach,by+dy*reach*spread,"#412e2a",2);
+        line(c,bx+dx*gap,by+dy*gap*spread,bx+dx*reach,by+dy*reach*spread,color,1);
       }
     }
   }
   ellipse(c,bx,by,4,4,"#532e26");
   ellipse(c,bx,by-1,3,2,"#ff9a46");
-  line(c,bx-2,by-2,bx+2,by+1,"#a54e2d");
+  // Spin around the visible centre, independent of frame rate or pause.
+  const spinning=!reduced && live && (frame.phase==="shot" || frame.phase==="pass" || owner?.crossover>0);
+  const angle=spinning ? .64+((side===0)!==switchedEnds?-1:1)*pose*32 : .64;
+  const dx=Math.cos(angle)*2.5,dy=Math.sin(angle)*2.5;
+  line(c,bx-dx,by-.5-dy,bx+dx,by-.5+dy,"#a54e2d");
   box(c,bx-2,by-2,2,1,"#ffce75");
   c.restore();
 }
