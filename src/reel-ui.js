@@ -1,9 +1,11 @@
-import {signature} from './showcase.js';
+import {callReport} from './call-report.js';
+import {finishingMove} from './showcase.js';
+import {tacticLabels} from './ko.js';
 import {arena,portrait} from './art.js';
 import {localize,getLanguage} from './i18n.js';
 import {highlightLabel,progressAt,moment} from './watch-playback.js';
 import {broadcastSoundCues} from './broadcast-sound.js';
-import {buildReel,replayClip} from './broadcast-reel.js';
+import {buildReel,replayClip,calledPlays} from './broadcast-reel.js';
 import './reel.css';
 
 const text=(ko,en)=>getLanguage()==='en'?en:ko;
@@ -36,23 +38,32 @@ export function paintBeat(root,clip,progress,colors){
   bar.querySelector('span').textContent=localize(p?.name??'')+extra;
 }
 
-export function openReel(match,{floor=0,modal,h,periodLabel,clockLabel,colors,emit,quiet,reduced,teamLabel}){
+export function openReel(match,{court={},floor=0,modal,h,periodLabel,clockLabel,colors,emit,quiet,reduced,teamLabel}){
   const events=match.events;
-  const reel=buildReel(events,match.forfeitSide!=null);
+  const highlights=buildReel(events,match.forfeitSide!=null);
+  const calls=calledPlays(events);
+  let reel=highlights.length?highlights:calls;
   if(!reel.length)return false;
   const title=text('경기 하이라이트','Game highlights');
-  const rows=reel.map(({index,beat,details,category},n)=>{
+  const rows=()=>reel.map(({index,beat,details,category,tactic},n)=>{
+    if(tactic){
+      const e=events[index];
+      const side=e.side===0?text('공격','Offense'):text('수비','Defense');
+      const label=side+' · '+localize(tacticLabels[tactic]??tactic);
+      return '<button type="button" data-seek="'+n+'"><small>'+periodLabel(e.quarter)+' '+clockLabel(e.clock)+'</small><span>'+h(label)+'<small></small></span><b>▶</b></button>';
+    }
     const e=events[index],hero=category==="winner"?{id:e.playerId,side:e.side}:beat??details[0];
     const player=find(match,hero.side,hero.id??hero.playerId);
-    const move=player?.id===e.playerId && e.type==='make'?signature(player,e.shotType):'';
-    const special={snap:text('퀵 릴리스','Quick release'),hook:text('훅슛','Hook shot'),hammer:text('파워 덩크','Power dunk'),fade:text('페이드어웨이','Fadeaway'),scoop:text('스쿱 레이업','Scoop layup')};
+    const move=player?.id===e.playerId && e.type==='make'?finishingMove(player,e.shotType):'';
+    const special={hammerUp:text('골밑 마무리','Inside finish'),pull:text('풀업','Pull-up'),floater:text('플로터','Floater'),wind:text('한 손 덩크','One-hand dunk'),snap:text('퀵 릴리스','Quick release'),hook:text('훅슛','Hook shot'),hammer:text('파워 덩크','Power dunk'),fade:text('페이드어웨이','Fadeaway'),scoop:text('스쿱 레이업','Scoop layup')};
     const label=category==="winner"?text("결승 득점","Game winner"):beat?headline(beat):special[move]??highlightLabel(hero,getLanguage());
     return '<button type="button" data-seek="'+n+'"><small>'+periodLabel(e.quarter)+' '+clockLabel(e.clock)+'</small><span>'+h(label)+' · '+h(localize(player?.name??e.name))+'</span><b>'+e.score.join('–')+'</b></button>';
   });
+  const filters=highlights.length&&calls.length?'<div class="filmFilter"><button data-cut="best" aria-pressed="true">'+text('주요 장면','Highlights')+'</button><button data-cut="calls" aria-pressed="false">'+text('내 작전','My calls')+' · '+calls.length+'</button></div>':'';
   modal(title,'<section class="film"><h2>'+title+'</h2><div class="filmScreen"><div class="filmScore"><b></b><span></span><b></b></div>'+
     '<canvas class="filmCourt" role="img" aria-label="'+title+'"></canvas><div class="filmBar"><i></i></div>'+
     '<div class="filmTools"><button data-prev aria-label="'+text('이전 장면','Previous play')+'">◀</button><button data-toggle></button><button data-rate>1×</button><button data-next aria-label="'+text('다음 장면','Next play')+'">▶</button></div></div>'+
-    '<div class="shotList">'+rows.join('')+'</div></section>');
+    '<div class="filmIndex">'+filters+'<div class="shotList">'+rows().join('')+'</div></div></section>');
   const root=document.querySelector('#dialogbody .film'),canvas=root.querySelector('canvas');
   const list=root.querySelector('.shotList'),toggle=root.querySelector('[data-toggle]');
   const score=root.querySelector('.filmScore'),meter=root.querySelector('.filmBar i');
@@ -69,6 +80,10 @@ export function openReel(match,{floor=0,modal,h,periodLabel,clockLabel,colors,em
   function select(n){
     position=n;camera={};paused=ended=false;
     quiet();load(reel[n].start);update();
+    if(reel===calls){
+      list.children[n].querySelector('span small').textContent='';
+      list.children[n].querySelector('b').textContent='▶';
+    }
     for(const row of list.children)row.setAttribute('aria-current',String(Number(row.dataset.seek)===n));
     const row=list.children[n];
     list.scrollTop=row.offsetTop-list.clientHeight/2+row.offsetHeight/2;
@@ -82,14 +97,23 @@ export function openReel(match,{floor=0,modal,h,periodLabel,clockLabel,colors,em
     const p=progressAt(clip,Math.min(elapsed,clip.duration));
     const shown=moment(clip,p);
     if(!paused)emit(clip,p);
-    arena(canvas,view,p,{floor,time,camera,colors,replay:true,reducedMotion:reduced});
+    arena(canvas,view,p,{...court,floor,time,camera,colors,replay:true,reducedMotion:reduced});
     const shot=reel[position],count=shot.index-shot.start+1;
     meter.style.width=100*(index-shot.start+Math.min(1,elapsed/clip.duration))/count+'%';
     score.firstElementChild.textContent=teams[0]+' '+shown.score[0];
     score.lastElementChild.textContent=shown.score[1]+' '+teams[1];
     score.children[1].textContent=periodLabel(shown.quarter)+' '+clockLabel(shown.clock);
+    if(shot.tactic && elapsed>=clip.duration){
+      const row=list.children[position];
+      const receipt=row.querySelector('span small');
+      if(!receipt.textContent){
+        const {path,result}=callReport(clip.event,match.sides,text);
+        receipt.textContent=[path,result].filter(Boolean).join(' → ');
+        row.querySelector('b').textContent=clip.event.score.join('–');
+      }
+    }
     if(elapsed>=clip.duration && index<shot.index)load(index+1);
-    else if(elapsed>=clip.duration+950){
+    else if(elapsed>=clip.duration+(shot.tactic?1800:950)){
       if(position+1<reel.length){select(position+1);return;}
       ended=paused=true;update();
     }
@@ -98,6 +122,12 @@ export function openReel(match,{floor=0,modal,h,periodLabel,clockLabel,colors,em
   root.onclick=e=>{
     const b=e.target.closest('button');
     if(!b)return;
+    if(b.hasAttribute('data-cut')){
+      reel=b.dataset.cut==='best'?highlights:calls;
+      for(const tab of root.querySelectorAll('[data-cut]'))tab.setAttribute('aria-pressed',String(tab===b));
+      list.innerHTML=rows().join('');
+      select(0);
+    }
     if(b.hasAttribute('data-seek'))select(Number(b.dataset.seek));
     if(b.hasAttribute('data-prev'))select((position+reel.length-1)%reel.length);
     if(b.hasAttribute('data-next'))select((position+1)%reel.length);

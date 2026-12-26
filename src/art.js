@@ -588,7 +588,9 @@ function lightRibbon(c,offset,width,reaction,colors){
 export function arena(canvas, match = null, progress = 1, options = {}) {
   const live = canvas.dataset?.arena === "match" || !!options.sideline || !!options.replay;
   const colors=options.colors??["#177769","#af4241"];
-  const width = live && canvas.clientHeight ? Math.max(1, Math.min(
+  const overview=live && options.lensMode==='wide' && canvas.parentElement?.querySelector('.courtOverview');
+  const wide=live && options.lensMode==='wide' && !overview && !options.sideline;
+  const width = wide?arenaWidth:live && canvas.clientHeight ? Math.max(1, Math.min(
     Math.round(arenaWidth * broadcastZoom), Math.round(viewHeight * canvas.clientWidth / canvas.clientHeight)
   )) : viewWidth;
 
@@ -600,8 +602,9 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
   const reduced = options.reducedMotion ?? globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   // Use a steady wider lens on a narrow phone. Preserve the player's
   // apparent height even when the sideline and the elbow are far apart.
-  const lens=live?Math.min(broadcastZoom,Math.max(1,width/292)):broadcastZoom;
-  const zoom=lens+(options.replay && !reduced ? .16*smooth((progress-.36)/.42) : 0);
+  const baseLens=live?Math.min(broadcastZoom,Math.max(1,width/292)):broadcastZoom;
+  const lens=wide?1:options.lensMode==='zoom'?baseLens*1.17:baseLens;
+  const zoom=lens+(!wide && options.replay && !reduced ? .16*smooth((progress-.36)/.42) : 0);
   const shotWidth=width/zoom,shotHeight=viewHeight/zoom;
   const previous = match?.events?.at(-2);
   // A few still poses keep the ball and the clock in sync with reduced motion.
@@ -615,6 +618,22 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
     return;
   }
   const worldX = x => switchedEnds ? 1 - x : x;
+  if(overview){
+    // The secondary view shares the exact same frame, including side changes.
+    const g=overview.getContext("2d");
+    g.imageSmoothingEnabled=false;
+    g.drawImage(background(options.floor),0,76,arenaWidth,144,0,0,472,96);
+    for(const p of frame.players){
+      const [x,y]=project(worldX(p.x),p.y);
+      const cy=Math.round((y-76)*2/3);
+      ellipse(g,x/2,cy,7,7,"#112637");
+      ellipse(g,x/2,cy,6,6,colors[p.side]);
+      if(p.side===0)ellipse(g,x/2,cy,5,5,"#fff8ca",true);
+    }
+    const [x,y]=project(worldX(frame.ball.x),frame.ball.y);
+    ellipse(g,x/2,(y-76)*2/3-6,6,6,"#472616");
+    ellipse(g,x/2,(y-76)*2/3-6,4,4,"#ffdd55");
+  }
   const ballPoint = project(worldX(frame.ball.x),frame.ball.y);
   // Offset a carried ball toward the open dribbling hand in screen space.
   ballPoint[0] += (frame.handOffset ?? 0)*(switchedEnds ? -1 : 1)*9;
@@ -643,7 +662,8 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
     camera.x + (target-camera.x)*(1-Math.exp(-elapsed/165));
   camera.time = time;
   // Let the camera lag behind play without losing the ball during a fast outlet.
-  camera.x = Math.max(ballPoint[0]-shotWidth+20, Math.min(ballPoint[0]-20,camera.x));
+  const lead=Math.min(42,shotWidth*.16);
+  camera.x = Math.max(ballPoint[0]-shotWidth+lead, Math.min(ballPoint[0]-lead,camera.x));
   // Keep the rim inside the frame once both it and the ball fit. On a
   // long outlet the handler takes priority until the frontcourt is reached.
   if(live && event && distance<=shotWidth-40){
@@ -662,7 +682,7 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
   const reaction=live && arenaReaction(event,progress);
   if(reaction)lightRibbon(c,offset,shotWidth,reaction,colors);
   let pull=0;
-  if(reaction?.points && !reduced){
+  if(reaction?.points && !reduced && options.effects!=="off"){
     const shots=event.court?.freeThrows??[];
     const arrivals=shots.flatMap((made,i)=>made?[shotArrivalPhase(event,i+1)]:[]);
     if(event.type==="make" || event.court?.andOne)arrivals.unshift(shotArrivalPhase(event));
@@ -692,13 +712,13 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
   }
   // Trail the guard and cutter only during a called set or a replay. Store
   // court coordinates so the camera pan cannot draw a fake route.
-  if(live && !reduced && (options.replay || event?.court?.instruction || event?.court?.playCall)
+  if(live && !reduced && options.routes!=="off" && (options.routes==="all" || (options.replay && options.routes==null) || event?.court?.instruction || event?.court?.playCall)
       && progress>.22 && progress<.71 && frame.phase!=="freeThrow"){
     if(camera.routeEvent!==event || progress<camera.routePhase){
       camera.routeEvent=event;camera.route=[];camera.routePhase=0;
     }
     if(progress-camera.routePhase>.013){
-      const guarding=side===1 && (event.court?.instruction||event.court?.playCall);
+      const guarding=side===1 && (event?.court?.instruction||event?.court?.playCall);
       const paths=frame.players.filter(p=>guarding?
         p.side===0 && (p.role==="defender"||p.pose==="anchor"||p.pose==="press"):
         p.side===side && (p.role==="shooter" || p.role==="passer" || p.pose==="screen"));
@@ -729,10 +749,12 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
     const p=item.p,[x,y]=project(worldX(p.x),p.y);
     const athlete=match?.sides?.[p.side]?.find(v=>v.id===p.id);
     const stature=Math.max(.94,Math.min(1.09,1+((athlete?.height||198)-198)*.0038));
-    const size=1.17*(.84+p.y*.27)*stature*Math.sqrt(broadcastZoom/lens);
+    const size=1.17*(.84+p.y*.27)*stature*Math.sqrt(broadcastZoom/baseLens);
     const seed=athlete?.identityId ?? p.id;
     const action=p.role==="shooter" && ["shot","freeThrow"].includes(frame.phase);
-    const motion=action ? event?.shotType==="dunk" ? "dunk" : "shoot" :
+    const celebrate=!reduced && options.effects!=="off" && reaction?.big && reaction.points && reaction.side===p.side &&
+      p.role!=="shooter" && frame.phase==="finish" && !carrier(p);
+    const motion=celebrate?"celebrate":action ? event?.shotType==="dunk" ? "dunk" : "shoot" :
       p.role==="passer" && frame.phase==="pass" ? "pass" :
       p.role==="rebounder" && frame.phase==="rebound" ? "rebound" :
       p.pose ?? (p.side!==side ? "defend" : "idle");
@@ -754,6 +776,31 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
     const tempo={creator:27,shooter:23,slasher:25,power:18,pivot:15}[p.gait]??21;
     sprite(c,x,y-lift,seed,colors[p.side],
       !reduced && event && motion!=="screen" ? Math.floor(progress*(motion==="sprint"?tempo:8))%3 : 0,size,motion,(p.side===0?1:-1)*(switchedEnds?-1:1),athlete?.year,move,p.release,p);
+  }
+  // Label the ball carrier, then the finisher. Feet stay clear of the arc.
+  if(!wide && !overview && event && options.playerName && options.names!=='none'){
+    const placed=[];
+    const principal=frame.holder??{id:event.playerId,side};
+    const key=p=>p.id===principal.id&&p.side===principal.side;
+    const ordered=options.names==='all'?[...frame.players].sort((a,b)=>Number(key(b))-Number(key(a))):frame.players.filter(key);
+    const font=Math.max(8,Math.min(13,Math.round(12*width/canvas.clientWidth/zoom)));
+    c.save();c.font='bold '+font+'px Galmuri, sans-serif';c.textAlign='center';c.textBaseline='middle';
+    for(const p of ordered){
+      const player=match.sides?.[p.side]?.find(q=>q.id===p.id);
+      if(!player?.name)continue;
+      const [px,py]=project(worldX(p.x),p.y);
+      if(px<offset||px>offset+shotWidth)continue;
+      const word=options.playerName(player.name);
+      const w=Math.min(shotWidth*.33,Math.ceil(c.measureText(word).width)+7),hh=font+4;
+      const x=Math.round(Math.max(offset+w/2,Math.min(offset+shotWidth-w/2,px)));
+      const y=Math.round(Math.min(top+shotHeight-hh-1,py+5));
+      if(!key(p)&&placed.some(a=>Math.abs(a.x-x)<(a.w+w)/2&&Math.abs(a.y-y)<hh))continue;
+      placed.push({x,y,w});
+      box(c,x-w/2,y,w,hh,'#0b2432ec');
+      c.fillStyle=key(p)?'#ffe39d':'#e3f8f5';
+      c.fillText(word,x,y+hh/2,w-4);
+    }
+    c.restore();
   }
   const owner=frame.holder && frame.players.find(p=>p.id===frame.holder.id && p.side===frame.holder.side);
   if(owner){
@@ -777,7 +824,7 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
   }else camera.flight=null;
   // Rim pulse starts at the recorded make, including the correct and-one
   // subphase. Keep the ball and the net visible through the center.
-  if(reaction?.big && pull>0 && frame.impact!=="dunk"){
+  if(options.effects!=="off" && reaction?.big && pull>0 && frame.impact!=="dunk"){
     const rimY=project(worldX(side?.047:.953),.5)[1]-32;
     for(const d of [-1,1]){
       for(const dy of [-1,0,1]){
@@ -787,7 +834,7 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
       }
     }
   }
-  if(frame.impact){
+  if(options.effects!=="off" && frame.impact){
     const color=frame.impact==="block" || frame.impact==="steal" ? "#bafff8" : "#ffed9a";
     const reach=frame.impact==="dunk" ? 13 : 10;
     for(const dx of [-1,1]){

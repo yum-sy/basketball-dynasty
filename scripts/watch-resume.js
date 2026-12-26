@@ -8,7 +8,8 @@ let browser;
 try{
   await server.listen();
   browser=await chromium.launch(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{});
-  const page=await browser.newPage({viewport:{width:900,height:740}});
+  const context=await browser.newContext({viewport:{width:900,height:740}});
+  const page=await context.newPage();
   const errors=[];
   page.on("pageerror",error=>errors.push(error.message));
   await page.goto(server.resolvedUrls.local[0]);
@@ -36,6 +37,15 @@ try{
   assert.equal(await board.getAttribute("data-watch-clock"),frozen);
   assert.equal(await board.getAttribute("data-watch-event"),cursor);
   assert.match(await play.innerText(),/관전/);
+  // Another tab may have a session cursor for a previous match.
+  const reopened=await page.context().newPage();
+  await reopened.addInitScript(()=>sessionStorage.setItem("bd-watch-career",JSON.stringify({key:"old-match",index:0})));
+  await reopened.goto(page.url());
+  const resumed=reopened.locator(".live-match");
+  await resumed.waitFor();
+  assert.equal(await resumed.getAttribute("data-watch-event"),cursor,"use the matching persistent bookmark");
+  assert.equal(await resumed.getAttribute("data-watch-clock"),frozen);
+  await reopened.close();
   const counts=async ([offense,expected])=>{
     const s=await (await import("/src/storage.js")).load("career");
     return s.tactics.offense===offense && s.match.events.length===expected;

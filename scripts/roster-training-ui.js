@@ -46,10 +46,29 @@ try {
     assert.equal(await profileBars.count(),4);
     assert(await profileBars.first().isVisible());
     assert.equal(await profileBars.first().evaluate(el=>getComputedStyle(el,"::after").content),"none");
+    await action('watchPlayer').click();
+    assert.equal(await action('watchPlayer').getAttribute('aria-pressed'),'true');
+    const firstName=await page.locator('#dialogtitle').innerText();
+    await page.locator('.profileNav button').last().click();
+    assert.notEqual(await page.locator('#dialogtitle').innerText(),firstName);
+    await page.locator('.profileNav button').first().click();
+    assert.equal(await page.locator('#dialogtitle').innerText(),firstName);
     await page.locator("details:has(.playerRatingGrid) > summary").click();
     assert(await page.locator(".playerRatingGrid .ratingMeter").count()>=24);
     await assertFits();
     await page.locator(".dialoghead button").click();
+    for(const order of ['fit','energy','growth','favorite']){
+      await page.selectOption('#orderRoster',order);
+      assert.equal(await page.locator('.rosterPlayer').count(),12);
+    }
+    assert.match(await page.locator('.rosterPlayer').first().innerText(),/★/);
+    await action('compareRoster').click();
+    assert.notEqual(await page.inputValue('#compLeft'),await page.inputValue('#compRight'));
+    await page.selectOption('#compRight',{index:2});
+    assert(await page.locator('.compStat').count()>=24);
+    await assertFits();
+    await page.locator('.dialoghead button').click();
+    await page.selectOption('#orderRoster','rotation');
     for(const mode of ["overall","balanced","tactical"]){
       await action("autoLineupEdit").click();
       await page.selectOption("#autoLineupMode",mode);
@@ -62,6 +81,17 @@ try {
     await assertFits();
     await action("lineupsave").click();
     await page.locator("#modal").waitFor({state:"hidden"});
+    assert.equal((await saved()).rotationPlan.sixth,sixth);
+    await page.goto(server.resolvedUrls.local[0]+"#career/tactics");
+    await page.selectOption('#offense','Five Out');
+    await page.locator('.presetTray summary').click();
+    await action('savePlan').click();
+    await page.reload();
+    await page.locator('.presetTray summary').click();
+    await assertFits();
+    await action('loadPlan').click();
+    await page.waitForFunction(()=>document.querySelector('#offense')?.value==='Five Out');
+    assert.equal((await saved()).tactics.offense,'Five Out');
     assert.equal((await saved()).rotationPlan.sixth,sixth);
     await page.goto(server.resolvedUrls.local[0]+"#career/training");
     for(const category of ["physical","handling","shooting","rebounding","defense","playmaking"]){
@@ -164,6 +194,11 @@ try {
     assert.equal(await list.locator('button').count(),visible.length);
     await list.locator('button').first().click();
     assert(await page.locator('.trainingReadout .ratingMeter').count()>0);
+    if(visible.length>1){
+      const selected=await page.locator('.trainingPager b').innerText();
+      await page.locator('.trainingPager button').last().click();
+      assert.notEqual(await page.locator('.trainingPager b').innerText(),selected);
+    }
     await action('trainingReport').click();
     await list.waitFor();
     await assertFits();

@@ -23,7 +23,7 @@ const defenseSkills={
   'Double Team':['speed','steal'], '2-3 Zone':['interiorDefense','defensiveRebound'],
   '3-2 Zone':['perimeterDefense','steal'], 'Drop Coverage':['interiorDefense','block']
 };
-function tacticalRating(p,pos,tactics){
+export function tacticalRating(p,pos,tactics){
   const big=pos==='PF'||pos==='C';
   const attack=offenseSkills[tactics?.offense]?.[Number(big)]??['passing','insideScoring'];
   const defense=defenseSkills[tactics?.defense]??[big?'interiorDefense':'perimeterDefense','basketballIQ'];

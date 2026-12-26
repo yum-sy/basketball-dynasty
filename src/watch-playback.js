@@ -1,3 +1,4 @@
+import {benchRisk} from './call-report.js';
 import {unanswered,responseRun} from './bench-signal.js';
 import {command,rules} from "./game.js";
 import {shotArrivalPhase} from "./choreography.js";
@@ -93,7 +94,7 @@ function matchAfter(state){return state.match??state.lastMatch;}
 
 // Look ahead without writing or consuming the real game's random state. Only the
 // displayed boundary is committed, allowing a coach to change the next play.
-export function planClip(before,mode,through=0,manual=false,reviewSides=[],stopAtClutchBench=false){
+export function planClip(before,mode,through=0,manual=false,reviewSides=[],stopAtClutchBench=false,stopAtRisk=false){
   const match=before.match;
   const prior=match.events.length;
   const continuous=manual || mode==="SMART" && prior<through ||
@@ -107,7 +108,7 @@ export function planClip(before,mode,through=0,manual=false,reviewSides=[],stopA
   // Never elide a quarter-ending or game-ending play.
   const opposingRun=(e,i)=>mode!=='SMART' && e.side===1 && e.points>0 &&
     responseRun(unanswered(matchAfter(next).events,prior+i,1),e.points);
-  const boundary=events.findIndex((e,i)=>opposingRun(e,i) || e.clock===0 || e.exits?.length || e.injuries?.length || stopAtClutchBench && clutchBenchWindow(e) || e.court?.prepMoment || e.highlights?.some(isTrialAttempt));
+  const boundary=events.findIndex((e,i)=>stopAtRisk && benchRisk(matchAfter(next).events,prior+i) || opposingRun(e,i) || e.clock===0 || e.exits?.length || e.injuries?.length || stopAtClutchBench && clutchBenchWindow(e) || e.court?.prepMoment || e.highlights?.some(isTrialAttempt));
   const span=boundary<0?events:events.slice(0,boundary+1);
   let count=continuous || pendingSides.length?1:span.length, detailed=continuous || pendingSides.includes(span[0].side);
   let beat="";

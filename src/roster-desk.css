@@ -1,0 +1,54 @@
+.rosterPanel .rosterSort,.profileNav,.compPick,.presetLine,.trainingPager{display:grid;gap:4px;align-items:center;margin-bottom:5px}
+.rosterPanel .rosterSort{grid-template-columns:minmax(0,1fr) minmax(88px,.66fr)}
+.profileNav{grid-template-columns:38px 1fr 1fr 38px}
+.rosterSort select,.compPick select,.rosterPanel .rosterSort button,.profileNav button,.compPick button,.playbook .presetLine button,.trainingPager button{padding:3px 6px;min-width:0;min-height:33px;font-size:14px;line-height:1.15}
+.profileNav button[aria-pressed=true]{background:#ffcd76;color:#2e321d}
+#dialogbody:has(.profileNav),#dialogbody:has(.profileNav) :is(.player,.player canvas,.playerVitals,.playerRole){touch-action:pan-y}
+.compPick{grid-template-columns:repeat(2,minmax(0,1fr))}
+.compPick label{font-size:13px;color:#30595a}
+.compPick select{width:100%;display:block}
+.compStat{display:grid;grid-template-columns:1fr minmax(31%,auto) 1fr;align-items:center;gap:3px;text-align:center;font-size:14px;padding:3px 0;border-bottom:1px solid #b8bda3}
+.compStat strong{font-size:13px;line-height:1.1;max-width:125px;overflow-wrap:anywhere}
+.compStat span{display:block;position:relative;background:#e6e1c5;color:#142936;text-align:left}
+.compStat span:first-child{text-align:right}
+.compStat span i{position:absolute;inset:0 auto 0 0;background:#c2c9b4}
+.compStat span:first-child i{left:auto;right:0}
+.compStat span.higher i{background:#80c8a2}
+.compStat span b{position:relative;padding:0 4px}
+.playbook .presetTray{margin:0 0 6px;padding:0;border-block:1px solid #a5aa95}
+.playbook .presetTray summary{padding:5px 1px;font-size:14px}
+.presetTray small,.presetLine span{display:block;font-size:13px;line-height:1.25}
+.presetLine{grid-template-columns:minmax(0,1fr) auto auto;padding:4px 0;border-top:1px solid #b2bfab}
+.trainingPager{grid-template-columns:minmax(0,1fr) 34px minmax(0,1fr) 34px}
+.trainingPager b{font-size:14px;overflow-wrap:anywhere;text-align:center}
+.trainLimit{font-size:10px;background:#4d5743;color:#fff8cd;padding:2px 3px;margin-left:3px}
+@media(max-width:620px){
+ .rosterPanel .rosterEditors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .rosterPanel .tableWrap{max-height:max(80px,calc(100dvh - 275px))}
+ .rosterPanel .rosterEditors button{font-size:14px;padding-inline:3px}
+ .rosterPanel .rosterSort button,.rosterSort select,.compPick select,.profileNav button,.trainingPager button{padding:2px 4px;font-size:13px}
+}
+@supports (appearance:base-select){
+ .rosterSort select,.compPick select{display:flex;align-items:center;justify-content:space-between;gap:2px;line-height:1.1}
+}
+.compPick label{min-width:0;overflow-wrap:anywhere}
+#dialogbody:has(.profileNav)>.player{display:flex;align-items:center;gap:5px;font-size:14px}
+#dialogbody:has(.profileNav)>.player b{font-size:14px}
+@media(max-width:380px){
+ .compStat{padding:2px 0;font-size:13px}
+ .compStat strong{font-size:12px}
+ .compareDesk details{margin-block:4px;padding-block:2px}
+ .compPick select{font-size:12px}
+ .rosterPanel .rosterSort select{height:34px}
+}
+@media(max-width:480px) and (max-height:675px){
+ .game-page .trainingBoard .trainingSelectors{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:2px 4px}
+ .game-page .trainingBoard .trainingSelectors .field{font-size:12px;line-height:1.1;margin:1px 0;gap:2px}
+ .game-page .trainingBoard .trainingSelectors select{font-size:13px;line-height:1.1;min-height:33px;padding:2px 4px}
+ .trainingBoard .trainingSelectors select::picker-icon{font-size:10px}
+ .trainingBoard:has(.trainingTabs) h2{position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
+ .game-page .trainingBoard .drillGuide{margin:2px 0;padding:3px 4px;gap:2px 5px;line-height:1.2}
+ .game-page .trainingBoard .outcomeCues{gap:2px 6px;padding:2px 0}
+ .game-page .trainingBoard .trainingReadout{margin:2px 0}
+ .game-page .trainingBoard .trainingFoot .trainingAttemptCost{padding:1px 0}
+}

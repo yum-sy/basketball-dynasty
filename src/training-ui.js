@@ -48,7 +48,8 @@ export function renderTraining(state,{h,num,select,field,btn,panel}){
   const tabs=latest?.players?.length?'<div class="trainingTabs">'+
     btn('trainingPlan',text('훈련 계획','Plan'),'',`aria-pressed="${!result}"`)+btn('trainingReport',text('최근 결과','Last result'),'',`aria-pressed="${!!result}"`)+'</div>':'';
   const teamResults=result && report.team && !recovery && category!=='tactics';
-  if(teamResults && !draft.trainingResultPlayer){
+  let pager='';
+  if(teamResults){
     const groups={great:[],success:[],setback:[]};
     for(const player of report.players){
       if(player.outcome==='criticalFailure'){groups.setback.push(player);continue;}
@@ -65,13 +66,20 @@ export function renderTraining(state,{h,num,select,field,btn,panel}){
       players.map(p=>btn('trainingResultPlayer',h(localize(p.name)),'','data-id="'+h(p.id)+'"')).join('')+'</div></section>').join('');
     const summary=text('참가 '+report.players.length+'명 · 변화 없음 '+unchanged+'명 (실패 '+failed+'명)',
       report.players.length+' trained · '+unchanged+' unchanged ('+failed+' failed)');
-    return panel(text('팀 훈련 결과','Team training results'),tabs+'<strong>'+text(...types[category])+' · '+text(...loads[report.intensity])+'</strong><p class="trainingReceipt">'+summary+'</p><div class="teamOutcomeList">'+sections+'</div>','trainingBoard');
+    const changed=Object.values(groups).flat();
+    const index=changed.indexOf(row);
+    const arrow=(offset,title)=>btn('trainingResultPlayer',offset<0?'◀':'▶','',
+      'aria-label="'+title+'" data-id="'+h(changed[(index+offset+changed.length)%changed.length]?.id)+'"');
+    if(!draft.trainingResultPlayer||index<0)return panel(text('팀 훈련 결과','Team training results'),tabs+'<strong>'+text(...types[category])+' · '+text(...loads[report.intensity])+'</strong><p class="trainingReceipt">'+summary+'</p><div class="teamOutcomeList">'+sections+'</div>','trainingBoard');
+    pager='<div class="trainingPager">'+btn('trainingReport',text('‹ 팀 결과','‹ Results'))+
+      (changed.length>1?arrow(-1,text('이전 선수','Previous player')):'<span></span>')+
+      '<b>'+h(localize(row.name))+'</b>'+(changed.length>1?arrow(1,text('다음 선수','Next player')):'')+'</div>';
   }
   let controls='';
   if(result){
     controls='<div class="trainingReceipt"><strong>'+text(...types[category])+(report.focusKey?' · '+h(localize(attrNames[report.focusKey])):'')+'</strong> · '+
       (recovery?'':text(...loads[report.intensity])+' · ')+text('완료 '+report.players.length+'명',report.players.length+' completed')+'</div>'+
-      (teamResults?btn('trainingReport',text('‹ 팀 결과','‹ Team results'))+' <strong>'+h(localize(row.name))+'</strong>':playerSelect(text('훈련한 선수','Trained player'),'trainingResultPlayer',report.players,row.id));
+      (teamResults?pager:playerSelect(text('훈련한 선수','Trained player'),'trainingResultPlayer',report.players,row.id));
   }else{
     const categoryOptions='<optgroup label="'+text('능력치 훈련','Skill training')+'">'+select(Object.keys(types).filter(key=>Object.hasOwn(specialistDrills,key)),category,labels(types))+'</optgroup>'+
       '<optgroup label="'+text('팀 준비·회복','Preparation & recovery')+'">'+select(['tactics','recovery'],category,labels(types))+'</optgroup>';
@@ -138,9 +146,9 @@ export function renderTraining(state,{h,num,select,field,btn,panel}){
   if(!result && hasChance){
     const cue=(kind,symbol,label)=>'<span class="outcomeCue '+kind+'"><i aria-hidden="true">'+symbol+'</i>'+label+'</span>';
     status='<div class="trainingOdds outcomeCues" data-outcome="preview">'+
-      cue('gain','↑',compareLoads?text('성공 시 큰 성장','Larger gain on success'):text('성장 가능','Possible gain'))+
+      cue('gain','↑',compareLoads?text('성공 시 큰 성장','Big gains'):text('성장 가능','Possible gain'))+
       cue('flat','—',text('성장 없이 끝날 수 있음','May gain nothing'))+
-      (row.criticalChance>0?cue('setback','!',text('대실패 · 능력치 하락','Setback · rating loss')):'')+'</div>';
+      (row.criticalChance>0?cue('setback','!',text('대실패 · 하락','Setback · loss')):'')+'</div>';
   }
   const group=row?.groupDraw;
   const variableGrowth=group && !result && group.inclusionChance<1;
@@ -163,7 +171,8 @@ export function renderTraining(state,{h,num,select,field,btn,panel}){
       const values=text('현재 ','Current ')+num(result?b:a)+' · '+text('한계 ','Cap ')+num(cap)+
         (result?(' · '+text('훈련 전 ','Before ')+num(a)):targets?' · '+text('가능한 값 ','Possible ')+forecast:'');
       const changeTag=result && delta?'<b class="ratingChange">'+change+'</b>':'';
-      return '<tr><td colspan="5">'+inspectRating(h(label)+related+progress,meter,values,changeTag)+'</td></tr>';
+      const atCap=skill && (result?b:a)>=cap?'<small class="trainLimit">'+text('한계','MAX')+'</small>':'';
+      return '<tr><td colspan="5">'+inspectRating(h(label)+atCap+related+progress,meter,values,changeTag)+'</td></tr>';
     }
     return '<tr><th scope="row">'+h(label)+related+progress+'</th><td>'+num(a)+'</td><td>'+(row?forecast:'—')+'</td><td class="'+(change==='—'?'':(lowerBetter?delta<0:delta>0)?'trainBenefit':'trainCost')+'">'+(targets?targets.map(n=>n>a?'+'+num(n-a):num(n-a)).join(' / '):range?'0…'+change:change)+'</td>'+
       (showCaps?'<td class="trainingCap">'+(Number.isFinite(cap)?num(cap):'')+'</td>':'')+'</tr>'+meterRow;

@@ -1,3 +1,4 @@
+import {weakestRole} from './office-insights.js';
 import {opponentOptions,preview} from './data.js';
 import {gameGoal,spotlight,refreshCost} from './tower-goals.js';
 import './goal-ui.css';
@@ -40,15 +41,19 @@ export function recruitHint(s,choice,{rosterText:t}){
   if(!s.reward || s.roster.length<8 || (choice!=='draw' && !choice.endsWith('Draw')) || choice==='upgradeDraw')return '';
   const cutoff=[...s.roster].sort((a,b)=>b.ovr-a.ovr)[7].ovr;
   const owned=new Set(s.roster.map(p=>p.identityId));
-  let chance=0;
+  const need=choice==='draw'?weakestRole(s.roster):null;
+  let chance=0,depth=0;
   try{
     for(const {player,probability} of preview(opponentOptions(s.reward,choice))){
-      if(player.ovr>cutoff && !owned.has(player.identityId))chance+=probability;
+      if(owned.has(player.identityId))continue;
+      if(player.ovr>cutoff)chance+=probability;
+      if(need && player.pos===need)depth+=probability;
     }
   }catch{
     // Old saves may reference a theme with no candidates left in the archive.
     return '';
   }
-  const pct=chance===0?'0':chance<.01?'<1':chance>=1-1e-9?'100':String(Math.min(99,Math.round(chance*100)));
-  return ' · '+t('미보유 ','New ')+(Math.floor(cutoff)+1)+'+ OVR '+pct+'%';
+  const pct=chance=>chance===0?'0':chance<.01?'<1':chance>=1-1e-9?'100':String(Math.min(99,Math.round(chance*100)));
+  const role=need?' · '+t('취약 ','Need ')+need+t(' 신규 ',' new ')+pct(depth)+'%':'';
+  return ' · '+t('1회 미보유 ','Per pick · New ')+(Math.floor(cutoff)+1)+'+ OVR '+pct(chance)+'%'+role;
 }

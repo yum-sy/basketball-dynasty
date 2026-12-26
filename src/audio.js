@@ -1,9 +1,12 @@
+import {pref,pulse} from './preferences.js';
 // Original scores and court Foley, rendered locally on the Web Audio clock.
 let context, musicBus, effectsBus, courtBus, noiseBuffer, timer, nextTime=0, step=0, scene='title';
-const volume={music:.25,effects:.35};
+const defaults={music:.25,effects:.35,master:1,court:1,crowd:1,machine:1};
+const volume={...defaults};
+const channels={};
 const courtVoices=new Set();
 let onCourt=false, bounceIndex=0;
-const musicLevel=()=>volume.music*(onCourt ? .63 : 1);
+const musicLevel=()=>volume.music*(onCourt && pref("duck")==="on" ? .63 : 1);
 try{
   for(const kind of Object.keys(volume)){
     const saved=localStorage.getItem('dynasty-volume-'+kind);
@@ -18,7 +21,7 @@ function voice(source,output,bus,time,length,level,attack=.006){
   env.gain.exponentialRampToValueAtTime(.0001,time+length);
   output.connect(env);env.connect(bus);
   source.start(time);source.stop(time+length+.005);
-  const active=bus===courtBus?{source,env,start:time}:null;
+  const active=(bus===courtBus || bus===channels.crowd)?{source,env,start:time}:null;
   if(active)courtVoices.add(active);
   source.onended=()=>{courtVoices.delete(active);source.disconnect();output.disconnect();env.disconnect();};
 }
@@ -77,8 +80,16 @@ function activate(){
   if(!context){
     context=new Audio();musicBus=context.createGain();effectsBus=context.createGain();
     musicBus.gain.value=musicLevel();effectsBus.gain.value=volume.effects;
-    musicBus.connect(context.destination);effectsBus.connect(context.destination);
-    courtBus=context.createGain();courtBus.connect(effectsBus);
+    channels.master=context.createGain();
+    channels.master.connect(context.destination);
+    channels.master.gain.value=volume.master;
+    musicBus.connect(channels.master);effectsBus.connect(channels.master);
+    channels.music=musicBus;channels.effects=effectsBus;
+    for(const key of ['court','crowd','machine']){
+      channels[key]=context.createGain();channels[key].connect(effectsBus);
+      channels[key].gain.value=volume[key];
+    }
+    courtBus=channels.court;
     noiseBuffer=context.createBuffer(1,context.sampleRate*2,context.sampleRate);
     const samples=noiseBuffer.getChannelData(0);
     for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
@@ -116,8 +127,11 @@ export function stopCourtSounds(){
   courtVoices.clear();
 }
 export function playSound(name,texture){
-  if(!volume.effects || document.hidden || !activate())return;
-  const t=context.currentTime+.005,b=courtBus;
+  if(document.hidden)return;
+  if(name==='lever'||name==='reveal')pulse();
+  const channel=name==='crowd'?'crowd':Object.hasOwn(machine,name)?'machine':'court';
+  if(!volume.master || !volume.effects || !volume[channel] || !activate())return;
+  const t=context.currentTime+.005,b=channels[channel];
   switch(name){
     case 'whistle':tone(b,t,2030,.29,.23,'sine',2260);tone(b,t+.015,2450,.25,.09,'sine',2510);break;
     case 'crowd':noise(b,t,970,.5,1.18,.8,.085);noise(b,t+.08,1710,.8,.94,.48,.20);break;
@@ -135,7 +149,7 @@ export function playSound(name,texture){
     }
     default:{
       let at=t;
-      for(const [pitch,length] of machine[name]??[]){tone(effectsBus,at,pitch,length,.12);at+=length*.88;}
+      for(const [pitch,length] of machine[name]??[]){tone(b,at,pitch,length,.12);at+=length*.88;}
     }
   }
 }
@@ -146,6 +160,10 @@ export function setVolume(kind,value){
   try{localStorage.setItem('dynasty-volume-'+kind,String(volume[kind]));}catch{/* Session volume still applies. */}
   if(!activate())return;
   if(kind==="effects" && !volume.effects)stopCourtSounds();
-  (kind==='music'?musicBus:effectsBus).gain.setTargetAtTime(kind==='music'?musicLevel():volume.effects,context.currentTime,.015);
+  channels[kind].gain.setTargetAtTime(kind==='music'?musicLevel():volume[kind],context.currentTime,.015);
   if(!volume.music && timer){clearInterval(timer);timer=undefined;}
+}
+
+export function resetVolume(){
+  for(const key of Object.keys(defaults))setVolume(key,defaults[key]);
 }

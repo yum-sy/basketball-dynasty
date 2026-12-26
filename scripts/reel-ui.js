@@ -49,6 +49,16 @@ try{
     assert.equal(await page.locator('[data-seek="1"]').getAttribute('aria-current'),'true');
     await page.locator('.film [data-prev]').click();
     await page.locator('.film [data-toggle]').click();
+    if(mode==='legendary'){
+      await page.locator('[data-cut="calls"]').click();
+      const receipt=page.locator('.shotList [data-seek="0"] span small');
+      assert.equal(await receipt.textContent(),'');
+      await page.locator('[data-rate]').click();
+      await page.waitForFunction(()=>document.querySelector('.shotList [data-seek="0"] span small')?.textContent,{},{timeout:7500});
+      assert.notEqual(await page.locator('.shotList [data-seek="0"] b').innerText(),'▶');
+      await page.locator('[data-cut="best"]').click();
+      assert.equal(await page.locator('[data-cut="best"]').getAttribute('aria-pressed'),'true');
+    }
     for(const [width,height] of [[320,568],[740,360],[1366,768]]){
       await page.setViewportSize({width,height});
       await page.waitForTimeout(120);

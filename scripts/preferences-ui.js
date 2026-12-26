@@ -57,6 +57,34 @@ try{
   await page.locator('#dialogStatus:not(:empty)').waitFor();
   assert.equal(await page.locator('[data-act=import]').count(),0);
   assert.equal(await page.locator('[data-act=export]').count(),2);
+  const tab=name=>page.locator('[data-tab="'+name+'"]:not([data-mode])').click();
+  const choice=(key,n)=>page.locator('[data-pref="'+key+'"][value="'+n+'"]').check();
+  const selected=key=>page.locator('[data-pref="'+key+'"]:checked').inputValue();
+  await page.setViewportSize({width:320,height:568});
+  await tab('match');
+  await page.locator('[data-tab=match][data-mode=career]').click();
+  await choice('watch',1);await choice('speed',2);await choice('stop',1);
+  await choice('camera',2);
+  assert(await page.locator('.prefWide').isVisible());
+  assert.match(await page.locator('.prefNote').innerText(),/8/);
+  await page.locator('[data-tab=match][data-mode=legendary]').click();
+  await choice('watch',2);await choice('speed',3);await choice('stop',0);
+  await tab('sound');await page.locator('#machine').press('Home');
+  await tab('game');await choice('intro',2);await choice('reveal',1);
+  await page.reload();await page.locator('#settings').click();await tab('match');
+  for(const [mode,values] of [['career',['1','2','1','2']],['legendary',['2','3','0','0']]]){
+    await page.locator('[data-tab=match][data-mode='+mode+']').click();
+    assert.deepEqual(await Promise.all(['watch','speed','stop','camera'].map(selected)),values);
+    assert(await page.locator('#modal').evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.scrollHeight<=el.clientHeight+1));
+  }
+  await tab('sound');assert.equal(await page.locator('#machine').inputValue(),'0');
+  await tab('game');assert.equal(await selected('intro'),'2');assert.equal(await selected('reveal'),'1');
+  await page.locator('[data-act=resetOptions]').click();
+  await page.locator('[data-act=confirmReset]').click();
+  assert.equal(await page.locator('[data-act=export]').count(),2);
+  assert(await page.locator('[name=language][value=en]').isChecked());
+  await tab('match');assert.equal(await selected('watch'),'0');assert.equal(await selected('speed'),'0');
+  await tab('sound');assert.equal(await page.locator('#machine').inputValue(),'1');
   assert.deepEqual(errors,[]);
   console.log('Settings fit both languages at four sizes. Sliders, motion, language, export/import for both modes and invalid save handling passed.');
 }finally{await browser?.close();await server.close()}

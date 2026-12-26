@@ -695,6 +695,8 @@ export function possession(s, m) {
     quarter: m.quarter,
     clock: m.clock,
     court: { active: m.active, offense: tactics.offense, defense, freeThrows, andOne, elapsed, shotClock: m.shotClock,
+      ...(k===0 && event==='offFoul' && b.pf===5 ? {fifthFoul:p.name} :
+        d===0 && (event==='foul'||event==='free') && g.pf===5 ? {fifthFoul:guard.name} : {}),
       ...(fit ? {fit:fit.key} : {}),
       ...(call ? {playCall:call} : {}),
       ...(benchOffense ? {benchOffense} : {}), ...(instruction ? {instruction} : {}),

@@ -111,6 +111,8 @@ function database() {
   return opening;
 }
 
+const savedAt=new Map();
+export const lastSavedAt=(mode='career')=>savedAt.get(mode);
 const recovered=new Set();
 export function usedBackup(mode='career'){return recovered.has(mode);}
 export async function load(mode='career') {
@@ -121,6 +123,7 @@ export async function load(mode='career') {
     req.onsuccess = () => {
       const slot = req.result;
       recovered.delete(mode);
+      savedAt.set(mode,slot?.savedAt);
       revisions.set(mode,slot?.revision ?? 0);
       if (!slot) {resolve(null); return;}
       try {resolve(importSave(slot.current));}
@@ -139,6 +142,7 @@ export async function save(state) {
   const mode = state.mode;
   const expected = revisions.get(mode) ?? 0;
   return new Promise((resolve,reject) => {
+    const stamp=Date.now();
     const tx = db.transaction('slots','readwrite');
     const slots = tx.objectStore('slots');
     const read = slots.get(mode);
@@ -152,9 +156,9 @@ export async function save(state) {
       }
       let backup = previous?.current ?? current;
       try {importSave(backup);} catch {backup = previous?.backup ?? current;}
-      slots.put({revision:expected+1,current,backup},mode);
+      slots.put({revision:expected+1,current,backup,savedAt:stamp},mode);
     };
-    tx.oncomplete = () => {recovered.delete(mode); revisions.set(mode,expected+1); resolve(state);};
+    tx.oncomplete = () => {savedAt.set(mode,stamp);recovered.delete(mode); revisions.set(mode,expected+1); resolve(state);};
     tx.onabort = () => reject(Error(message));
   });
 }

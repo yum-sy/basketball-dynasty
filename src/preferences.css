@@ -1,0 +1,33 @@
+.preferences.optionDesk{display:block}
+.optionDesk .settingsTabs,.optionDesk .settingsTools{display:flex;gap:4px;margin:0 0 7px}
+.optionDesk .settingsTools{margin-top:8px}
+.optionDesk .settingsTabs button,.optionDesk .settingsTools button{flex:1 1 0;min-width:0;padding:3px 1px;font-size:14px;min-height:36px}
+.optionDesk .settingsTabs button[aria-pressed=true]{background:#19494b;color:#fff2c5;border-color:#142c36;box-shadow:inset 0 -3px #ffbd56}
+.optionDesk .clubs button{min-height:31px;font-size:13px}
+.optionDesk .quickGrid{display:grid;gap:4px;align-items:center}
+.optionDesk .quickGrid>div{min-width:0}
+.optionDesk .lineItem small{display:block;font-size:11px;color:#35535b}
+.optionDesk .settingRow{display:flex;justify-content:space-between;align-items:center;gap:3px;margin:4px 0;font-size:13px}
+.optionDesk .settingRow>div{width:77%;max-width:405px;display:flex;gap:2px}
+.optionDesk .settingRow label{position:relative;flex:1 1 0;min-width:0;display:grid}
+.optionDesk .settingRow input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;margin:0}
+.optionDesk .settingRow span{display:grid;place-items:center;padding:2px;min-height:35px;font-size:12px;text-align:center;background:#efe6cc;color:#203d46;border:1px solid #617571}
+.optionDesk .settingRow input:checked+span{font-weight:bold;background:#ffc46c;color:#0e2733;border:2px solid #193a46}
+.optionDesk .settingRow input:focus-visible+span{outline:2px solid #ba492d;outline-offset:1px}
+.optionDesk .settingRow:has([data-pref=duck])>div{width:36%}
+@media(min-width:570px){
+ .optionDesk .quickGrid{grid-template-columns:1fr 1fr;gap:10px}
+ .optionDesk .settingRow,.optionDesk .settingRow span{font-size:15px}
+}
+@media(max-height:410px) and (min-width:570px){
+ .optionDesk .settingsTabs button{min-height:30px}
+ .optionDesk .motionPref{min-height:24px}
+ .optionDesk .quickGrid .lineItem button{min-height:28px}
+ .optionDesk .quickGrid [data-act=importPicker]{min-height:29px;margin:2px 0}
+}
+body[data-density=compact]{--ui-gap:3px;--ui-inset:5px;--ui-control:32px}
+body[data-density=large]{--ui-gap:6px;--ui-inset:9px;--ui-control:42px}
+body[data-density=large] :is(.panel,.office) button:not(.seat,.live-match button){min-height:42px;font-size:16px}
+body[data-density=compact] :is(.panel,.office) button:not(.seat,.live-match button){min-height:31px;font-size:13px}
+
+.optionDesk .prefNote:not(:empty),.optionDesk .prefWide:not([hidden]){display:block;font-size:12px;color:#34555a;line-height:1.3}

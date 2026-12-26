@@ -69,6 +69,17 @@ export function buildReel(events,forfeit=false){
   return [...new Set([...diverse,...ranked])].slice(0,12).sort((a,b)=>a.index-b.index);
 }
 
+// Preserve every instructed possession, misses included. A highlight-only
+// cut would make a call look more effective than it actually was.
+export function calledPlays(events){
+  return events.flatMap((event,index)=>{
+    const c=event.court;
+    if(!c?.active || !(c.playCall||c.instruction))return [];
+    const tactic=c.playCall??(event.side===0?c.offense:c.defense);
+    return tactic?[{index,start:index,tactic}]:[];
+  });
+}
+
 export function replayClip(events,index){
   const event=events[index],previous=events[index-1];
   const startClock=previous?.quarter===event.quarter?previous.clock:event.quarter>4?rules.overtime:rules.quarter;
