@@ -12,7 +12,7 @@ try {
     const page = await context.newPage();
     const act = name => page.locator(`[data-act="${name}"]`).first();
     const controlFits = async selector => {
-      const visible = await page.locator(selector).first().evaluate(el => {
+      const visible = await page.locator(selector).filter({visible:true}).first().evaluate(el => {
         const rect = el.getBoundingClientRect();
         const shell = document.querySelector(".game-page").getBoundingClientRect();
         return rect.top >= shell.top && rect.bottom <= shell.bottom + 1 &&

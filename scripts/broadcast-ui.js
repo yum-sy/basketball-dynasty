@@ -71,7 +71,7 @@ try {
   await bench.locator(".hero").waitFor();
   const before = await bench.evaluate(async()=>{
     const {createGame,command}=await import("/src/game.js");
-    let state=command(createGame("legendary","ATL",396),"startMatch");
+    let state=command(createGame("legendary","ATL",406),"startMatch");
     while(state.match.quarter<4 || state.match.clock>60) state=command(state,"step");
     if(Math.abs(state.match.score[1]-state.match.score[0])>3) throw Error("Expected close game");
     await (await import("/src/storage.js")).save(state);

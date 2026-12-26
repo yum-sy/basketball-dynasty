@@ -30,7 +30,7 @@ try{
    await save(c);
    const {draftOptions}=await import('/src/run-plan.js');
    const {identityFit}=await import('/src/identity.js');
-   let s=createGame('legendary','ATL',12375);
+   let s=createGame('legendary','LAL',12358);
    for(let i=0;i<98;i++){
      s=command(s,'autoLineup',{mode:'overall'});
      const ids=draftOptions(s);

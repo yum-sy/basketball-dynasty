@@ -36,15 +36,28 @@ try{
       await button("prepareMatch","on").click();
       await button("prepareMatch","off").click();
     }
-    await button("prepareMatch","on").click();
-    assert.equal(await button("prepareMatch","off").getAttribute("aria-pressed"),"true");
+    const plan=await page.evaluate(async()=>{
+      const {matchBrief}=await import("/src/match-prep.js");
+      const s=await (await import("/src/storage.js")).load("legendary");
+      return matchBrief(s).plan;
+    });
+    if(plan==="report"){
+      assert.equal(await button("prepareMatch").count(),0);
+      await button("matchBrief").click();
+      assert.equal(await button("prepareMatch").count(),0);
+      await close();
+    }else{
+      await button("prepareMatch","on").click();
+      assert.equal(await button("prepareMatch","off").getAttribute("aria-pressed"),"true");
+    }
     assert.equal(await page.locator("#modal").evaluate(el=>el.open),false);
     const start=button("openmatch");const rect=await start.boundingBox();
     assert(rect && rect.y>=0 && rect.y+rect.height<=640);
     await start.click();await button("skip").click();
-    await page.locator(".legendResult .desk-recap").waitFor();
+    await page.locator(plan==="report"?".legendResult .rewardGrid":".legendResult .desk-recap").waitFor();
     const state=await page.evaluate(async()=>(await import("/src/storage.js")).load("legendary"));
-    assert(state.lastMatch.prepResult);
+    if(plan==="report")assert(!state.lastMatch.prepResult);
+    else assert.equal(state.lastMatch.prepResult.plan,plan);
     assert.equal(state.rotationStrategy,"stagger");
     assert.equal(state.benchOffense,benchPlay);
     const simple=page.locator('.rewardCard:is([data-choice="tactics"],[data-choice="recover"],[data-choice="prospectCamp"],[data-choice="teamPractice"])').first();

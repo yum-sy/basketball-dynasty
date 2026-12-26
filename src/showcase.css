@@ -39,3 +39,13 @@
 @media(max-width:375px){
  .in-game .game-page .live-match .score>div:first-child,.in-game .game-page .live-match .score>div:last-child{word-break:keep-all}
 }
+@media(max-height:650px) and (orientation:portrait){
+ .game-page .legendResult:has(.victoryShow) header.resultBoard{display:grid;grid-template-columns:1fr auto;justify-items:center;gap:1px 4px;padding:2px 4px}
+ .game-page .legendResult:has(.victoryShow) header.resultBoard h2{font-size:16px}
+ .game-page .legendResult:has(.victoryShow) header.resultBoard strong{font-size:23px}
+ .game-page .legendResult:has(.victoryShow) header.resultBoard small{grid-column:1/-1;font-size:12px}
+ .game-page .legendResult:has(.victoryShow) .legacyHint{padding-block:2px;line-height:1.12}
+}
+@media(max-height:400px) and (orientation:landscape){
+ .game-page .legendResult:has(.victoryShow) .rewardCard canvas{height:40px;max-height:40px;object-fit:contain}
+}
