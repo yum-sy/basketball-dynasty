@@ -59,7 +59,7 @@ const coverReads={
   '2-3 Zone':['2–3 골밑 밀집','2–3 packs paint'],
   '3-2 Zone':['3–2 외곽 견제','3–2 guards arc'],
   'Switch Defense':['스위치 수비','Switch'],
-  'Drop Coverage':['골밑 드롭','Drop'],
+  'Drop Coverage':['골밑 후퇴','Drop'],
   'Double Team':['더블 팀','Double team'],
   'Full Court Press':['전방 압박','Press'],
   'Man to Man':['맨투맨','Man-to-man']
@@ -78,7 +78,11 @@ export function oppositionRead(event,t){
   if(!c)return '';
   if(event.side===1){
     const attack=attackReads[c.offense];
-    return attack?t('상대 '+attack[0],'vs '+attack[1]):'';
+    return attack?t('상대 공격 · '+attack[0],'Rival attack · '+attack[1]):'';
+  }
+  if(c.previousCover && c.previousCover!==c.defense && coverReads[c.defense]){
+    const [ko,en]=coverReads[c.defense];
+    return t('상대 수비 변경 → '+ko,'Defense → '+en);
   }
   if(c.closeOut)return t('상대 외곽 압박','vs Closeout');
   if(c.offense==='Pick and Roll'&&c.defense==='Switch Defense')return t('상대 마크 교대','vs Switch');

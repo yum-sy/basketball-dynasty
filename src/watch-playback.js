@@ -171,7 +171,7 @@ export function planClip(before,mode,through=0,manual=false,reviewSides=[],stopA
   // Never elide a quarter-ending or game-ending play.
   const scoringRun=(e,i)=>mode!=="SMART" && (e.side===1 || mode==="FAST") && e.points>0 &&
     responseRun(unanswered(matchAfter(next).events,prior+i,e.side),e.points);
-  const boundary=events.findIndex((e,i)=>stopAtRisk && benchRisk(matchAfter(next).events,prior+i) || scoringRun(e,i) || e.clock===0 || e.exits?.length || e.injuries?.length || stopAtClutchBench && clutchBenchWindow(e) || e.court?.rivalSwitch || e.court?.prepMoment || e.highlights?.some(isTrialAttempt));
+  const boundary=events.findIndex((e,i)=>stopAtRisk && benchRisk(matchAfter(next).events,prior+i) || scoringRun(e,i) || e.clock===0 || e.exits?.length || e.injuries?.length || stopAtClutchBench && clutchBenchWindow(e) || e.court?.previousCover || e.court?.rivalSwitch || e.court?.prepMoment || e.highlights?.some(isTrialAttempt));
   const span=boundary<0?events:events.slice(0,boundary+1);
   let count=continuous || pendingSides.length?1:span.length, detailed=continuous || periodStart || pendingSides.includes(span[0].side);
   let beat="";
@@ -200,7 +200,7 @@ export function planClip(before,mode,through=0,manual=false,reviewSides=[],stopA
   const benchFeature=trialAttempt??(prep && match.prep ? {
     kind:{boards:"prepBoards",matchup:"prepMatchup",security:"prepSecurity",spacing:"prepSpacing",inside:"prepInside",spark:"prepSpark"}[prep],side:0,playerId:match.prep.playerId,name:match.prep.playerName
   }:null);
-  if(benchFeature || span[count-1].court?.rivalSwitch)detailed=true;
+  if(benchFeature || span[count-1].court?.previousCover || span[count-1].court?.rivalSwitch)detailed=true;
   const feature=mode!=="CLUTCH" && detailed && beat!=="직전 플레이"
     ? highlightDetails(span[count-1],mode==="SMART"?span[count]:null)[0] : null;
   const highlight=feature && Object.hasOwn(recordRanks,feature.kind) ? feature : (benchFeature??feature??null);

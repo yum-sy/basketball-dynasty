@@ -58,7 +58,8 @@ export function callReport(e,sides,t){
   if(e.type==='foul')result=def?t('수비 반칙','Foul'):t('반칙 유도','Drew foul');
   if(e.type==='free')result=(e.court?.andOne?t('앤드원','And-one'):t('자유투','FT'))+' '+result;
   if(lost)result=e.type==='clock'?t('공격 시간 초과','Shot clock'):e.type==='steal'?(def?t('스틸','Steal'):t('공 뺏김','Stripped')):e.type==='offFoul'?t('공격 반칙','Off. foul'):t('턴오버','Turnover');
-  if(second)result+=t(' · 공격 리바운드',' · OREB');
+  if(e.rebounderId && (e.reboundSide===0||e.reboundSide===1))
+    result+=e.reboundSide===0?t(' · 우리 리바운드',' · Our board'):t(' · 상대 리바운드',' · Rival board');
   return {tone,path:lost||e.type==='foul'||(e.type==='free'&&!shot)?'':path,result};
 }
 export function benchRisk(events,index){

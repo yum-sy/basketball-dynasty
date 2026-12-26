@@ -7,7 +7,8 @@ import {planClip} from '../src/watch-playback.js';
 const en=(_,value)=>value;
 test('call summaries respect possession, contested boards and clocks',()=>{
  const shot={side:1,type:'block',points:0,shotType:'dunk',reboundSide:1,rebounderId:'b'};
- assert.deepEqual(callReport(shot,null,en),{path:'Dunk',tone:'open',result:'Block · OREB'});
+ assert.deepEqual(callReport(shot,null,en),{path:'Dunk',tone:'open',result:'Block · Rival board'});
+ assert.equal(callReport({...shot,reboundSide:0},null,en).result,'Block · Our board');
  assert.equal(callReport({...shot,reboundSide:0},null,en).tone,'good');
  assert.equal(callReport({...shot,type:'clock',rebounderId:null},null,en).result,'Shot clock');
  assert.equal(callReport({...shot,side:0,type:'make',points:2},null,en).tone,'good');

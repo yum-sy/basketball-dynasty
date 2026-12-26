@@ -434,7 +434,7 @@ function paintScore(root,progress){
   const combo=clip.fitLabel;
   const court=clip.event.court;
   const called=court?.playCall??(reviewedPlay(clip.event)?(clip.event.side===0?court.offense:court.defense):null);
-  const opposition=called?oppositionRead(clip.event,rosterText):"";
+  const opposition=called || court.previousCover?oppositionRead(clip.event,rosterText):"";
   const title=opposition || (called?localize(tacticLabels[called]??called):"");
   const beat=feature?highlightLabel(feature,getLanguage()):called&&progress>=.24?title:bench?rosterText("벤치 · ","Bench · ")+localize(tacticLabels[clip.event.court.offense]??clip.event.court.offense):localize(clip.beat??"");
   const player=feature && (feature.name??clip.court.sides?.[feature.side]?.find(p=>p.id===feature.playerId)?.name);
@@ -476,6 +476,9 @@ function paintScore(root,progress){
     }else if(clip.rivalTitle && !beat){
       write(root.querySelector("[data-watch-beat]"),clip.rivalTitle);
     }
+  }
+  if(court.previousCover && !called && !feature && progress<.62){
+    write(root.querySelector("[data-watch-beat]"),opposition);
   }
   const stage=root.querySelector('[data-stage="live"]');
   if(stage)write(stage,progress>=1?rosterText("지시 결과","Result"):
@@ -1637,7 +1640,8 @@ function callDetails(){
     const outcome=[actor,defender?t('수비 ','Defender ')+localize(defender):'',rebound].filter(Boolean).join(' · ');
     const fit=fitNames[e.court.fit];
     const fitLine=fit?(e.side===Number(e.court.fit==="cover")?t("우리","Us"):t("상대","Rival"))+' · '+fitText(fit):'';
-    const matchup=localize(tacticLabels[e.side?e.court.offense:e.court.defense]??'');
+    const matchup=(e.court.previousCover?localize(tacticLabels[e.court.previousCover])+' → ':'')+
+      localize(tacticLabels[e.side?e.court.offense:e.court.defense]??'');
     const shot=shotLabel(e,t);
     const play=[localize(tacticLabels[tactic]??tactic),path,path===report.path && shot!==path?shot:'',result].filter(Boolean).join(' → ');
     const phase=e.side?t('수비','Defense'):t('공격','Offense');
@@ -3346,7 +3350,7 @@ function prepareCourt(){
   if(clip.responseWindow)clip.story=story;
   const highlights=pref('highlights',state.mode);
   if(highlights==='off'&&!clip.responseWindow)clip.story=null;
-  clip.hold=reviewedPlay(clip.event)?850:highlights==='off'?0:highlights==='short'?320:
+  clip.hold=reviewedPlay(clip.event)?Math.ceil(1550*pref("speed",state.mode)):highlights==='off'?0:highlights==='short'?320:
     ["horn","lead","tie"].includes(clip.story?.kind)?1300:clip.highlight?950:clip.story?820:0;
   // Replay only recorded frames after the score settles, without replaying audio or possession logic.
   clip.cutaway=!reduced && pref("instantReplay",state.mode)==="on" && clip.event.type==="make" &&

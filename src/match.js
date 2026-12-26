@@ -777,10 +777,12 @@ export function possession(s, m) {
   const identity=m.playedIdentity && style && !(style.accuracy<0) ? m.playedIdentity : null;
   const crew=identity?.id==='bench'?active[0].filter(player=>!m.starters[0].includes(player.id)):
     (identity?.id==='towers'||identity?.branch==='stretch')?active[0].filter(player=>player.pos==='PF'||player.pos==='C'):null;
+  const previousCover=k===0?m.events.findLast(e=>e.side===0)?.court?.defense:null;
   m.last = {
     quarter: m.quarter,
     clock: m.clock,
     court: { active: m.active, offense: tactics.offense, defense, freeThrows, andOne, elapsed, shotClock: m.shotClock,
+      ...(previousCover && previousCover!==defense?{previousCover}:{}),
       ...(k===0 && event==='offFoul' && b.pf===5 ? {fifthFoul:p.name} :
         d===0 && (event==='foul'||event==='free') && g.pf===5 ? {fifthFoul:guard.name} : {}),
       ...(fit ? {fit:fit.key} : {}),

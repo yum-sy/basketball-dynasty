@@ -8,7 +8,7 @@ const en=(_,v)=>v, ko=k=>k;
 test('called offense faces the recorded defense, called defense faces the recorded offense',()=>{
   const event={side:0,court:{offense:'Pick and Roll',defense:'Switch Defense'}};
   assert.equal(oppositionRead(event,en),'vs Switch');
-  assert.equal(oppositionRead({...event,side:1},ko),'상대 픽 앤 롤');
+  assert.equal(oppositionRead({...event,side:1},ko),'상대 공격 · 픽 앤 롤');
   const press={...event,court:{...event.court,defense:'3-2 Zone',closeOut:true}};
   assert.equal(oppositionRead(press,en),'vs Closeout');
   assert.equal(oppositionRead({},en),'');
@@ -32,5 +32,34 @@ test('opposition ticker is independent of score, rebound and eventual shot type'
       assert(oppositionRead(event,t));
       assert.equal(oppositionRead(snapshot,t),oppositionRead(event,t));
     }
+  }
+});
+
+test('compressed modes show each actual opponent coverage change without changing the simulation',async()=>{
+  const {planClip}=await import('../src/watch-playback.js');
+  const initial=command(createGame('legendary','ATL',6),'startMatch');
+  const reference=command(initial,'skip').lastMatch.events;
+  const changes=[];
+  let last;
+  reference.forEach((event,index)=>{
+    if(event.side!==0)return;
+    if(last && event.court.defense!==last){
+      assert.equal(event.court.previousCover,last);
+      assert.match(oppositionRead(event,ko),/수비 변경/);
+      changes.push(index);
+    }else assert.equal(event.court.previousCover,undefined);
+    last=event.court.defense;
+  });
+  assert.ok(changes.length);
+  for(const mode of ['FAST','SMART','CLUTCH']){
+    let s=initial;
+    const shown=[];
+    while(s.match){
+      const clip=planClip(s,mode);
+      s=clip.next;
+      if(clip.event.court.previousCover && clip.detailed)shown.push((s.match??s.lastMatch).events.length-1);
+    }
+    assert.deepEqual(shown,changes);
+    assert.deepEqual(s.lastMatch.events,reference);
   }
 });
