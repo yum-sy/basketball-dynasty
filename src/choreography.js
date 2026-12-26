@@ -229,7 +229,8 @@ function coverage({scheme,attack,defense,handler,screener,guard,shooter,t,cover,
   const turn=interval(t,.345,.506);
   const picked=[.739,.451];
   const trail=near(ball,.043,-.047);
-  const recover=near(attack[screener],.041,.123);
+  const roll=action==='roll'?interval(t,.499,.618):0;
+  const recover=near(attack[screener],.041-.091*roll,.123+.104*roll);
   const follow=interval(t,.16,.32)*(1-interval(t,.56,.672));
   if(double){
     point(on,near(ball,.039,-.06),window);
@@ -238,9 +239,9 @@ function coverage({scheme,attack,defense,handler,screener,guard,shooter,t,cover,
   }else if(exchange){
     // Track the original ball defender into contact, then trail the roll.
     // The high big takes a longer path above the pick to seal the drive.
-    const approach=blend(near(ball,.042,-.066),picked,interval(t,.272,.375));
+    const approach=blend(near(ball,.04,-.05),picked,interval(t,.32,.406));
     const show=blend([.804,.576],trail,turn);
-    point(big,blend(approach,recover,turn),follow);
+    point(big,blend(approach,recover,turn),action==='roll'?interval(t,.16,.32)*(1-interval(t,.629,.718)):follow);
     point(on,near(show,.04*4*turn*(1-turn),0),follow);
     if(follow>.45){cover[on]=turn>.4?'press':'anchor';cover[big]=turn>.4?'anchor':'press';}
   }else{
@@ -256,7 +257,12 @@ function coverage({scheme,attack,defense,handler,screener,guard,shooter,t,cover,
 
 function defensePoint(play,i,guard,shooter,attack,t,free,matchup) {
   const mark = attack[matchup ?? i % attack.length], ball = attack[shooter];
-  let spot = near(mark,.043,-.028);
+  // On the baseline, stay between the corner and the rim, not behind
+  // the receiver outside the camera. Pinch into the lane on a deep cut.
+  const corner=interval(mark[0],.865,.914)*interval(Math.abs(mark[1]-.5),.2,.32);
+  const pinch=interval(ball[0],.75,.896)*interval(t,.46,.66);
+  const help=near(mark,-.034-.012*pinch,(mark[1]<.5?1:-1)*(.09+.097*pinch));
+  let spot = blend(near(mark,.043,-.028),help,corner);
   if(zones[play]) spot = blend(zones[play][i],ball,.12);
   if(play === 'Full Court Press') spot = near(mark,.028,-.045);
   if(i === guard) spot = blend(spot,near(ball,.042,-.042),interval(t,.50,.73));
@@ -449,7 +455,7 @@ export function courtFrame(event = {}, progress = 0, previousEvent = null, sides
   // Keep the exchanged marks after the catch. A return to roster-index
   // pairings would drag the helper across the floor at shot release.
   const marks=[];
-  if(!free && event.court?.defense==='Switch Defense'){
+  if(!free && (event.court?.defense==='Switch Defense' || pick && ['Drop Coverage','Double Team'].includes(event.court?.defense))){
     marks[guard]=shooter;
     marks[(guard+1)%away.length]=passer>=0?passer:pick?screener:(shooter+1)%home.length;
     const rest=home.map((_,i)=>i).filter(i=>!marks.includes(i));
