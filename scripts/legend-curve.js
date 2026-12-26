@@ -1,5 +1,6 @@
 // node scripts/legend-curve.js [team-count=30] [base-seed=12345] [repeat-count=1]
 import {createGame,command,rewardExchangeTargets} from '../src/game.js';
+import {readCounter} from '../src/ai.js';
 import {teams} from '../src/data.js';
 import {legendarySeasons} from '../src/legend-rosters.js';
 import {autoAssignments,rotationSlots} from '../src/roster-plan.js';
@@ -57,17 +58,18 @@ function run(strategy,team,seed,summary){
       group.historicalPct+=historical.wins/(historical.wins+historical.losses);
       group.historicalGames++;
     }
-    if(strategy==='adaptive'){
+    const adjusts=strategy==='adaptive'||strategy==='benchRead';
+    if(adjusts){
       s=command(s,'step',{count:95});
       if(s.match){
-        const plan=halftimePlan(s);
+        const plan=strategy==='benchRead'?{offense:readCounter(0,s.aiTactics.defense),defense:readCounter(1,s.aiTactics.offense)}:halftimePlan(s);
         if(s.tactics.offense!==plan.offense||s.tactics.defense!==plan.defense){
           s=command(s,'timeout');
           s=command(s,'tactics',plan);
         }
       }
     }
-    if(strategy!=='adaptive'||s.match)s=command(s,'skip');
+    if(!adjusts||s.match)s=command(s,'skip');
     const m=s.lastMatch;
     group.wins+=Number(m.score[0]>m.score[1]);group.margin+=m.score[0]-m.score[1];
     group.opponent+=mean(m.starters[1].map(id=>m.sides[1].find(p=>p.id===id).ovr));
@@ -98,7 +100,7 @@ function report(group){
     meanWithinRunBestChange:rate(group.peakChange,group.runs)};
 }
 const output={teams:teams.slice(0,count),baseSeed,repeats,seedRule:'baseSeed + teamIndex + repeat * 30',strategies:{}};
-for(const strategy of ['fixed','adaptive','fixedWithRecovery']){
+for(const strategy of ['fixed','adaptive','benchRead','fixedWithRecovery']){
   const summary={regular:buckets(regular),tower:buckets(tower),clears:0};
   for(let pass=0;pass<repeats;pass++)for(let i=0;i<count;i++)run(strategy,teams[i],baseSeed+pass*teams.length+i,summary);
   output.strategies[strategy]={runs:count*repeats,clears:summary.clears,regular:summary.regular.map(report),tower:summary.tower.map(report)};

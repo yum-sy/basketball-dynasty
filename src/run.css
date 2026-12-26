@@ -1,0 +1,56 @@
+.runStrip{display:grid;grid-template-columns:1.6fr 1fr;gap:4px;grid-column:1/-1}
+.runStrip button{background:#1e454a;color:#ffe9ba;border:2px solid #102b35;font-size:clamp(12px,2vw,15px);min-height:35px;padding:4px;line-height:1.25;box-shadow:inset 0 -3px #102b35}
+.runStrip .draftReady{background:#ffc96a;color:#132d37;box-shadow:inset 0 -3px #b76c41}
+.runChapter{grid-column:1/-1;color:#abdece;font-size:12px}
+.styleDesk{display:grid;gap:8px;word-break:keep-all}
+.styleDesk>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.styleDesk p,.styleDesk h3{margin:0;line-height:1.4}
+.styleDesk button[data-act=viewStyle]{display:grid;justify-items:center;align-content:space-around;gap:3px;padding:6px 2px;font-size:clamp(12px,2vw,16px);background:#203b42;color:#ffefca;border:2px solid #182b36;min-width:0}
+.styleDesk button[aria-pressed=true]{background:#ffcc75;color:#162d39}
+.styleDesk i{font-style:normal;font-size:21px}
+.styleDesk meter{width:82%;height:10px}
+.styleDesk .perk,.styleDesk .cost{padding:6px 8px;background:#184644;color:#bef2c1}
+.styleDesk .cost{background:#56313a;color:#ffd8b0}
+.rerollDesk{display:grid;gap:6px}
+.office.towerOffice .towerTrack,.office.towerOffice .fixture,.office.towerOffice .betweenGames h2,.towerOffice .runStrip button{background-color:#162744;color:#ffe1a1;border-color:#916735}
+.towerOffice .towerTrack div .here{background:#ffcf62;box-shadow:0 0 0 1px #fff0b6}
+.towerOffice .towerTrack div .past{background:#dfab59}
+.towerOffice .towerTrack>b{color:#ffdb8e}
+.towerOffice .fixture h2{color:#ffdc8e}
+.towerOffice .fixture-round{color:#fff0cc}
+@media(prefers-reduced-motion:no-preference){
+ .towerOffice .towerTrack div .here{animation:arrive .5s steps(4) 2}
+ @keyframes arrive{50%{background:#fff;transform:scaleY(1.65)}}
+}
+.towerOffice .runChapter{display:flex;align-items:center;justify-content:space-between;color:#ffe2a3}
+.towerSeals{display:flex;gap:4px}
+.towerTrack .towerSeals i{background:#294260;color:#b8c9d6;font:inherit;min-width:22px;text-align:center;line-height:21px;clip-path:polygon(0 0,100% 0,100% 80%,50% 100%,0 80%)}
+.towerTrack .towerSeals i.next{background:#ffd479;color:#162743}
+.towerTrack .towerSeals i.cleared{background:#92dbb5;color:#162743}
+.towerTrack .towerSeals i.missed{text-decoration:line-through;opacity:.6}
+.legendResult .resultBoard.wonGate{background:#122341;box-shadow:inset 0 -3px #ffc966}
+.legendResult .resultBoard.wonGate h2{color:#ffda82}
+@media(prefers-reduced-motion:no-preference){
+ .wonGate h2{animation:gateWin .5s steps(5)}
+ @keyframes gateWin{from{transform:translateY(4px);opacity:.25}to{transform:none;opacity:1}}
+}
+@media(max-height:690px){
+ #dialogbody .styleDesk{gap:4px;font-size:13px}
+ #dialogbody .styleDesk p{line-height:1.26}
+ #dialogbody .styleDesk button[data-act=viewStyle]{gap:1px;padding:4px 1px}
+ #dialogbody .styleDesk>button.primary{position:sticky;bottom:0;min-height:36px}
+ #dialogbody .styleDesk h3{font-size:17px}
+}
+@media(max-height:430px) and (orientation:landscape){
+ .styleDesk:has([data-act=viewStyle]){grid-template-columns:1fr 1fr}
+ .styleDesk>div{grid-column:1;grid-row:2/5}
+ .styleDesk>p:first-child,.styleDesk>small{grid-column:1}
+ .styleDesk>h3{grid-row:1;grid-column:2}
+ .styleDesk>p:not(:first-child),.styleDesk>button{grid-column:2}
+}
+.towerBook{padding:10px;background:#182b40;color:#ffefc7;border-top:3px solid #ffc772;margin-bottom:8px}
+.towerBook h2{color:#ffda81;margin:0 0 6px;font-size:17px}
+.towerBook summary{cursor:pointer;padding:6px 0}
+.towerBook details div{display:flex;overflow:auto;gap:6px}
+.towerBook span{display:grid;text-align:center;min-width:96px;background:#24545a;clip-path:polygon(0 0,100% 0,100% 100%,50% 88%,0 100%);padding:4px 4px 17px;gap:4px;font-size:12px}
+.towerBook b{color:#ffcd74;font-size:17px}

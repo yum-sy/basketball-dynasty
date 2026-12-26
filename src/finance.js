@@ -114,3 +114,32 @@ export function planClub(s,team,prior){
   s.aiAccounts[team]={cash,strategy,budget,wins,market,satisfaction,taxStreak:cost>rules.cap?(previous?.taxStreak??0)+1:0};
   return s.aiAccounts[team];
 }
+
+// A planning scenario, not a guaranteed payout. Keep market and roster fixed,
+// omit win bonuses and use only fixtures whose home side is already known.
+export function investmentPlan(s){
+  const fixtures=s.phase==='regular'?s.calendar.slice(s.round):[];
+  const home=fixtures.filter(round=>round.some(([host])=>host===s.team)).length;
+  const gate=receipts(fanMetrics(s),s.buildings.stadium,true);
+  const charges=gamePayroll(s);
+  const perGame=gate.merchandise+gate.broadcast+gate.sponsor
+    -charges.salary-charges.tax-charges.minimum-economy.annualOperations/29;
+  const projected=s.money+perGame*fixtures.length+gate.tickets*home;
+  const levels={...s.buildings,...s.coaches};
+  const costs=Object.fromEntries(Object.entries(levels).map(([key,level])=>[key,level*3]));
+  const available=Object.keys(levels).filter(key=>levels[key]<10);
+  const affordable=key=>available.includes(key)&&costs[key]<=Math.min(s.money,projected);
+  const injuries=s.roster.filter(p=>p.injury>0).length;
+  const prospects=s.roster.filter(p=>p.age<=24 && p.potential>p.ovr).length;
+  const returnThisYear=home*economy.ticketFacility;
+  const choices=[
+    ...(injuries?['medical']:[]),
+    ...(returnThisYear>=costs.stadium?['stadium']:[]),
+    ...(prospects?['training','head'].sort((a,b)=>levels[a]-levels[b]):[]),
+    ...available.sort((a,b)=>levels[a]-levels[b])
+  ];
+  const key=choices.find(affordable);
+  const after=key?projected-costs[key]+(key==='stadium'?returnThisYear:0):projected;
+  return {key,after,projected,home,games:fixtures.length,injuries,prospects,returnThisYear,
+    breakEven:Math.ceil(costs.stadium/economy.ticketFacility),maxed:!available.length};
+}

@@ -7,7 +7,7 @@ import {courtFrame} from '../src/choreography.js';
 import {broadcastSoundCues} from '../src/broadcast-sound.js';
 
 function start(mode){
-  const s=createGame(mode,'BOS',mode==='career'?10:917);
+  const s=createGame(mode,'BOS',mode==='career'?50:917);
   if(mode==='career')s.roster=assemble(s,s.team,s.season);
   return command(s,'startMatch');
 }

@@ -1,5 +1,7 @@
 // Calendar days between games and days of treatment needed after a simulated incident.
 export const healthBalance = {
+  // Extra rest between legendary opponents tapers the cumulative load of regular shifts.
+  legendaryRest: {base:9, threshold:35, perFatigue:.23, maxExtra:9},
   interval: { career: 10, playoffs: 2, legendary: 2, tower: 3 },
   duration: {
     minor: [2, 15],

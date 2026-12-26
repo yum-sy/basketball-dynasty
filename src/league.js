@@ -1,6 +1,7 @@
 import {legendaryPool,legendarySeasons} from './legend-rosters.js';
 import {economy} from '../data/economy.js';
-import {freshHealth} from './health.js';
+import {availabilityCost,settleOpponent} from './opponent-load.js';
+import {freshHealth,available} from './health.js';
 import {trainingRoom} from './training-caps.js';
 import {attributes,overall,players,teams} from './data.js';
 import {towerCandidates} from './tower.js';
@@ -175,9 +176,39 @@ function record(s,home,away,margin,homeWon=margin>0){
     row.diff+=delta;
   }
 }
+export function seasonOpponent(s,team){
+  s.aiRosters??={};
+  let roster=s.aiRosters[team];
+  if(!roster){
+    const source={...s,rng:s.clubRosterRng??((s.rng^0x3ef07145)>>>0)};
+    roster=assemble(source,team,s.season,s.aiStrength[team]);
+    s.clubRosterRng=source.rng;
+    s.serial=source.serial;
+  }
+  if(roster.filter(available).length<5){
+    roster=[...roster];
+    while(roster.filter(available).length<5){
+      const index=roster.findIndex(p=>!available(p));
+      const player=generated(s,roster[index]?.pos??positions[0],46,true);
+      player.team=team;
+      if(roster.length<12)roster.push(player);
+      else roster[index]=player;
+    }
+  }
+  s.aiRosters[team]=roster;
+  return roster;
+}
 function aiMargin(s,a,b){
-  const difference=(s.aiStrength[a]-s.aiStrength[b])*.72+1.6;
-  return Math.round(difference+(random(s)+random(s)+random(s)-1.5)*22)||1;
+  let difference=s.aiStrength[a]-s.aiStrength[b];
+  if(s.mode==='career'){
+    difference+=availabilityCost(seasonOpponent(s,b))-availabilityCost(seasonOpponent(s,a));
+  }
+  const margin=Math.round(difference*.72+1.6+(random(s)+random(s)+random(s)-1.5)*22)||1;
+  if(s.mode==='career'){
+    settleOpponent(s,a,margin>0);
+    settleOpponent(s,b,margin<0);
+  }
+  return margin;
 }
 export function finishRound(s,score,forfeitSide=null){
   const pairs=s.calendar[s.round%s.calendar.length];

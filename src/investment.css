@@ -1,0 +1,15 @@
+.investmentPlan{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 8px;background:#173e40;color:#fff8de;border:2px solid #102c31;border-left:5px solid #f8bd68;margin-top:6px;padding:6px 8px;line-height:1.35}
+.investmentPlan div{display:grid;align-content:center}
+.investmentPlan div+div{text-align:right}
+.investmentPlan div:first-child b{color:#ffcf83}
+.investmentPlan small{font-size:12px;color:#dbebda}
+.investmentPlan>small{grid-column:1/-1}
+.investmentPlan b{font-size:15px;font-variant-numeric:tabular-nums}
+.investmentPerk{display:block;color:#375957;font-size:12px}
+@media(max-width:520px){
+  .investmentPlan{grid-template-columns:1fr}
+  .investmentPlan div{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap}
+  .investmentPlan div+div{text-align:left}
+  .investmentPlan b{font-size:14px}
+  .game-page .clubInvestments .lineItem .compact{min-height:36px}
+}

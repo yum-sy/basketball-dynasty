@@ -197,3 +197,11 @@ test('reversing edits cancels unspent ordinary coaching, repeated slider changes
   s=command(s,'timeout');assert.deepEqual(s.match.instructions,[2,2]);
   s=command(s,'tactics',{outside:.7});assert.deepEqual(s.match.instructions,[2,2]);
 });
+
+test('a timeout protects familiarity while the new scheme is explained',()=>{
+  const s=start();
+  s.familiarity=50;
+  const change={offense:s.tactics.offense==='Five Out'?'Post Up':'Five Out'};
+  assert.equal(command(s,'tactics',change).familiarity,38);
+  assert.equal(command(command(s,'timeout'),'tactics',change).familiarity,50);
+});

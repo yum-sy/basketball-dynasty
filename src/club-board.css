@@ -1,0 +1,146 @@
+/* The club's colors repeat on the lineup strip, bench chart and final score. */
+.office .regular-fixture{background:#133542;border:2px solid #628d88;box-shadow:0 3px #0d242d}
+.office .regular-fixture h2,.office .office-notes h2{background:#205452;color:#fff2cf;border-left:5px solid #ffb462;padding-left:8px}
+.office .regular-fixture h2{background:#1a454e;color:#ffcf87}
+.office .fixture-teams b{font-size:clamp(21px,2vw,28px)}
+.office .openingRecruitNote b,.office .openingRecruitNote small{display:block}
+.office .openingRecruitNote b{color:#ffca72;font-size:15px}
+.office .openingRecruitNote small{font-size:12px;color:#bce0d9;margin:3px 0 7px}
+.office .fixture-actions .primary{background:#ffc264;box-shadow:inset 0 3px #ffdc92,inset 0 -3px #cd783c,2px 2px #071f28}
+.office .fixture-actions .primary:hover{background:#ffda8f}
+.rivalRecord{float:right;color:#aee2d0;font-size:12px;line-height:1.55}
+.towerTrack,.fiveBoard{min-width:0;border:2px solid #102b35;background:#17393f;color:#fff0ce}
+.towerTrack{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:3px 8px;padding:5px 9px;font-size:12px}
+.towerTrack span,.towerTrack div{display:flex;gap:2px;height:8px;background:#0d252e}
+.towerTrack i{background:#72d5b0;display:block}
+.towerTrack div i{flex:1;background:#41646a}
+.towerTrack div i:nth-child(3n){border-right:2px solid #719791}
+.towerTrack div .here{background:#ffc06a}
+.towerTrack div .past{background:#8bd9ad}
+.fiveBoard>div:first-child{display:flex;align-items:center;justify-content:space-between;background:#214c4c;padding:3px 8px;font-size:13px}
+.fiveBoard a{color:#ffcd84;text-decoration:none;font-weight:bold}
+.fiveSeats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;padding:4px}
+.fiveSeats .seat,.fiveSeats .openSeat{display:grid;justify-items:center;align-content:center;gap:0;box-shadow:none;position:relative;min-width:0;padding:0 0 3px;border:1px solid #547873;background:#1a4146;color:#fff4d4;font-size:12px}
+.fiveSeats canvas{width:clamp(41px,6vw,64px);image-rendering:pixelated}
+.fiveSeats .seat:hover,.fiveSeats .openSeat:hover{background:#315657;border-color:#ffcb76}
+.fiveSeats .openSeat{border:1px dashed #6c9388;font-size:25px;min-height:56px;color:#91bdb2}
+.fiveSeats .seat i{position:absolute;bottom:0;width:100%;height:3px;background:linear-gradient(to right,#87dfac var(--energy),#b87154 var(--energy))}
+.fitReport{display:grid;gap:3px;margin-top:6px;font-size:13px}
+.fitReport>div{padding:5px 8px;border-left:4px solid #207b66;background:#dcE9cc}
+.fitReport .conflict{background:#ffddba;border-color:#bb5231}
+.fitReport b{display:block}
+.scoutStrength .fitTag{color:#fff6d5;background:#1a5a52}
+#dialogbody .shiftPlans button{display:grid;justify-items:start;align-content:start;gap:2px;text-align:left;padding:6px 8px}
+#dialogbody .shiftPlans small{margin-top:0;font-size:12px;line-height:1.4}
+#dialogbody .shiftPlans button[aria-pressed=true] b::before{content:"✓ ";color:#ffce73}
+.minuteSplit{height:8px;margin-top:9px;display:flex;background:#d08b43;border:1px solid #273d38}
+.minuteSplit i{background:#267963}
+#dialogbody .shiftUnits{margin:4px 0}
+.shiftUnits>div:first-child>b{background:#205f52;color:#eff6cd}
+.shiftUnits>div:last-child>b{background:#734125;color:#ffe4af}
+#dialogbody .shiftRow{display:flex;position:relative;padding:3px 2px 5px;font-size:12px}
+.shiftRow::after{content:"";position:absolute;bottom:1px;left:0;height:3px;width:var(--share);background:#29856d}
+.shiftUnits>div:last-child .shiftRow::after{background:#cb803b}
+#dialogbody [data-act=saveRotation]{width:100%}
+.legendResult .resultBoard{position:relative;background:#0c2731;box-shadow:inset 0 -3px #cc7950}
+.legendResult .resultBoard.won{box-shadow:inset 0 -3px #79cfa7}
+.legendResult .resultBoard.won h2{color:#9ee3ad}
+.legendResult .resultBoard strong{color:#fff0cc;text-shadow:2px 3px #496060;letter-spacing:.04em}
+.legendResult .rewardCard{border-color:#0b262c}
+.rewardCopy em{justify-self:start;color:#fff5cc;background:#714969;font-size:11px;font-weight:bold;font-style:normal;padding:2px 5px}
+.rewardCard[data-choice$=Draw] .rewardCopy{border-left:3px solid #a27699}
+.rewardCard[data-choice=draw] .rewardCopy{border-left:3px solid #df9543}
+.rewardCard:is([data-choice=growth],[data-choice=teamPractice],[data-choice=prospectCamp]) .rewardCopy{border-left:3px solid #479473}
+@media(max-width:420px){
+ .office .fixture-info{padding:4px 7px 7px}
+ .office .fixture-round{font-size:11px}
+ .office .fixture-teams{margin:3px 0 6px}
+ .office .betweenGames .actions button{padding:3px 5px;font-size:12px}
+ .office .rivalRecord{font-size:11px}
+ .office .rosterShortage{font-size:13px}
+}
+@media(max-height:600px){
+ #dialogbody .shiftPlans button{padding:4px}
+ #dialogbody .shiftPlans small{font-size:11px}
+ #dialogbody .shiftRow{padding:1px 1px 4px}
+ .fiveSeats .seat canvas{width:34px}
+}
+.resultBoard{position:relative}
+.scoreStar{display:none}
+@media(min-width:340px) and (min-height:535px){
+ .resultBoard:not(:has(strong+small+small)) .scoreStar{display:grid;position:absolute;left:4px;bottom:7px;width:22%;justify-items:center;font-size:11px;line-height:1.3}
+ .resultBoard .scoreStar:last-child{left:auto;right:4px}
+ .scoreStar canvas{height:48px;image-rendering:pixelated}
+ .scoreStar b{color:#ffc477}
+ .scoreStar span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
+.career-final>.resultBoard .scoreStar{display:none}
+.fiveSeats .openSeat small{font-size:10px;line-height:1.2}
+.depthTrack{display:grid;grid-template-columns:auto repeat(7,1fr);align-items:center;gap:5px;padding:1px 7px 6px;font-size:11px;color:#c8dac9}
+.depthTrack i{display:block;height:7px;background:#0c2630;border-bottom:1px solid #5e807b}
+.depthTrack .filled{background:#e6a452}
+@media(min-width:340px) and (max-width:390px){
+ .legendResult .resultBoard strong{font-size:31px}
+ .legendResult .scoreStar{width:19%}
+}
+.benchSheet,.fiveSeats .seat span{display:none}
+@media(min-width:701px){
+ .office .benchSheet{display:block;grid-column:1/-1;order:5;border:2px solid #102b35;background:#17393f}
+ .benchSheet>div:first-child{display:flex;align-items:center;justify-content:space-between;padding:3px 7px;background:#224b50;font-size:14px}
+ .benchPlayers{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:4px;padding:4px}
+ .benchPlayers .benchSeat{display:grid;gap:1px;justify-items:center;grid-template-columns:minmax(0,1fr);padding:4px 2px;box-shadow:none;background:#193b43;border:1px solid #507376;color:#e6e9cf;font-size:12px}
+ .benchPlayers .benchSeat:hover{background:#30575a}
+ .benchSeat b{color:#ffc574}
+ .benchSeat canvas{image-rendering:pixelated;width:50px}
+ .fiveSeats .seat span,.benchSeat span{display:block;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+ .fiveSeats .seat{grid-template-columns:minmax(0,1fr)}
+ .office .office-stats .metric{display:flex;flex-direction:column;justify-content:center}
+}
+.office .regular-fixture h2{background:linear-gradient(108deg,#173843 0 54%,var(--jersey) 54% 57%,#112f39 57% 58%,var(--jersey) 58% 100%)}
+.office .fiveSeats .seat{background:linear-gradient(180deg,color-mix(in srgb,var(--jersey) 35%,#123039),#102d36)}
+.office .balancePreview{width:100%;background:#ffcf80}
+.draftGuide,.filmRead,.workload,.classDesk>b{display:flex;align-items:center;justify-content:space-between;gap:4px;background:#14464a;color:#fff2cf;border-left:4px solid #ffb851;padding:5px 7px;font-size:13px}
+.draftGuide{margin:4px 0}
+.workload b,.filmRead b{color:#ffca70}
+.classDesk ul{list-style:none;margin:3px 0;padding:0}
+.classDesk li{display:grid;align-items:center;grid-template-columns:30px minmax(0,1fr) 26px auto;gap:4px;padding:2px 4px;border-bottom:1px solid #c6bea4;font-size:14px}
+.classDesk li:nth-child(even){background:#eee6c9}
+.classDesk li strong{color:#fff;background:#17675a;padding:3px 5px;font-size:12px}
+.classDesk .pass strong{background:#596364}
+.classDesk .star strong,.classDesk .replace strong{background:#834a22}
+.classDesk li small{display:block;color:#9a3320}
+.classDesk canvas,#dialogbody .shiftRow canvas{image-rendering:pixelated;width:28px}
+.classConfirm,.applyDock{position:sticky;bottom:0;z-index:2;padding:4px 0;background:#fff6db}
+.classConfirm{display:grid;grid-template-columns:1fr 1.5fr;gap:5px}
+#dialogbody .shiftRow{align-items:center}
+#dialogbody .shiftRow canvas{width:22px}
+#dialogbody .shiftRow span{flex:1}
+#dialogbody .shiftUnits>div>b{font-size:12px}
+@media(max-height:700px){#dialogbody .shiftRow canvas{display:none}}
+@media(max-height:460px) and (min-width:600px){
+ #dialogbody:has(.shiftPlans){display:grid;grid-template-columns:43% 1fr;gap:3px 7px}
+ #dialogbody .shiftPlans{grid-column:1;grid-template-columns:1fr;gap:2px}
+ #dialogbody .shiftPlans button{padding:3px 5px;min-height:34px}
+ #dialogbody .shiftPlans small{font-size:11px}
+ #dialogbody .shiftUnits{grid-column:2;grid-row:1;margin:0}
+ #dialogbody .minuteSplit{display:none}
+ #dialogbody .workload{grid-row:2;grid-column:2}
+ #dialogbody .applyDock{grid-column:2;grid-row:3}
+ #dialogbody:has(.shiftPlans)>label{grid-column:1;grid-row:2/4}
+}
+@media(prefers-reduced-motion:no-preference){
+ .shiftRow::after{animation:growShare .23s ease-out;transform-origin:left}
+ @keyframes growShare{from{transform:scaleX(0)}}
+}
+@media(max-height:460px) and (min-width:600px){
+ dialog#modal:has(.shiftPlans){max-height:97dvh}
+ #dialogbody .shiftUnits .shiftRow{font-size:11px;padding:1px 1px 4px;line-height:1.18}
+ #dialogbody .shiftPlans button{padding:1px 4px}
+ #dialogbody .shiftPlans small{line-height:1.12}
+ #dialogbody .workload{padding:2px 5px}
+ #dialogbody .applyDock{padding:0}
+}
+@media(max-width:360px){#dialogbody .shiftUnits>div>b{font-size:11px;padding:3px 2px}}
+.openingGap,.newPair{display:flex;justify-content:space-between;padding:5px 8px;background:#17343d;color:#ffe1a4;font-size:13px}
+.fiveBoard .openingGap{color:#eff2db;align-items:center;min-height:36px}
+.openingGap b{color:#ffd58b}

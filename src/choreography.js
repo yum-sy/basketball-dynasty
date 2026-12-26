@@ -189,10 +189,20 @@ export function courtFrame(event = {}, progress = 0, previousEvent = null) {
       }else positions[index] = blend(start,target,interval(t,0,.28));
     }
   }
+  const strip = event.type === 'steal';
+  const slam = shot === 'dunk' && event.type === 'make';
+  const swat = event.type === 'block';
+  if(strip){
+    const reach = near(attack[shooter],.025,-.05);
+    defense[guard] = blend(defense[guard],reach,interval(t,.54,.69));
+    defense[guard] = blend(defense[guard],near(reach,-.145,-.095),interval(t,.73,1));
+  }
+  if(slam)attack[shooter] = blend(attack[shooter],near(hoop,-.017,.025),interval(t,.68,.87));
   const target = event.reboundSide === side ? attack : defense;
   const boardIndex = (event.reboundSide === side ? home : away).indexOf(event.rebounderId);
-  const loose = event.type === 'block' ? near(defense[guard],-.02,.04) : near(hoop,-.055,.068);
-  if(boardIndex >= 0) target[boardIndex] = blend(target[boardIndex],loose,interval(t,.80,1));
+  const contact = defense[guard];
+  const loose = swat ? near(contact,-.105,.085) : near(hoop,-.055,.068);
+  if(boardIndex >= 0) target[boardIndex] = blend(target[boardIndex],loose,interval(t,.81,.98));
   let phase = t < .36 ? 'advance' : 'set';
   const passStart = play === 'Pick and Roll' ? .51 : play === 'Run and Gun' ? afterBasket ? .245 : .19 : .36;
   const passEnd = play === 'Pick and Roll' ? .65 : play === 'Run and Gun' ? .36 : .54;
@@ -209,7 +219,7 @@ export function courtFrame(event = {}, progress = 0, previousEvent = null) {
     const attempt = Math.min(n-1,Math.floor(sequence));
     let fraction = Math.min(1,sequence-attempt);
     const miss = free ? throws ? !throws[attempt] : !!event.rebounderId : event.type !== 'make';
-    const end = event.type === 'block' ? defense[guard] : miss ? near(hoop,-.008,.014) : hoop;
+    const end = swat ? contact : miss ? near(hoop,-.008,.014) : hoop;
     phase = free ? 'freeThrow' : 'shot';
     // Use the beginning of the next attempt for the last result and the return
     // to the line. This preserves the recorded landing time of every attempt.
@@ -224,17 +234,34 @@ export function courtFrame(event = {}, progress = 0, previousEvent = null) {
       phase=made && fraction<.24 ? 'finish' : 'freeThrow';
     }else{
       if(free && attempt>0)fraction=clamp((fraction-.40)/.60);
-      ball = flight(attack[shooter],end,fraction,event.type === 'block' ? .10 : .19,.16);
+      if(swat){
+        const hit = interval(t,.68,.81);
+        ball = flight(attack[shooter],contact,hit,.025,.19);
+        if(t>.81){
+          const deflect = interval(t,.81,.96);
+          const [x,y] = blend(contact,loose,deflect);
+          ball = {x,y,z:.19-.1*deflect};
+        }
+      }else if(slam){
+        const [x,y]=blend(attack[shooter],hoop,interval(t,.72,.88));
+        ball={x,y,z:.09+.125*interval(t,.68,.82)-.055*interval(t,.85,.90)};
+      }else ball = flight(attack[shooter],end,fraction,.19,.16);
     }
-    if(t >= .90) {
+    if(swat && t>=.81)phase='rebound';
+    if(t >= .90 && !swat) {
       phase = miss ? 'rebound' : 'finish';
       const finish = miss ? boardIndex >= 0 ? target[boardIndex] : loose : hoop;
       const [x,y] = blend(end,finish,interval(t,.90,1));
-      ball = {x,y,z:.16+((miss ? .09 : .01)-.16)*interval(t,.90,1)};
+      const fall=interval(t,.90,1);
+      ball = {x,y,z:.16+((miss ? .09 : .01)-.16)*fall+(miss ? .044*Math.sin(Math.PI*fall) : 0)};
     }
   } else if(!shot && t >= .66) {
     phase = ['steal','turnover'].includes(event.type) ? 'turnover' : 'whistle';
-    if(event.type === 'steal') ball = flight(attack[shooter],defense[guard],interval(t,.66,.85),.02,.09);
+    if(strip){
+      const poke=interval(t,.66,.85);
+      const [x,y]=blend(attack[shooter],defense[guard],poke);
+      ball={x,y,z:.065-.046*Math.sin(Math.PI*poke)};
+    }
   }
   let holder = ['advance','set','whistle'].includes(phase) ? {id:home[handler],side} : null;
   if(phase === 'rebound' && boardIndex >= 0 && t === 1) holder = {id:event.rebounderId,side:event.reboundSide};
@@ -278,7 +305,20 @@ export function courtFrame(event = {}, progress = 0, previousEvent = null) {
     const role = !group && i===shooter ? 'shooter' : !group && i===passer ? 'passer' : group && i===guard ? 'defender' : playerSide===event.reboundSide && id===event.rebounderId ? 'rebounder' : 'teammate';
     const planted = !group && !free && play === 'Pick and Roll' && i === screener && t >= .33 && t <= .51;
     const running = !group && !free && play === 'Run and Gun' && t < .42 && (i !== handlerIndex || t >= .10);
-    return {id,side:playerSide,x,y,role,pose:planted?'screen':running?'sprint':undefined};
+    let pose=planted?'screen':running?'sprint':undefined;
+    let lift=0;
+    if(group && i===guard && swat && t>=.69 && t<.91){
+      pose='block';
+      lift=9*Math.sin(Math.PI*(t-.69)/.22);
+    }else if(group && i===guard && strip && t>=.58)pose=t<.81?'steal':'sprint';
+    else if(!group && i===shooter && slam && t>=.68){
+      pose='dunk';
+      lift=10*Math.sin(Math.PI*(t-.68)/.32);
+    }else if(playerSide===event.reboundSide && id===event.rebounderId && t>=.9){
+      pose='rebound';
+      lift=6*Math.sin(Math.PI*(t-.9)/.1);
+    }
+    return {id,side:playerSide,x,y,role,pose,lift};
   }));
   if(side) ball.x = 1-ball.x;
   if(previous && !inbound && t < .14) {
@@ -290,5 +330,7 @@ export function courtFrame(event = {}, progress = 0, previousEvent = null) {
     ball.y = previous.ball.y+(ball.y-previous.ball.y)*transfer;
     ball.z = previous.ball.z+(ball.z-previous.ball.z)*transfer;
   }
-  return {players,ball,phase,holder,handOffset:(side ? -1 : 1)*hand};
+  const impact = swat && t>=.81 && t<.92 ? 'block' : strip && t>=.68 && t<.81 ? 'steal' :
+    slam && t>=.87 && t<.96 ? 'dunk' : phase==='rebound' && boardIndex>=0 && t>=.95 && t<1 ? 'board' : null;
+  return {players,ball,phase,holder,impact,handOffset:(side ? -1 : 1)*hand};
 }

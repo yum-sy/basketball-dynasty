@@ -201,3 +201,20 @@ test('short-handed possessions animate only the eligible actors through the inbo
     }
   }
 });
+
+test('deflections, takeaways, dunks and contested boards each read at contact',()=>{
+  const block={...event,type:'block',rebounderId:'f',reboundSide:1};
+  const contact=courtFrame(block,.81);
+  assert.equal(contact.impact,'block');
+  assert.equal(contact.players.find(p=>p.id==='f').pose,'block');
+  assert(courtFrame(block,.92).ball.x<contact.ball.x);
+  const steal={...event,type:'steal',shotType:null,assistId:null};
+  assert.equal(courtFrame(steal,.72).impact,'steal');
+  assert(courtFrame(steal,1).ball.x<courtFrame(steal,.85).ball.x);
+  const dunk={...event,shotType:'dunk'};
+  assert.equal(courtFrame(dunk,.90).impact,'dunk');
+  assert(courtFrame(dunk,.83).ball.z>courtFrame(dunk,.90).ball.z);
+  const board=courtFrame({...event,type:'miss',rebounderId:'f',reboundSide:1},.95);
+  assert.equal(board.impact,'board');
+  assert.equal(board.players.find(p=>p.id==='f').pose,'rebound');
+});

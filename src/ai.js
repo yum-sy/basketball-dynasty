@@ -1,5 +1,31 @@
+import {available} from './health.js';
 import {matchBalance} from '../data/match-balance.js';
 import {clamp, positions, random, rules} from './rules.js';
+
+// A scheme is an option, not a guarantee. Personnel still decide the shot.
+const reads = [
+  {'Man to Man':'Pick and Roll','2-3 Zone':'Five Out','3-2 Zone':'Pick and Roll',
+    'Switch Defense':'Isolation','Full Court Press':'Pick and Roll',
+    'Double Team':'Motion Offense','Drop Coverage':'Five Out'},
+  {'Pick and Roll':'Switch Defense','Triangle Offense':'Full Court Press',
+    'Five Out':'3-2 Zone','Run and Gun':'Drop Coverage','Isolation':'2-3 Zone',
+    'Post Up':'2-3 Zone','Motion Offense':'Switch Defense'},
+];
+export const readCounter = (side, scheme) => reads[side]?.[scheme];
+
+// At a break, scout the last few possessions instead of reading fresh inputs
+// before they are ever run. A one-off play will not displace a repeated set.
+export function observedTactics(state, match) {
+  const plan = {...state.tactics};
+  for(const [side,key] of ['offense','defense'].entries()){
+    const recent = match.events.slice(-16).filter(e=>e.side===side && e.court?.[key]).slice(-5);
+    if(!recent.length)continue;
+    const seen=recent.map(e=>e.court[key]);
+    const repeated=seen.find(value=>seen.filter(v=>v===value).length>=3);
+    plan[key]=repeated??seen.at(-1);
+  }
+  return plan;
+}
 
 export function coachingAttention(state) {
   if (state.mode === 'legendary') {
@@ -100,6 +126,17 @@ export function coachPlan(state, roster, match) {
     ['Triangle Offense', (mean(players, 'postScoring') + mean(players, 'passing')) / 2],
     ['Motion Offense', (mean(players, 'offBallMovement') + mean(players, 'passing')) / 2]
   ];
+  // Strong coaches exploit single coverage when a creator can beat it.
+  let creator=star;
+  const threshold=matchBalance.careerCoaching[state.difficulty]?.isolationRead;
+  if(state.mode==='career' && threshold && state.tactics.defense==='Man to Man'){
+    const creation=p=>get(p,'ballHandling')+get(p,'driving');
+    const best=players.reduce((a,b)=>creation(a)>creation(b)?a:b);
+    if(get(best,'ballHandling')>=threshold){
+      creator=best;
+      attacks.push(['Isolation',get(best,'ballHandling')+4]);
+    }
+  }
   const offense = attacks.sort((a, b) => b[1] - a[1])[0][0];
   if (read < awareness * scoutingDepth(state)) return scoutingPlan(state,players,offense,star,match);
   const counters = {
@@ -107,12 +144,15 @@ export function coachPlan(state, roster, match) {
     'Isolation':'Double Team', 'Run and Gun':'Man to Man', 'Triangle Offense':'Drop Coverage',
     'Motion Offense':'Full Court Press'
   };
-  return {offense, defense:counters[state.tactics.offense], focusId:offense==='Isolation'?star.id:null, automated:true};
+  return {offense, defense:counters[state.tactics.offense], focusId:offense==='Isolation'?creator.id:null, automated:true};
 }
 
 export function intervalAdjustment(state, match) {
   if (!state.aiTactics.automated || random(state) > coachingAttention(state)) return;
-  state.aiTactics = coachPlan(state, match.sides[1],match);
+  const scout = {...state,tactics:observedTactics(state, match)};
+  const healthy = match.sides[1].filter(p=>available(p) && (match.box[1][p.id]?.pf??0)<6);
+  state.aiTactics = coachPlan(scout, healthy.length?healthy:match.sides[1],match);
+  state.rng = scout.rng;
   const deficit = match.score[0] - match.score[1];
   if (match.quarter < 4 || Math.abs(deficit) < 5) return;
   state.aiTactics.tempo = deficit > 0 ? 1 : -1;

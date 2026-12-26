@@ -14,7 +14,7 @@ export const gachaBalance = {
   machine:{general:1,enhanced:2,franchise:3,special:5,opponent:0},
   version:{ROOKIE:20,STANDARD:45,PRIME:5,VETERAN:30},
   filterMultiplier:8, cap:0.5, progressionSlope:.05,
-  cost:{position:1,style:2,age:1,physical:1,attribute:2,potential:3},
+  cost:{position:1,style:1,age:0,physical:1,attribute:1,potential:3},
   awards:{allStar:2,allNBA:2,scoringLeader:2,reboundLeader:2,assistLeader:2,stealLeader:2,blockLeader:2,rookie:2,sixth:1,improved:1,allDefense:2,dpoy:3,finalsMVP:3,mvp:3,hof:3},
   opponent:{season:[25,5],starter:[25,5],allStar:[20,15],prime:[15,10],legend:[10,20],mvp:[5,30]}
 };

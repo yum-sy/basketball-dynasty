@@ -1,4 +1,4 @@
-// Follow a three-game rotation experiment and a career minute promise through the public controls.
+// Follow a bench rotation and a career minute promise through the public controls.
 import assert from "node:assert/strict";
 import {chromium} from "@playwright/test";
 import {createServer} from "vite";
@@ -15,16 +15,20 @@ try{
   const button=(act,choice)=>page.locator('[data-act="'+act+'"]'+(choice?'[data-choice="'+choice+'"]':'')).filter({visible:true}).first();
   const close=()=>page.locator(".dialoghead button").click();
   await page.goto(base);
-  const [shooter,partner]=await page.evaluate(async()=>{
+  await page.evaluate(async()=>{
     const {createGame}=await import("/src/game.js"),{save}=await import("/src/storage.js");
     const s=createGame("legendary","DEN",14);
     await save(s);
-    return [s.roster[6].id,s.roster[0].id];
+
   });
   await page.goto(base+"#legendary/home");await page.reload();
-  await button("trialDesk").click();await page.selectOption("#trialPlayer",shooter);
-  await button("trialAction","start").click();await page.selectOption("#trialPartner",partner);
-  await button("trialAction","pair").click();await close();
+  await button("rotationPlan").click();
+  await button("previewRotation","stagger").click();
+  const bounds=await button("saveRotation").boundingBox();
+  assert(bounds && bounds.y+bounds.height<=640);
+  await page.selectOption("#benchOffense",{index:2});
+  const benchPlay=await page.locator("#benchOffense").inputValue();
+  await button("saveRotation").click();
   for(let i=0;i<3;i++){
     if(i===0){
       await button("matchBrief").click();
@@ -41,21 +45,16 @@ try{
     await page.locator(".legendResult .desk-recap").waitFor();
     const state=await page.evaluate(async()=>(await import("/src/storage.js")).load("legendary"));
     assert(state.lastMatch.prepResult);
-    assert.equal(state.roleTrial.games.length,i+1);
+    assert.equal(state.rotationStrategy,"stagger");
+    assert.equal(state.benchOffense,benchPlay);
     const simple=page.locator('.rewardCard:is([data-choice="tactics"],[data-choice="recover"],[data-choice="prospectCamp"],[data-choice="teamPractice"])').first();
     if(await simple.count()) await simple.click();
     else{await button("rewardSetup","growth").click();await button("reward","growth").click();}
     await page.locator(".betweenGames").waitFor();
   }
-  await page.reload();await button("trialDesk").click();
-  assert.match(await page.locator("#trialPairEvidence").innerText(),/3경기/);
-  await page.selectOption("#trialKeepPartner","");
-  assert.equal(await page.locator("#trialPairEvidence").innerText(),"");
-  await page.selectOption("#trialKeepPartner",partner);
-  await button("trialAction","keep").click();
-  const rotation=await page.evaluate(async()=>(await (await import("/src/storage.js")).load("legendary")).roleRotation);
-  assert.equal(rotation.id,shooter);
-
+  await page.reload();await button("rotationPlan").click();
+  assert.equal(await page.locator("#benchOffense").inputValue(),benchPlay);
+  await close();
   await page.evaluate(async()=>{
     const {createGame}=await import("/src/game.js"),{assemble}=await import("/src/league.js");
     const s=createGame("career","BOS",12);
@@ -250,6 +249,7 @@ try{
     assert((await oneDraw.innerText()).includes(String(cost)));
     assert.equal(await page.evaluate(async()=>(await (await import("/src/storage.js")).load("career")).coins),before);
     await page.reload();
+    await oneDraw.waitFor();
     assert.equal(await boost.count(),target?1:0);
     if(target)assert.equal(await boost.getAttribute("data-filter"),target);
     const drawBox=await oneDraw.boundingBox();assert(drawBox && drawBox.y>=0 && drawBox.y+drawBox.height<=height);

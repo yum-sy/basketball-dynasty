@@ -1,0 +1,13 @@
+.memoryStrip{list-style:none;margin:0;padding:0;line-height:1.4;font-size:13px}
+.memoryStrip li{padding:4px 7px;border-left:4px solid #397b70;border-bottom:1px solid #9da99d;overflow-wrap:anywhere}
+.memoryStrip small,.memoryGoal small{display:block;font-size:12px}
+.memoryStrip b{margin-right:4px}
+.memoryBook details .memoryStrip{max-height:36dvh;overflow:auto}
+.memoryPlay,.memoryGoal{font-size:13px;line-height:1.4;padding:4px 7px;background:#193943;color:#fff1cd;border-left:4px solid #ffb052;overflow-wrap:anywhere}
+.memoryGoal b{color:#ffcb79}
+.memoryGoal{display:flow-root}
+.memoryGoal canvas{width:42px;image-rendering:pixelated;float:left;margin-right:6px}
+.memoryGoal .honorFlag{display:block;background:#ffc35f;color:#183546;text-align:center;letter-spacing:1px;padding:5px;margin-bottom:5px;border-bottom:3px solid #c07837}
+.sendoff li{display:flex;align-items:center;gap:6px}
+.sendoff canvas{width:43px;image-rendering:pixelated;background:#154148}
+.sendoff ol{overflow:auto;max-height:43dvh}

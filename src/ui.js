@@ -1,13 +1,30 @@
+import {venueFloor} from './showcase.js';
+import {ceremony,clubHall,liftCup} from './showcase-ui.js';
+import {identities} from './identity.js';
+import {towerBook,runStrip,identityDesk,scoutDesk,seasonRace,identityLine,styleScout} from './run-ui.js';
+import {legacyPanel,legacyRewardNote,previousRun} from './legacy-ui.js';
+import {challengeLine,liveGoal,rewardGoal,recruitHint} from './goal-ui.js';
+import {entryBands,entryFloor} from './tower-goals.js';
+import './tower-gate.css';
+import {openReel,paintBeat} from "./reel-ui.js";
+import {storyBeat} from "./broadcast-reel.js";
+import {openingClass} from "./opening-class.js";
+import {fitNames,lineupFit} from "./lineup-fit.js";
+import {farewellBook,memoryBook,seasonBanner,playerMemories,gameMemory} from "./memory-ui.js";
+import "./club-board.css";
 import {allStarBreakReport,halfSeasonTarget} from "./all-star-break.js";
 import {openingRecruitment,recoveryPreview} from "./squad-preview.js";
 import {getRematchNote} from "./rematch.js";
 import {benchCoverage,wonMatch} from "./match.js";
-import {available} from "./health.js";
+import {investmentBoard,investmentEffect} from "./investment-ui.js";
+import {readCounter} from "./ai.js";
+import {projectedFatigue,available} from "./health.js";
+import {projectedMinutes} from "./rotation-strategy.js";
 import {trialKeepOptions} from "./role-trial.js";
 import {matchBrief} from "./match-prep.js";
 import {getRelationship} from "./club-relationship.js";
 import {getClubIssue} from "./club-issues.js";
-import {readBenchSignal} from "./bench-signal.js";
+import {readBenchSignal,responseRun} from "./bench-signal.js";
 import {gachaBalance} from "../data/balance.js";
 import {economy} from '../data/economy.js';
 import {legendGrade} from './legend-rosters.js';
@@ -48,7 +65,7 @@ import {
 import * as data from "./data.js";
 import { franchiseMilestones } from "./milestones.js";
 import { specialOptions } from "./special.js";
-import { load, save, exportSave, importSave } from "./storage.js";
+import { usedBackup, load, save, exportSave, importSave } from "./storage.js";
 import {broadcastSoundCues} from "./broadcast-sound.js";
 import { playSound, stopCourtSounds, getVolume, setVolume, setMusicScene } from "./audio.js";
 import {paintReward} from "./reward-art.js";
@@ -291,12 +308,12 @@ function frameCourts(time){
     if(active)paintScore(canvas.closest(".live-match"),progress);
     if(!reduced || view.dirty || active && watching){
       arena(canvas,active?clip.court:live || cue?state?.match:null,active?progress:1,
-        {time,reducedMotion:reduced,camera:live?camera:view.camera,sideline:cue});
+        {time,floor:venueFloor(state),colors:uniforms(),reducedMotion:reduced,camera:live?camera:view.camera,sideline:cue});
       view.dirty=false;
     }
   }
   // Let the scorer or record holder register before cutting to the next play.
-  if(watching && clip && clipTime>=clip.duration+(clip.event.exits?.length?1800:clip.highlight?950:0) && !writingGame)void finishClip(true);
+  if(watching && clip && clipTime>=clip.duration+(clip.event.exits?.length?1800:clip.responseWindow?2200:clip.highlight?950:clip.story?820:0) && !writingGame)void finishClip(true);
   if(!reduced || watching || sidelineCue?.kind==="instruction")scheduleCourts();
 }
 function scheduleCourts(){if(frameId===null&&!document.hidden)frameId=requestAnimationFrame(frameCourts);}
@@ -341,6 +358,7 @@ function paintScore(root,progress){
   root.dataset.watchClock=String(v.clock);
   const write=(node,value)=>{if(node && node.textContent!==value)node.textContent=value;};
   write(root.querySelector(".watch-mode"),localize(clip.superClutch?"슈퍼 클러치":watchLabels[watch]));
+  score.classList.toggle("lastShot",v.clock<=24 && v.quarter>=4 && Math.abs(v.score[0]-v.score[1])<=5);
   const points=score.querySelectorAll("b");
   write(points[0],num(v.score[0]));write(points[1],num(v.score[1]));
   write(score.querySelector("small"),periodLabel(v.quarter));
@@ -350,12 +368,15 @@ function paintScore(root,progress){
     const remaining=Math.max(0,Math.min(v.clock,shotClock-(clip.startClock-v.clock)));
     write(root.querySelector("[data-shot-clock]"),localize(num(remaining)+"초"));
   }
+  paintBeat(root,clip,progress,uniforms());
   const settled=progress>=1 || progress>=.9 && clip.event.type!=="free" &&
     ["dunk","three","goAhead","tie"].includes(clip.highlight?.kind);
   const feature=settled?clip.highlight:progress<.36?clip.previousHighlight:null;
-  const beat=feature?highlightLabel(feature,getLanguage()):localize(clip.beat??"");
+  const bench=clip.event.court?.benchOffense;
+  const combo=clip.fitLabel;
+  const beat=feature?highlightLabel(feature,getLanguage()):bench?rosterText("벤치 · ","Bench · ")+localize(tacticLabels[clip.event.court.offense]??clip.event.court.offense):localize(clip.beat??"");
   const player=feature && (feature.name??clip.court.sides?.[feature.side]?.find(p=>p.id===feature.playerId)?.name);
-  write(root.querySelector("[data-watch-beat]"),beat);
+  write(root.querySelector("[data-watch-beat]"),combo && progress<.65?clip.fitLabel:beat);
   let call=player?localize(player):broadcastCall(clip.event,progress,clip.court.events.at(-2));
   if(feature?.kind==="trialShot" || feature?.kind==="trialThree"){
     const attempt=settled?clip.event:clip.court.events.at(-2);
@@ -386,6 +407,14 @@ function exitCall(event){
   return "";
 }
 function broadcastCall(event,progress,previous){
+  if(progress>=.84 && event.defenderName && ["block","steal"].includes(event.type)){
+    const play=event.type==="block"?rosterText("블록","Block"):rosterText("스틸","Steal");
+    return localize(event.defenderName)+" · "+play+" ← "+localize(event.name);
+  }
+  if(progress>=.93 && event.rebounderId){
+    const rebounder=clip.court.sides[event.reboundSide]?.find(p=>p.id===event.rebounderId);
+    if(rebounder)return localize(rebounder.name)+" · "+(event.side===event.reboundSide?rosterText("공격 리바운드","Offensive rebound"):rosterText("수비 리바운드","Defensive rebound"));
+  }
   if(progress>=1) return localize(event.text);
   const prep=clip?.court.prep;
   if(prep && event.court?.prepMoment && progress<.36){
@@ -426,6 +455,7 @@ function broadcastCall(event,progress,previous){
   return localize(actor)+" · "+localize(cue);
 }
 function art(root){
+  root.querySelectorAll(".victoryShow canvas").forEach(canvas=>liftCup(canvas,state,clubColor(),reduced));
   root.querySelectorAll("canvas[data-reward-art]").forEach(canvas=>paintReward(canvas,canvas.dataset.rewardArt,canvas.dataset.category));
   root.querySelectorAll(".crankArm").forEach(capsuleDial);
   for(const canvas of courts.keys())if(!canvas.isConnected){courtObserver.unobserve(canvas);courtResize.unobserve(canvas);courts.delete(canvas);}
@@ -437,13 +467,13 @@ function art(root){
     const progress=active?progressAt(clip,clipTime):1;
     const time=performance.now(),cue=courtCue(canvas,time);
     arena(canvas,active?clip.court:live || cue?state?.match:null,progress,
-      {time,reducedMotion:reduced,camera:live?camera:view.camera,sideline:cue});
+      {time,floor:venueFloor(state),colors:uniforms(),reducedMotion:reduced,camera:live?camera:view.camera,sideline:cue});
     if(active)paintScore(canvas.closest(".live-match"),progress);
     scheduleCourts();
   });
   root
     .querySelectorAll("canvas[data-person]")
-    .forEach((c) => portrait(c, c.dataset.person, "#337d67"));
+    .forEach((c) => portrait(c, c.dataset.person, c.dataset.color??(state?clubColor():"#337d67"),Number(c.dataset.year)||undefined));
   root
     .querySelectorAll("canvas[data-badge]")
     .forEach((c) => badge(c, c.dataset.badge));
@@ -546,14 +576,19 @@ function playStory(){
 function finishStory(){
   location.replace("#modes");
 }
+const unreadable=new Set();
 function modeSelection() {
   const cards = ["career","legendary"].map(mode => {
     const club = saves[mode];
-    return `<button type="button" class="modeCard" data-act="choose" data-mode="${mode}"><b>${h(modeName[mode])}</b><small>${club ? h(teamLabel(club.team))+" · "+rosterText("이어하기","Resume") : rosterText("새 게임","New game")}</small></button>`;
+    return `<button type="button" class="modeCard" data-act="choose" data-mode="${mode}"><b>${h(modeName[mode])}</b><small>${unreadable.has(mode)?rosterText("저장 확인 필요","Check save"):usedBackup(mode)?rosterText("백업으로 복원됨","Restored backup"):club ? h(teamLabel(club.team))+" · "+rosterText("이어하기","Resume") : rosterText("새 게임","New game")}</small></button>`;
   }).join("");
   return `<section class="panel modeSelection"><h1>${rosterText("모드 선택","Select mode")}</h1><div class="modeGrid">${cards}</div><div class="actions">${btn("title",rosterText("대문으로","Title screen"),"compact")}${btn("allrecords","시즌 기록 보기","compact")}</div></section>`;
 }
 function choose(m) {
+  if(unreadable.has(m)){
+    modal(modeName[m],rosterText("저장 기록을 읽지 못해 새 게임으로 덮어쓰지 않았습니다. 새로고침하거나 설정에서 백업을 불러오세요.","Save unavailable. Reload or import a backup in Settings. Your slot was left untouched."));
+    return;
+  }
   const s = saves[m];
   if (s) {
     modal(
@@ -589,6 +624,14 @@ function route(event) {
   if(beforeBreakMachine){
     ({machine,filters}=beforeBreakMachine);
     beforeBreakMachine=null;
+  }
+  if(page==="gacha" && openingWindow() && subpage?.startsWith("need-")){
+    const pos=subpage.slice(5);
+    if(data.positions.includes(pos)){
+      beforeBreakMachine={machine,filters};
+      machine="enhanced";
+      filters=[pos];
+    }
   }
   if(isCareer() && page==="gacha" && subpage==="all-star"){
     const report=allStarBreakReport(state);
@@ -654,7 +697,7 @@ function render() {
     return `<a id="nav-${key}" class="${secondary ? "secondary-tab" : "primary-tab"}" href="#${state.mode}/${key}" ${page===key?'aria-current="page"':""}><span class="full-nav">${h(label)}</span><span class="short-nav">${h(short)}</span></a>`;
   }).join("");
   const secondaryIds=links.filter(([key])=>!primary.includes(key)).map(([key])=>"nav-"+key).join(" ");
-  const heading = `<div class="club-strip"><div><h1>${h(teamLabel(state.team))}</h1><span>${h(modeName[state.mode])}</span></div><div>${isCareer() ? metric(rosterText("가챠 코인","Coins"),num(state.coins)) : metric(rosterText("도전 경기","Games"),state.games)}${btn("modes",rosterText("모드 선택","Modes"),"compact")}</div></div><nav class="tabs" aria-label="구단 메뉴">${navigation}<button class="more-tab ${primary.includes(page)?"":"current-more"}" type="button" data-act="moreNav" aria-controls="${secondaryIds}" aria-expanded="false"><b aria-hidden="true">•••</b><span>더보기</span></button></nav>`;
+  const heading = `<div class="club-strip"><div><h1>${h(teamLabel(state.team))}</h1><span>${h(modeName[state.mode])}</span></div><div>${isCareer() ? metric(rosterText("가챠 코인","Coins"),num(state.coins)) : state.floor?metric(rosterText("타워","Tower"),(state.reward?.floor??state.floor)+"/15"):metric(rosterText("도전 경기","Games"),state.games+"/82")}${btn("modes",rosterText("모드 선택","Modes"),"compact")}</div></div><nav class="tabs" aria-label="구단 메뉴">${navigation}<button class="more-tab ${primary.includes(page)?"":"current-more"}" type="button" data-act="moreNav" aria-controls="${secondaryIds}" aria-expanded="false"><b aria-hidden="true">•••</b><span>더보기</span></button></nav>`;
   const pages = {
     home: dashboard,
     match: matchScreen,
@@ -666,10 +709,11 @@ function render() {
     records: recordsScreen,
     achievements: achievementsScreen,
   };
-  main.innerHTML = heading + `<div class="game-page" id="gameContent" role="region" aria-label="${h(screens[page])}" tabindex="0">${pages[page]()}</div>`;
+  const gate=state.phase==="tower" && state.towerEntry?.seen===false && !pending() && !state.match && !state.reward && ["home","match"].includes(page);
+  main.innerHTML = heading + `<div class="game-page" id="gameContent" role="region" aria-label="${h(screens[page])}" tabindex="0">${gate?towerGate():pages[page]()}</div>`;
   main.querySelector(".club-strip>div:last-child").append(settingsControl);
   translateTree(main);
-  main.querySelector(".game-page").scrollTop = scrollTop;
+  main.querySelector(".game-page").scrollTop = gate?0:scrollTop;
   if(matchAction)main.querySelector('.live-match button[data-act="'+CSS.escape(matchAction)+'"]:enabled')?.focus({preventScroll:true});
   art($("main"));
 }
@@ -919,7 +963,8 @@ function betweenGames(){
   if(previous && previous.forfeitSide==null && !previous.won && previous.score[1]-previous.score[0]<=5){
     title=rosterText("리턴 매치","Rematch")+" · "+previous.score.join("–");
   }
-  const info=b?(state.phase==="tower"?seasonLabel(b.year)+" · ":"")+prepHeadline(b):"";
+  const info=b?prepHeadline(b):"";
+  const rival=b?.record?'<small class="rivalRecord">'+h(seasonLabel(b.year)+" · "+rosterText(b.record.wins+"승 "+b.record.losses+"패",b.record.wins+"W "+b.record.losses+"L")+(b.record.champion?rosterText(" · 우승"," · Champions"):""))+'</small>':"";
   const result=relationshipResult();
   const labels=[];
   if(b?.player){
@@ -928,16 +973,13 @@ function betweenGames(){
       `data-choice="${b.selected?"off":"on"}" aria-pressed="${b.selected}"`));
   }
   if(!isCareer()){
-    const newPlayer=!t && !state.roleRotation?trialCandidates().find(p=>p.joinedAtGame===state.history.length):null;
-    const trialTitle=t?localize(t.name)+" · "+t.games.length+"/3":newPlayer?
-      rosterText(localize(newPlayer.name)+" 역할 실험","Try "+localize(newPlayer.name)):
-      state.roleRotation?rosterText("저장한 조합","Saved rotation"):rosterText("3경기 역할 실험","Three-game trial");
-    labels.push(btn("trialDesk",h(trialTitle),"compact"));
+    labels.push(btn("rotationPlan",rosterText("선수 운영 · ","Rotation · ")+rotationTitle(),"compact"));
+    if(t || state.roleRotation)labels.push(btn("trialDesk",rosterText("이전 조합 관리","Legacy rotation"),"compact"));
   }else if(r)labels.push(btn("relationshipDesk",h(relationshipTitle(r)),"compact"));
   const context=info?btn("matchBrief",h(info)+' <span aria-hidden="true">›</span>',"prep-details",
     `aria-haspopup="dialog" aria-label="${h(rosterText("상대 분석 · ","Opponent report · ")+info)}"`):"";
   const receipt=lastIssue?`<details class="club-issue-receipt"><summary>${rosterText("결과","Outcome")} · ${h(issueText(lastIssue.title))}</summary><small>${h(clubIssueOutcome(lastIssue))}</small></details>`:"";
-  return `<section class="office-notes betweenGames"><h2>${title}</h2>${context}${labels.length?`<div class="actions">${labels.join("")}</div>`:""}${issue?issueDeskButton(issue):""}${result?`<small>${h(result)}</small>`:""}${receipt}</section>`;
+  return `<section class="office-notes betweenGames"><h2>${title}${rival}</h2>${context}${labels.length?`<div class="actions">${labels.join("")}</div>`:""}${issue?issueDeskButton(issue):""}${result?`<small>${h(result)}</small>`:""}${receipt}</section>`;
 }
 function showMatchBrief(){
   const b=matchBrief(state);
@@ -994,15 +1036,10 @@ function showRelationship(){
 function showTrial(){
   const t=state.roleTrial,rotation=state.roleRotation;
   const eligible=trialCandidates();
-  const shooterOptions=eligible.map(p=>`<option value="${h(p.id)}">${h(localize(p.name))} · ${h(localize(p.pos))} · ${rosterText("3점 ","3PT ")}${num(p.attributes?.threePoint??p.ovr)}</option>`).join("");
   const savedRotation=rotation?
     list(rosterText("저장한 조합","Saved rotation"),localize(rotation.name??state.roster.find(p=>p.id===rotation.id)?.name??""))+
       btn("trialAction",rosterText("기본 로테이션 복원","Restore normal rotation"),"",'data-choice="clearRotation"'):"";
-  const editor=t?trialEditor(t,eligible):savedRotation+
-    '<p>'+rosterText("세 경기 동안 매 쿼터 짧게 슈터 역할을 맡깁니다. 결과를 보고 로테이션에 남길 수 있습니다.","Give a shooter a short shift each quarter for three games. Decide afterward whether to keep the rotation.")+'</p>'+
-      (eligible.length?field(rosterText("슈터","Shooter"),"trialPlayer",shooterOptions)+
-      btn("trialAction",rosterText("역할 맡기기","Start trial"),"primary",'data-choice="start"'):"");
-  modal(rosterText("3경기 역할 실험","Three-game role trial"),editor);
+  modal(rosterText("이전 조합 관리","Legacy rotation"),t?trialEditor(t,eligible):savedRotation);
 }
 function pairEvidence(pair){
   if(!pair)return "";
@@ -1031,12 +1068,116 @@ function trialEditor(t,eligible){
   return header+(completed?"":list(rosterText("파트너","Partner"),partner))+unavailable+report+edit+
     btn("trialAction",rosterText("실험 종료","End trial"),"", 'data-choice="end"');
 }
+function projectedFive(){
+  if(state.match)return state.match.sides[0].filter(p=>state.match.active[0].includes(p.id));
+  return benchCoverage(state).cover.map(row=>row.starter);
+}
+function fitText(fit){
+  return rosterText(fit.ko,fit.en);
+}
+function fitReport(players,tactics){
+  const fits=lineupFit(players,tactics);
+  if(players.length<5)return "";
+  const option=rules.offense.find(offense=>offense!==tactics.offense && lineupFit(players,{...tactics,offense}).some(f=>!f.warning && f.key!=="cover"));
+  const suggestion=option && !fits.some(f=>!f.warning && f.key!=="cover")?
+    btn("previewFit",rosterText("추천 전술 · ","Try · ")+h(localize(tacticLabels[option])),"compact",'data-choice="'+h(option)+'"'):"";
+  return '<div class="fitReport">'+fits.map(fit=>{
+    const names=fit.ids.map(id=>players.find(p=>p.id===id)).filter(Boolean).map(p=>localize(p.name));
+    return '<div class="'+(fit.warning?'conflict':'connection')+'"><b>'+h(fitText(fit))+'</b> '+h(names.join(" + "))+'</div>';
+  }).join("")+suggestion+'</div>';
+}
+function prospectFit(card){
+  const five=projectedFive();
+  if(five.length!==5)return "";
+  const target=five.find(p=>p.identityId===card.identityId)??five.find(p=>p.pos===card.pos);
+  if(!target)return "";
+  const after=five.map(p=>p===target?card:p);
+  const fit=lineupFit(after,state.tactics).find(f=>f.ids.includes(card.id));
+  if(!fit)return "";
+  const partner=after.find(p=>p!==card && fit.ids.includes(p.id));
+  return '<span class="fitTag">'+h(rosterText("선발 시 ","If starting · ")+fitText(fit)+(partner?" · "+localize(partner.name):""))+'</span>';
+}
+function clubLineup(){
+  const five=projectedFive();
+  const players=five.length?five:state.roster.filter(available).slice(0,5);
+  const recruit=isCareer() && openingRecruitment(state).drawNow>0;
+  const emptyPositions=[...data.positions];
+  for(const p of players){
+    const index=emptyPositions.indexOf(p.pos);
+    if(index!==-1)emptyPositions.splice(index,1);
+  }
+  const seats=Array.from({length:5},(_,i)=>{
+    const p=players[i];
+    if(!p)return '<a class="openSeat" href="#'+state.mode+(recruit?'/gacha':'/roster')+'" aria-label="'+rosterText("빈자리","Open slot")+'"><span>+</span><small>'+h(localize(emptyPositions[i-players.length]))+'</small></a>';
+    return btn("player",'<canvas data-person="'+h(p.identityId)+'"></canvas><span>'+h(localize(p.name))+'</span><b>'+num(p.ovr)+'</b><i style="--energy:'+Math.max(0,100-p.fatigue)+'%"></i>',"seat",
+      'data-id="'+h(p.id)+'" aria-label="'+h(localize(p.name)+" · "+rosterText("피로 ","Fatigue ")+num(p.fatigue))+'"');
+  }).join("");
+  const fit=five.length===5?lineupFit(five,state.tactics)[0]:null;
+  const title=five.length?rosterText("선발 · 종합 / 체력","Starters · OVR / Energy"):rosterText("선발 라인업","Starting five");
+  const note=fit?fitText(fit):players.length?rosterText("전술 설정","Tactics"):recruit?rosterText("선수 영입","Recruit"):rosterText("선수단","Roster");
+  const depth=isCareer() && state.roster.length<12?'<div class="depthTrack"><b>'+rosterText("벤치","Bench")+'</b>'+Array.from({length:7},(_,i)=>'<i class="'+(i<state.roster.length-5?'filled':'')+'"></i>').join("")+'</div>':"";
+  const backups=state.roster.filter(p=>!players.some(starter=>starter.id===p.id));
+  const bench=backups.length?'<section class="benchSheet"><div><b>'+rosterText("벤치 로테이션","Bench rotation")+'</b>'+
+    btn("rotationPlan",rosterText("출전 시간","Minutes"),"compact")+'</div><div class="benchPlayers">'+backups.map(p=>
+      btn("player",'<canvas data-person="'+h(p.identityId)+'"></canvas><span>'+h(localize(p.name))+'</span><b>'+
+        (available(p)?num(p.ovr):rosterText("결장","OUT"))+'</b>',"benchSeat",'data-id="'+h(p.id)+'"')
+    ).join("")+'</div></section>':"";
+  const weakest=openingWindow() && state.roster.length===12 && recruit?
+    players.filter(p=>p.ovr<70 && state.coins>=data.drawCost({machine:"enhanced",filters:[p.pos]})).sort((a,b)=>a.ovr-b.ovr)[0]:null;
+  const reinforce=weakest?'<a class="openingGap" href="#career/gacha/need-'+h(weakest.pos)+'">'+h(localize(weakest.name))+" · "+weakest.ovr+
+    '<b>'+h(localize(weakest.pos))+rosterText(" 보강 검토 ›"," options ›")+'</b></a>':"";
+  const quick=openingWindow() && state.roster.length>=5 && !state.rotationPlan?
+    btn("balancePreview",rosterText("포지션 균형 편성 미리보기","Preview balanced lineup"),"compact balancePreview"):"";
+  return '<section class="fiveBoard"><div><b>'+title+'</b><a href="#'+state.mode+(players.length?'/tactics':recruit?'/gacha':'/roster')+'">'+h(note)+' ›</a></div><div class="fiveSeats">'+seats+'</div>'+depth+quick+reinforce+'</section>'+bench;
+}
+function towerGate(){
+  const {rank,floor}=state.towerEntry;
+  const bands=entryBands.map(([limit,n],i)=>{
+    const range=i?(entryBands[i-1][0]+1)+"–"+limit:"1";
+    return '<span class="'+(n===floor?'active':'')+'">'+rosterText(range+'위','#'+range)+'<b>'+n+'F</b></span>';
+  }).join("");
+  const steps=Array.from({length:15},(_,i)=>'<i style="--step:'+i+'" class="'+(i<floor-1?'towerSkipped':i===floor-1?'start':'')+'">'+(i+1)+'</i>').reverse().join('');
+  return `<section class="towerGate"><div aria-hidden="true">${steps}</div><article>
+    <small>${rosterText('정규 시즌 종료 · '+state.wins+'승 '+state.losses+'패','Season complete · '+state.wins+' W '+state.losses+' L')}</small>
+    <h2>${rosterText("레전더리 타워","Legendary Tower")}</h2>
+    <strong>${rosterText(rank+'위 → '+floor+'층 시작','#'+rank+' → Floor '+floor)}</strong>
+    <p>${rosterText((floor===1?'건너뛴 층 없음':(floor-1)+'개 층 건너뜀')+' · 정복까지 '+(16-floor)+'승',(floor-1)+' skipped · '+(16-floor)+' wins to clear')}</p>
+    <aside>${bands}</aside>
+    <p>${rosterText('7일 휴식 완료. 이제 매 층이 단판입니다. 한 번 지면 도전이 끝납니다.','After 7 days off, every floor is a single game. One loss ends your run.')}</p>
+    <b>${floor}F · ${state.opponentYear} ${h(teamLabel(state.opponent))}</b>
+    ${btn("enterTower",rosterText("타워 입장 →","Enter tower →"),"primary")}
+  </article></section>`;
+}
+function runCtx(){
+  return {h,rosterText,teamLabel,localize,btn,playerOptions,field,seasonBanner,seasonLabel,link,identities,tacticLabels};
+}
+function towerBadges(s){
+  const first=s.towerEntry?.floor??(s.floor-s.history.filter(g=>g.phase==='tower').length);
+  const seals=[3,6,9,12,15].map(n=>'<i class="'+(n<first?'missed':n<s.floor?'cleared':n<s.floor+3?'next':'')+'">'+n+'</i>').join('');
+  return '<b class="towerSeals">'+seals+'</b>'+rosterText('정복까지 '+(16-s.floor)+'승 · ◆'+(s.stamps??0),(16-s.floor)+' wins left · ◆'+(s.stamps??0));
+}
+function roadToTower(){
+  const floor=state.phase==="tower"?state.floor:0;
+  const beforeRest=3-(floor-1)%3;
+  const goal=floor===15?rosterText("결승 · 승리하면 타워 정복","Final · Win to clear"):
+    floor>12?rosterText("정복까지 "+(16-floor)+"승",(16-floor)+" wins to clear"):
+    rosterText("다음 3일 휴식까지 "+beforeRest+"승",beforeRest+" wins until a 3-day break");
+  const rotation=floor?'<footer>'+goal+btn("rotationPlan",rosterText("체력 관리","Minutes"),"compact")+'</footer>':"";
+  const rank=ranking(state).indexOf(state.team)+1;
+  const predicted=entryFloor(rank);
+  const skipped=(state.towerEntry?.floor??Math.max(1,state.floor-state.history.filter(g=>g.phase==="tower").length))-1;
+  const route=floor?rosterText('단판 탈락 · '+skipped+'개 층 건너뜀','Sudden death · '+skipped+' skipped'):
+    state.games?rosterText('현재 '+rank+'위 → 타워 '+predicted+'층 예상','#'+rank+' → Projected start '+predicted+'F'):rosterText('정규 시즌 1위 → 타워 4층 시작','Finish first → Start on 4F');
+  const cells=Array.from({length:15},(_,i)=>'<i class="'+(i+1===floor?'here':i<skipped?'bypass':i<floor?'past':'')+'"></i>').join("");
+  const chapter=floor?'<small class="runChapter">'+towerBadges(state)+'</small>':('<small class="runChapter">'+seasonRace(state,rosterText)+'</small>');
+  return '<div class="towerTrack">'+chapter+challengeLine(state,runCtx())+'<b>'+rosterText("정규 시즌","Season")+' '+state.games+'/82</b><span><i style="width:'+Math.min(100,state.games/82*100)+'%"></i></span><b>'+rosterText("타워","Tower")+' '+floor+'/15</b><div>'+cells+'</div><strong>'+route+'</strong>'+rotation+'</div>';
+}
 function openingRecruitNote(){
-  const {openRosterSpots,missing,drawNow}=openingRecruitment(state);
-  if(!openRosterSpots)return '<small class="openingRecruitNote">'+rosterProgress()+' · '+rosterText("개막 준비 완료","Ready for opening night")+'</small>';
-  if(!drawNow)return "";
-  const gaps=state.roster.length && missing.length ? " · "+missing.map(pos=>localize(pos)).join(" / ") : "";
-  return '<small class="openingRecruitNote">'+h(rosterText("일반 캡슐 "+drawNow+"장 추첨 가능","Draw up to "+drawNow+" general capsules")+gaps)+'</small>';
+  const count=state.roster.length;
+  if(count>=12)return "";
+  const draws=Math.floor(state.coins/data.drawCost({machine:"general"}));
+  return '<div class="openingRecruitNote"><b>'+rosterText("선발 5명 + 벤치 7명","5 starters + 7 reserves")+'</b><small>'+
+    rosterText("일반 추첨 "+draws+"회 가능",draws+" standard draws available")+'</small></div>';
 }
 function recoveryReceipt(){
   const r=state.lastTeamRecovery;
@@ -1082,6 +1223,14 @@ function allStarOffice(report){
     h(rosterText("1회 "+cost+"코인 · 보유 "+num(state.coins)+"코인",cost+" coins per draw · "+num(state.coins)+" available"))+
     '</small>'+tipoffButton(rosterText("16번째 경기 시작","Start game 16"),target?"":"primary",'data-autoplay="true"',false)+matchRosterNote()+benchPreview()+'</div></section>';
 }
+const clubInk={ATL:"e05347",BOS:"21956a",BKN:"728093",CHA:"168c99",CHI:"c83249",CLE:"982f45",DAL:"2e75ae",DEN:"315c98",DET:"ca4050",GSW:"386bd2",HOU:"cf3548",IND:"2f6090",LAC:"3476bf",LAL:"7951bb",MEM:"507eaf",MIA:"b73b59",MIL:"36785c",MIN:"317796",NOP:"986445",NYK:"3566c4",OKC:"1996c6",ORL:"247cc0",PHI:"3075bd",PHX:"9154a9",POR:"cf4746",SAC:"8753b2",SAS:"788d99",TOR:"cd3650",UTA:"53785b",WAS:"af3947"};
+function clubColor(){return "#"+(clubInk[state?.team]??"337d67");}
+function uniforms(opponent=state?.opponent){
+  const home=clubColor(),away="#"+(clubInk[opponent]??"b44643");
+  const channels=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
+  const a=channels(home),b=channels(away);
+  return [home,Math.hypot(...a.map((v,i)=>v-b[i]))<120?"#f1e5bd":away];
+}
 function dashboard() {
   if (!isCareer() && state.reward) return rewardPanel();
   const cap = isCareer() ? 29 : 82;
@@ -1095,9 +1244,12 @@ function dashboard() {
   const season = isCareer() ? seasonLabel(state.season) : "도전 시즌";
   const opener = isCareer() && state.games===0 && state.phase==="regular";
   const reopening = opener && state.season===2020;
-  const gameCard = standard ? `<div class="fixture-info"><span class="fixture-round">${h(fixture())}</span><div class="fixture-teams"><small>${rosterText("상대","Opponent")}</small><b>${h(teamLabel(state.match?.opponent ?? state.opponent))}</b></div>${opener && !state.match?openingRecruitNote():""}<div class="fixture-actions">${tipoffButton(state.match?"경기 이어보기":"경기 시작 →","primary",'data-autoplay="true"')}${link("tactics","전술 설정")}${isCareer() && !needsMatchRoster() && (state.roster.length<12 || opener) ? link("gacha",opener ? rosterText("개막 선수 영입","Recruit for opening night"):rosterText("선수 영입","Recruit")+" · "+state.roster.length+"/12") : ""}</div>${matchRosterNote()}${scoutInfo()}</div><canvas class="fixture-art" data-arena="preview" aria-label="다음 경기 코트"></canvas>` : matchPanel();
+  const gameCard = standard ? `<div class="fixture-info"><span class="fixture-round">${h(fixture())}</span><div class="fixture-teams"><small>${rosterText("상대","Opponent")}</small><b>${h(teamLabel(state.match?.opponent ?? state.opponent))}</b></div>${opener && !state.match?openingRecruitNote():""}<div class="fixture-actions">${tipoffButton(state.match?"경기 이어보기":"경기 시작 →","primary",'data-autoplay="true"')}${link("tactics","전술 설정")}</div>${matchRosterNote()}${scoutInfo()}</div><canvas class="fixture-art" data-arena="preview" aria-label="다음 경기 코트"></canvas>` : matchPanel();
   const fixtureCard=`<section class="fixture ${standard?"regular-fixture":"panel"}"><h2>${state.phase==="ended"?rosterText("최종 결과","Final result"):state.phase==="offseason"?rosterText("시즌 결산","Season review"):reopening?rosterText("2020–21 재개막전","2020–21 reopening game"):"다음 경기"}</h2>${gameCard}${standard?benchPreview():""}${recoveryReceipt()}</section>`;
-  return `<div class="office">${half?allStarOffice(half):fixtureCard}${standard && !state.match ? betweenGames() : ""}<div class="office-stats">${metric("전적",state.wins+"승 "+state.losses+"패")}${metric("순위",state.games?ranking(state).indexOf(state.team)+1+" / 30":"—")}${metric("진행 경기",state.games+" / "+cap)}</div>${financialWarning()}${isCareer()&&state.phase!=="ended"?careerForm():""}<section class="office-notes"><h2>구단 현황</h2><div class="office-ledger">${list("시즌",season)}${isCareer()?list("운영 자금",num(state.money)+" M"):list("타워",num(state.floor??0)+" / 15")}${list("선수단",state.roster.length+"명")}${list("부상 선수",state.roster.filter(p=>p.injury>0).length+"명")}${themeNote}</div></section>${isCareer()?eventPanel():""}</div>`;
+  const ready=standard && !state.match;
+  const standings='<div class="office-stats">'+metric("전적",state.wins+"승 "+state.losses+"패")+metric("순위",state.games?ranking(state).indexOf(state.team)+1+" / 30":"—")+metric(isCareer()?"진행 경기":"부상 선수",isCareer()?state.games+" / "+cap:state.roster.filter(p=>!available(p)).length+"명")+'</div>';
+  const finance=isCareer()?'<section class="office-notes"><h2>구단 현황</h2><div class="office-ledger">'+list("시즌",season)+list("운영 자금",num(state.money)+" M")+list("선수단",state.roster.length+"명")+list("부상 선수",state.roster.filter(p=>!available(p)).length+"명")+themeNote+'</div></section>':"";
+  return `<div class="office ${state.phase==="tower"?"towerOffice":""}" style="--jersey:${clubColor()}">${half?allStarOffice(half):fixtureCard}${ready && !isCareer()?runStrip(state,runCtx())+previousRun(state,runCtx())+roadToTower():""}${ready?betweenGames():""}${ready?clubLineup():""}${standings}${financialWarning()}${isCareer()&&state.phase!=="ended"?careerForm():""}${finance}${isCareer()?eventPanel():""}</div>`;
 
 }
 function seasonLabel(year) {
@@ -1119,7 +1271,10 @@ function scoutInfo() {
   );
 }
 function fixture() {
-  if (state.phase === "tower") return "타워 " + num(state.floor) + "단계";
+  if (state.phase === "tower") {
+    const tier=Math.min(5,state.floor===15?5:Math.floor((state.floor-1)/3));
+    return rosterText("타워 "+state.floor+"층 · "+["플레이오프 진출팀","파이널 진출팀","우승팀","왕조","최강 우승팀","최종 결전"][tier],"Tower "+state.floor+"F · "+["Playoff teams","Finalists","Champions","Dynasties","Elite champions","Final showdown"][tier]);
+  }
   if (state.phase === "playoffs") {
     const series = state.playoffs?.series.find(
       (x) => x.a === state.team || x.b === state.team,
@@ -1164,19 +1319,13 @@ function matchPanel() {
     const expiring=state.roster.filter(p=>p.years===1 && !(p.contractStartSeason>state.season));
     const review=expiring.length ? '<div class="renewDesk">'+field(rosterText("만료 예정 선수","Expiring contracts"),"expiringPlayer",select(expiring.map(p=>p.id),expiring[0].id,Object.fromEntries(expiring.map(p=>[p.id,localize(p.name)+" · "+localize(p.pos)+" · "+p.ovr]))))+
       btn("contractReview",rosterText("재계약 협상","Review contract"))+'</div>' : "";
-    return `<div class="offseasonDesk">${careerSeasonResult()}${review}${expiring.length?`<small>${rosterText("다음 시즌을 시작하면 미계약 선수 "+expiring.length+"명이 떠납니다.",expiring.length+" unsigned player(s) will leave when the next season starts.")}</small>`:""}${btn("nextSeason","다음 시즌 시작","primary")}</div>`;
+    return `<div class="offseasonDesk">${ceremony(state,rosterText)}${careerSeasonResult()}${seasonBanner(state,{h,teamLabel,seasonLabel})}${review}${expiring.length?`<small>${rosterText("다음 시즌을 시작하면 미계약 선수 "+expiring.length+"명이 떠납니다.",expiring.length+" unsigned player(s) will leave when the next season starts.")}</small>`:""}${btn("nextSeason","다음 시즌 시작","primary")}</div>`;
   }
   if (state.phase === "ended")
     return isCareer()
-      ? '<p>'+rosterText("구단 파산으로 커리어가 종료되었습니다.","The club went bankrupt. Your career has ended.")+'</p><div class="actions">'+link("records",rosterText("시즌 기록","Season records"))+btn("newsetup",rosterText("새 커리어 시작","Start a new career"),"primary",'data-mode="career"')+'</div>'
-      : '<h3>'+ (state.reason==="clear"?rosterText("타워 정복 · 15층 클리어","Tower conquered · Floor 15 cleared"):rosterText("타워 도전 종료 · "+state.floor+"층","Tower run ended · Floor "+state.floor))+'</h3>'+field(
-          "계승 선수",
-          "inheritId",
-          '<option value="">계승 없이 도전</option>' + playerOptions(),
-        ) +
-          '<p id="inheritNote" class="small"></p>' +
-          btn("inherit", "새 도전 시작", "primary");
-  return `<p class="small">${h(fixture())}</p>${scoutInfo()}<p>${h(teamLabel(state.team))} <b>vs</b> ${h(teamLabel(state.opponent))}</p><div class="actions space">${tipoffButton( state.match ? "경기 이어보기" : "경기 시작 →", "primary")}${link("tactics", "전술 설정")}</div>${matchRosterNote()}${benchPreview()}`;
+      ? seasonBanner(state,{h,teamLabel,seasonLabel})+'<p>'+rosterText("구단 파산으로 커리어가 종료되었습니다.","The club went bankrupt. Your career has ended.")+'</p><div class="actions">'+link("records",rosterText("시즌 기록","Season records"))+btn("newsetup",rosterText("새 커리어 시작","Start a new career"),"primary",'data-mode="career"')+'</div>'
+      : legacyPanel(state,runCtx());
+  return `<p class="small">${h(fixture())}</p>${!isCareer()&&!state.match?runStrip(state,runCtx())+challengeLine(state,runCtx()):""}${scoutInfo()}<p>${h(teamLabel(state.team))} <b>vs</b> ${h(teamLabel(state.opponent))}</p><div class="actions space">${tipoffButton( state.match ? "경기 이어보기" : "경기 시작 →", "primary")}${link("tactics", "전술 설정")}</div>${matchRosterNote()}${benchPreview()}`;
 }
 function playerOptions(players=state.roster) {
   return players
@@ -1202,18 +1351,20 @@ function recoveryOffer(){
 function rewardPanel() {
   const r = state.reward;
   const drawScope = data.opponentOptions(r).year!=null ? r.year+"–"+String(r.year+1).slice(-2)+" · "+teamLabel(r.team) : teamLabel(r.team)+" · "+rosterText("역대 시즌","All seasons");
-  const card = (choice, title, detail, disabled=false) => `<button class="rewardCard" data-act="${["growth","heal"].includes(choice)?"rewardSetup":"reward"}" data-choice="${choice}" ${disabled?"disabled":""}><canvas class="rewardIllustration" width="100" height="56" data-reward-art="${choice}" ${choice==="growth"?'data-category="'+h(rewardTraining(r).category)+'"':""} aria-hidden="true"></canvas><span class="rewardCopy"><b>${h(title)}</b><small>${h(detail)}</small></span></button>`;
+  const card = (choice, title, detail, disabled=false) => `<button class="rewardCard" data-act="${["growth","heal"].includes(choice)?"rewardSetup":"reward"}" data-choice="${choice}" ${disabled?"disabled":""}><canvas class="rewardIllustration" width="100" height="56" data-reward-art="${choice}" ${choice==="growth"?'data-category="'+h(rewardTraining(r).category)+'"':""} aria-hidden="true"></canvas><span class="rewardCopy">${choice.endsWith("Draw")?'<em>'+rosterText("특별 추첨","Special draw")+'</em>':""}<b>${h(title)}</b><small>${h(detail+recruitHint(state,choice,runCtx()))}</small></span></button>`;
   const offers=rewardOffers(r);
   const conditions=(r.ticketFilters??[]).map(id=>localize(data.filterCatalog.find(f=>f.id===id).label)).join(" · ");
   const campers=(r.prospectIds??[]).map(id=>state.roster.find(p=>p.id===id)).filter(Boolean);
   const names=campers.map(p=>localize(p.name)).join(" · ");
   const eighth=[...state.roster].sort((a,b)=>b.ovr-a.ovr)[7];
   const benchmark=eighth?rosterText("우리 팀 8위 ","8th on roster ")+num(eighth.ovr)+" · ":"";
+  const depth=state.roster.filter(p=>p.pos===r.needPosition && available(p));
+  const depthHint=rosterText("현재 "+depth.length+"명",depth.length+" active");
   const supports={
     filterDraw:["테마 캡슐","Themed capsule",conditions,conditions],
-    positionDraw:["포지션 보강","Position scout",localize(r.needPosition??"")+" 1명",localize(r.needPosition??"")+" recruit"],
+    positionDraw:["포지션 보강","Position scout",localize(r.needPosition??"")+" 1명 · "+depthHint,localize(r.needPosition??"")+" recruit · "+depthHint],
     upgradeDraw:["즉시전력 캡슐","Rotation upgrade",benchmark+"미보유 "+num(r.upgradeMin??0)+" 이상",benchmark+"New player "+num(r.upgradeMin??0)+"+"],
-    prospectCamp:["유망주 캠프","Prospect camp",names+" · 종합 훈련",names+" · All-round training"],
+    prospectCamp:["유망주 캠프","Prospect camp",names+(r.won?" · 성장 2배":" · 종합 훈련"),names+(r.won?" · Double growth":" · All-round training")],
     primeDraw:["전성기 캡슐","Prime capsule","전성기 선수 1명","One prime player"],
     rookieDraw:["루키 캡슐","Rookie capsule","루키 선수 1명","One rookie player"],
     teamPractice:["합동 훈련","Team practice","선수단 전체 · 전반적인 성장","Whole roster · all-round development"],
@@ -1223,18 +1374,28 @@ function rewardPanel() {
   const cards=[card("draw",rosterText("선수 가챠","Recruit draw"),drawScope),...offers.map(choice=>{
     if(choice==="recover")return card(choice,rosterText("팀 회복","Team recovery"),recoveryOffer());
     if(choice==="growth"){
-      const eligible=rewardGrowthTargets(state,r).length>0;
-      return card(choice,rosterText("개인 훈련","Player training"),eligible?trainingOffer(r):rosterText("모두 성장 한계 도달","All players at ceiling"),!eligible);
+      const eligible=rewardGrowthTargets(state,r).length;
+      return card(choice,rosterText("개인 훈련","Player training"),eligible?trainingOffer(r)+rosterText(" · "+eligible+"명 중 1명"," · 1 of "+eligible):rosterText("모두 성장 한계 도달","All players at ceiling"),!eligible);
     }
     const [ko,en,detail,translation]=supports[choice];
     return card(choice,rosterText(ko,en),rosterText(detail,translation),choice==="heal"&&!state.roster.some(p=>p.injury>0));
   })];
-  return `<section class="legendResult">${legendScore(r.won,r.team)}${sidelineRecap(state.lastMatch)}<h3>${rosterText("보상 하나 선택","Choose one reward")}</h3><div class="rewardGrid">${cards.join("")}</div><details class="resultDetails"><summary>${rosterText("상세 보기","Details")}</summary><p class="small">${rosterText("선수의 잠재력과 시즌별 기본 능력이 각 능력치의 성장 한계를 정합니다. 최대는 100입니다.","Each skill has its own ceiling based on the player’s potential and season ratings, up to 100.")}</p><div class="actions">${btn("finalHighlights","경기 하이라이트")}${btn("finalStats","박스 스코어")}${btn("prob",rosterText("일반 가챠 확률","Recruit odds"))}${offers.filter(key=>key.endsWith("Draw")).map(key=>btn("prob",rosterText(supports[key][0]+" 확률",supports[key][1]+" odds"),"",'data-reward-draw="'+key+'"')).join("")}</div></details></section>`;
+  return `<section class="legendResult">${ceremony(state,rosterText)}${legendScore(r.won,r.team)}${sidelineRecap(state.lastMatch)}${gameMemory(state,{h,teamLabel,seasonLabel})}<h3 class="rewardHeading">${rewardGoal(state,r,runCtx())}${state.lastMatch?.events?.length?btn("replayGame",rosterText("▶ 다시 보기","▶ Replay"),"compact"):""}</h3>${legacyRewardNote(state,runCtx())}<div class="rewardPrompt" ${state.phase==="ended"?"hidden":""}>${rosterText("보상 하나 선택","Choose one reward")}${r.canRefresh && !r.refreshed && state.stamps>=3?rosterText(" · 기본 가챠 고정 · 보유 ◆ "," · Recruit stays · ◆ ")+state.stamps:""}</div><div class="rewardGrid" aria-label="${rosterText("보상 하나 선택","Choose one reward")}">${cards.join("")}</div><details class="resultDetails"><summary>${identityLine(state,rosterText)||rosterText("상세 보기","Details")}</summary><p class="small">${rosterText("선수의 잠재력과 시즌별 기본 능력이 각 능력치의 성장 한계를 정합니다. 최대는 100입니다.","Each skill has its own ceiling based on the player’s potential and season ratings, up to 100.")}</p><div class="actions">${btn("finalHighlights","경기 하이라이트")}${btn("finalStats","박스 스코어")}${btn("prob",rosterText("일반 가챠 확률","Recruit odds"))}${offers.filter(key=>key.endsWith("Draw")).map(key=>btn("prob",rosterText(supports[key][0]+" 확률",supports[key][1]+" odds"),"",'data-reward-draw="'+key+'"')).join("")}</div></details></section>`;
 }
 function legendScore(won, opponent) {
   const match=state.lastMatch, score=match?.score;
   const title=match?.forfeitSide===0 ? rosterText("몰수패","Forfeit loss") : match?.forfeitSide===1 ? rosterText("몰수승","Forfeit win") : won ? rosterText("승리","Victory") : rosterText("패배","Defeat");
-  return `<header><h2>${title}</h2><strong>${score?h(score.join(" – ")):""}</strong>${forfeitNote(match)}<small>${h(teamLabel(state.team))} · ${h(teamLabel(opponent))}</small></header>`;
+  const jerseys=uniforms(opponent);
+  const stars=match?.sides?.map((players,k)=>{
+    const top=players.filter(p=>match.box[k][p.id]?.seconds>0).sort((a,b)=>match.box[k][b.id].pts-match.box[k][a.id].pts)[0];
+    if(!top)return "";
+    return '<div class="scoreStar" aria-label="'+h(localize(top.name))+'"><canvas data-person="'+h(top.identityId)+'" data-color="'+jerseys[k]+'"></canvas><span>'+h(localize(top.name).split(" ").at(-1))+'</span><b>'+match.box[k][top.id].pts+rosterText("점"," PTS")+'</b></div>';
+  }).join("")??"";
+  const stage=state.reward?.tower?(state.phase==="ended"?(won?rosterText("타워 정복","Tower cleared"):rosterText("도전 종료","Run over")):rosterText((state.reward.floor??state.floor-1)+"층 통과",(state.reward.floor??state.floor-1)+"F cleared")):
+    state.reward?.round===82?rosterText("정규 시즌 종료","Season complete"):"";
+  const medal=state.reward?.tower && won && state.reward.floor%3===0;
+  const rest=match?.restDays?'<small>'+rosterText("휴식 "+match.restDays+"일 · 피로 최대 −"+match.restDays*5,match.restDays+" days off · Fatigue up to −"+match.restDays*5)+'</small>':"";
+  return `<header class="resultBoard ${medal?"wonGate":""} ${won?"won":"lost"}"><h2>${medal?"★ ":""}${stage && state.reward?.tower?stage:title}</h2><strong>${score?h(score.join(" – ")):""}</strong>${forfeitNote(match)}<small>${h(teamLabel(state.team))} · ${h(teamLabel(opponent))}</small>${stage && !state.reward.tower?"<small>"+stage+"</small>":""}${rest}${stars}</header>`;
 }
 function forfeitNote(m){
   if(m?.forfeitSide!==0 && m?.forfeitSide!==1)return "";
@@ -1275,11 +1436,14 @@ function openCallSheet(side,timeout=false,automatic=false){
   const plays=side===0?rules.offense:rules.defense;
   const sideButton=n=>btn("callSide",nextSideLabel(n),"",`data-side="${n}" data-timeout="${Number(timeout)}" data-automatic="${Number(automatic)}" aria-pressed="${side===n}"`);
   const base=state.tactics[side===0?"offense":"defense"];
-  const call=tactic=>btn("callPlay",`<strong>${h(localize(tacticLabels[tactic]))}</strong><small>${tactic===base?rosterText("팀 기본 · ","Team base · "):""}${h(tacticDescription(tactic))}</small>`,"",
+  const scheme=state.aiTactics[side===0?"defense":"offense"];
+  const counter=readCounter(side,scheme);
+  const call=tactic=>btn("callPlay",`<strong>${counter===tactic?"★ ":""}${h(localize(tacticLabels[tactic]))}</strong><small>${tactic===base?rosterText("팀 기본 · ","Team base · "):""}${h(tacticDescription(tactic))}</small>`,"",
     `data-side="${side}" data-tactic="${h(tactic)}" aria-pressed="${m.playCalls?.[side]===tactic}"`);
   const title=automatic?rosterText("클러치 작전판","Clutch play call"):timeout?rosterText("작전타임","Timeout"):rosterText("한 포제션 지시","Call one possession");
   const huddle=timeout?`<canvas class="timeout-floor" data-arena="timeout" role="img" aria-label="${rosterText("선수들이 벤치의 감독에게 모입니다","Players gathering around their coach at the bench")}"></canvas>`:"";
   modal(title,`${huddle}<p class="small">${timeout?rosterText("다음 공격과 수비의 슛에 작전 효과가 두 배로 적용됩니다. 작전을 고르면 경기가 재개됩니다.","Double preparation for the next shots on offense and defense. Pick a play to resume."):rosterText("한 포제션 뒤 팀 전술로 돌아갑니다. 같은 작전을 반복하면 추가 보너스는 없습니다.","Call one possession, then return to the team scheme. Repeating a call gives no extra boost.")}</p>
+    ${counter?`<div class="filmRead">${rosterText("상대","Rival")} · ${h(localize(tacticLabels[scheme]))}<b>★ ${rosterText("코치 추천","Coach pick")}</b></div>`:""}
     ${signal?`<p class="bench-signal">${h(signal[getLanguage()])}</p>`:""}<div class="actions">${sideButton(0)}${sideButton(1)}</div><div class="call-choices">${plays.map(call).join("")}</div>
     ${timeout || automatic?btn("resumeCourt",rosterText("기존 전술로 재개","Resume with current tactics")):""}`);
 }
@@ -1325,14 +1489,15 @@ function matchScreen() {
   const countLabel=courtCountLabel(lines);
   const strength='<small data-court-count'+(countLabel?'':' hidden')+'>'+countLabel+'</small>';
   const quickTactics = `<div class="match-tactics">
-    ${field("공격 전술", "quickOffense", select(rules.offense, state.tactics.offense, tacticLabels))}
-    ${field("수비 전술", "quickDefense", select(rules.defense, state.tactics.defense, tacticLabels))}
+    ${field(rosterText("공격 전술","Offense"), "quickOffense", select(rules.offense, state.tactics.offense, tacticLabels))}
+    ${field(rosterText("수비 전술","Defense"), "quickDefense", select(rules.defense, state.tactics.defense, tacticLabels))}
     ${btn("timeout",rosterText("작전타임","Timeout")+" · "+num(m.timeouts[0]),"quickTimeout",m.timeouts[0]>0?"":"disabled")}
   </div>`;
-  return `<section class="live-match" data-watch-mode="${watch}" data-watch-event="${m.events.length}" data-watch-quarter="${m.quarter}" data-watch-clock="${m.clock}" data-watch-progress="1"><div class="score"><div>${h(teamLabel(state.team))}<b>${num(m.score[0])}</b></div><div><small>${periodLabel(m.quarter)}</small><strong>${clockLabel(m.clock)}</strong>${strength}</div><div>${h(teamLabel(m.opponent ?? state.opponent))}<b>${num(m.score[1])}</b></div></div>
-    <div class="match-floor"><canvas data-arena="match" class="court" aria-label="포제션별 경기 상황"></canvas>${quickTactics}${reviewCue || receipt?`<div class="court-instruction" role="status">${receipt}${reviewCue?`${receipt?"<br>":""}<b>${nextSideLabel(reviewSide)}</b> ${h(reviewCue)}`:""}</div>`:""}</div>
+  const [home,away]=uniforms(m.opponent);
+  return `<section class="live-match" style="--home:${home};--away:${away}" data-watch-mode="${watch}" data-watch-event="${m.events.length}" data-watch-quarter="${m.quarter}" data-watch-clock="${m.clock}" data-watch-progress="1"><div class="score"><div>${h(teamLabel(state.team))}<b>${num(m.score[0])}</b></div><div><small>${periodLabel(m.quarter)}</small><strong>${clockLabel(m.clock)}</strong>${strength}</div><div>${h(teamLabel(m.opponent ?? state.opponent))}<b>${num(m.score[1])}</b></div></div>
+    <div class="match-floor">${simple?liveGoal(state,m,runCtx()):""}<canvas data-arena="match" class="court" aria-label="포제션별 경기 상황"></canvas><div class="onAir" hidden><canvas aria-hidden="true"></canvas><div><strong></strong><span></span></div><button data-act="runCall" hidden>${rosterText("대응 작전","Counter")}</button></div>${quickTactics}${reviewCue || receipt?`<div class="court-instruction" role="status">${receipt}${reviewCue?`${receipt?"<br>":""}<b>${nextSideLabel(reviewSide)}</b> ${h(reviewCue)}`:""}</div>`:""}</div>
     <div class="call" aria-live="off"><small data-watch-beat></small> <span data-watch-call>${h(exitCall(m.last) || m.last?.text || "경기 시작을 기다립니다.")}</span></div>
-    <div class="match-controls">${btn("play", !watching ? "▶ 관전" : "Ⅱ 일시정지", "primary")}${btn("benchCall",rosterText("작전 지시","Call play")+(signal?`<small class="bench-signal">${rosterText("벤치 보고","Bench note")}</small>`:""),"sideline-call")}${simple ? "" : btn("step", "다음 포제션")}${btn("watchOptions",watchLabels[watch],"watch-mode")}${btn("skip", "결과 보기")}</div>
+    <div class="match-controls">${btn("play", !watching ? "▶ 관전" : "Ⅱ 일시정지", "primary")}${btn("benchCall",rosterText("작전 지시","Call play")+(signal?`<small class="bench-signal">${rosterText("벤치 보고","Bench note")}</small>`:""),"sideline-call")}${simple ? "" : btn("step", rosterText("다음 공격","Next play"))}${btn("watchOptions",watchLabels[watch],"watch-mode")}${btn("skip", "결과 보기")}</div>
     ${possessionPanel(currentClip ? {...m,ball:currentClip.event.side}:m)}
     <div class="match-sheets">${btn("matchStats", "박스 스코어")}${btn("matchPlayers", "라인업")}${btn("matchCoaching", "감독 전술")}</div></section>`;
 
@@ -1450,7 +1615,7 @@ function careerPostgame(m){
   const closing=m.periods.at(-1);
   const recap=sidelineRecap(m)||(closing?'<div class="desk-recap"><small>'+h(periodLabel(m.periods.length)+" · "+closing.join(" – "))+'</small></div>':"");
   return '<section class="panel career-final">'+legendScore(wonMatch(m),m.opponent)+
-    recap+next+lastMatchDetails(m)+'</section>';
+    recap+gameMemory(state,{h,teamLabel,seasonLabel})+next+lastMatchDetails(m)+'</section>';
 }
 function lastMatchDetails(m){
   const quarters=m.periods.map((score,i)=>list(periodLabel(i+1),score.join(" – "))).join("");
@@ -1756,10 +1921,11 @@ function playerDetail(id) {
     p.name,
     `<div class="player"><canvas data-person="${h(p.identityId)}"></canvas><b>${h(p.pos)} · OVR ${num(p.ovr)} · ${num(p.stars)}★</b></div>${profile}<div class="playerRole"><b>${h(rotationLabel(playerSlot(rosterAssignments(state),p.id)))}</b>${btn("lineup",rosterText("역할 변경","Change role"),"compact",`data-id="${h(id)}"`)}</div><div class="playerVitals">${list("컨디션 / 사기", num(p.condition ?? 100) + " / " + num(p.morale ?? 65)) + list("연령 / 잠재력", num(p.age) + "세 / " + num(p.potential))}</div><details><summary>선수 능력치</summary>${
       ratings || "<p>개별 능력치 기록이 없습니다.</p>"
-    }</details><details><summary>${rosterText("선수 정보 · 경력","Player profile & career")}</summary>${list("시즌 버전", versionName[p.version ?? source?.version] ?? "생성 선수")}${list("피로 / 부상", num(p.fatigue) + " / " + num(p.injury) + "경기")}${p.legendary ? list("명예의 전당", p.passive?.name ?? p.passive ?? "헌액") : ""}${isCareer() ? list("연봉 / 계약", num(p.salary) + " M / " + num(p.years) + "년") : ""}${p.styles?.length ? list("플레이 스타일", p.styles.join(", ")) : ""}${p.awards?.length ? list("수상", p.awards.join(", ")) : ""}${list("성장", num(p.growth))}</details>${evidenceDetails(p)}${healthDetails(p)}${isCareer() && !state.match ? btn("releaseEdit", "선수 방출", "danger", `data-id="${h(p.id)}"`) : ""}${isCareer() && state.phase === "offseason" && p.years === 1 && !(p.contractStartSeason>state.season) ? field("재계약 기간", "renewYears", select(["1", "2", "3", "4"], "2")) + btn("renew", "재계약", "primary", `data-id="${h(p.id)}"`) : ""}`,
+    }</details><details><summary>${rosterText("선수 정보 · 경력","Player profile & career")}</summary>${list("시즌 버전", versionName[p.version ?? source?.version] ?? "생성 선수")}${list("피로 / 부상", num(p.fatigue) + " / " + num(p.injury) + "경기")}${p.legendary ? list("명예의 전당", p.passive?.name ?? p.passive ?? "헌액") : ""}${isCareer() ? list("연봉 / 계약", num(p.salary) + " M / " + num(p.years) + "년") : ""}${p.styles?.length ? list("플레이 스타일", p.styles.join(", ")) : ""}${p.awards?.length ? list("수상", p.awards.join(", ")) : ""}${list("성장", num(p.growth))}</details>${playerMemories(state,{h,teamLabel,seasonLabel},p)}${evidenceDetails(p)}${healthDetails(p)}${isCareer() && !state.match ? btn("releaseEdit", "선수 방출", "danger", `data-id="${h(p.id)}"`) : ""}${isCareer() && state.phase === "offseason" && p.years === 1 && !(p.contractStartSeason>state.season) ? field("재계약 기간", "renewYears", select(["1", "2", "3", "4"], "2")) + btn("renew", "재계약", "primary", `data-id="${h(p.id)}"`) : ""}`,
   );
 }
 function targetMinutes(player,slot){
+  if(state.rotationStrategy)return projectedMinutes(state)[player.id]??0;
   if(player.minutes!=null)return player.minutes;
   if(slot)return roleMinutes(slot);
   return state.roster.indexOf(player)<5?matchBalance.rotation.starterMinutes:matchBalance.rotation.benchMinutes;
@@ -1871,6 +2037,43 @@ function tacticDescription(value){
   const copy=playDescriptions[value];
   return copy?rosterText(copy[0],copy[1]):'';
 }
+function rotationChoices(){
+  return {
+    balanced:[rosterText("균형 운영","Balanced"),rosterText("주전과 벤치에 고르게 기회 배분","Share minutes across both units")],
+    starters:[rosterText("주전 집중","Lean on starters"),rosterText("주전 출전 증가 · 피로 부담","Longer starter shifts, more fatigue")],
+    deep:[rosterText("벤치 확대","Deep bench"),rosterText("백업을 더 자주 투입해 주전 휴식","More bench minutes to rest starters")],
+    stagger:[rosterText("에이스 교대","Stagger stars"),rosterText("주전 상위 두 명 중 한 명은 코트에","Keep one of your top two starters on court")]
+  };
+}
+function rotationTitle(){
+  return rotationChoices()[state.rotationStrategy]?.[0]??rosterText("기본 편성","Current lineup");
+}
+function showRotationPlan(strategy=state.rotationStrategy??"balanced",bench=state.benchOffense??""){
+  const choices=rotationChoices();
+  const minutes=projectedMinutes(state,strategy);
+  const plan=rosterAssignments(state);
+  const rows=rotationSlots.map(slot=>state.roster.find(p=>p.id===plan[slot])).filter(Boolean);
+  const unit=(players,title)=>{
+    const total=players.reduce((sum,p)=>sum+(minutes[p.id]??0),0);
+    const ovr=total?Math.round(players.reduce((sum,p)=>sum+p.ovr*(minutes[p.id]??0),0)/total):"—";
+    return '<div><b>'+title+' · '+total+rosterText("분"," min")+" · "+rosterText("종합 ","OVR ")+ovr+'</b>'+players.map(p=>
+      '<div class="shiftRow" style="--share:'+Math.min(100,(minutes[p.id]??0)*100/48)+'%"><canvas data-person="'+h(p.identityId)+'"></canvas><span>'+h(localize(p.name))+'</span><strong>'+ (available(p)?num(minutes[p.id]??0):rosterText("결장","OUT"))+'</strong></div>'
+    ).join("")+'</div>';
+  };
+  const presets=Object.entries(choices).map(([key,[title,detail]])=>
+    btn("previewRotation","<b>"+title+"</b><small>"+detail+"</small>","",`data-choice="${key}" aria-pressed="${strategy===key}"`)).join("");
+  const starters=rows.slice(0,5).filter(available);
+  const fatigue=fn=>Math.round(starters.reduce((sum,p)=>sum+fn(p),0)/Math.max(1,starters.length));
+  const forecast=starters.length && !state.match?'<div class="workload">'+rosterText("선발 평균 피로 예상","Starter fatigue forecast")+'<b>'+fatigue(p=>p.fatigue)+' → '+fatigue(p=>projectedFatigue(p,state,minutes[p.id]??0))+'</b></div>':"";
+  const selected=strategy??"";
+  modal(rosterText("출전 시간 · 벤치 전술","Minutes & bench offense"),
+    '<div class="shiftPlans">'+presets+'</div><div class="minuteSplit"><i style="width:'+rows.slice(0,5).reduce((sum,p)=>sum+minutes[p.id],0)/2.4+'%"></i></div><div class="shiftUnits">'+
+    unit(rows.slice(0,5),rosterText("주전","Starters"))+unit(rows.slice(5),rosterText("벤치","Bench"))+'</div>'+
+    forecast+field(rosterText("벤치 2명 이상 출전 시 공격","Offense with 2+ reserves"),"benchOffense",
+      select(["",...rules.offense],bench,{"":rosterText("주전 전술 유지","Same as starters"),...tacticLabels}))+
+    '<div class="applyDock">'+btn("saveRotation",rosterText("운영 적용","Apply rotation"),"primary",`data-choice="${selected}"`)+'</div>');
+}
+
 function tacticsScreen() {
   const t = state.tactics,
     live = state.match;
@@ -1909,7 +2112,7 @@ function tacticsScreen() {
       ${field("공격 템포","tempo",select(["-1","0","1"],String(t.tempo??0),{"-1":"느리게",0:"균형",1:"빠르게"}))}
       ${field("외곽 공격 비중","outside",select(["-1","0","1"],String(t.outside??0),{"-1":"골밑 중심",0:"균형",1:"외곽 중심"}))}
       ${field("공격 중심 선수","focus",select(["",...state.roster.map(p=>p.id)],t.focusId??"",{"":"팀 중심",...Object.fromEntries(state.roster.map(p=>[p.id,p.name]))}))}
-    </div></details><div class="actions playbookActions">${btn("tactics","전술 적용","primary")}${state.roster.length?btn("lineup","라인업 설정"):""}${rotation}</div>${matchup}`, "playbook"
+    </div></details><div class="actions playbookActions">${btn("tactics","전술 적용","primary")}${state.roster.length?btn("lineup","라인업 설정"):""}${rotation}</div>${state.roster.length?btn("rotationPlan",rosterText("주전·벤치 운영","Rotation")+" · "+rotationTitle()+"<small>"+rosterText("벤치 공격 · ","Bench offense · ")+localize(tacticLabels[state.benchOffense]??rosterText("주전 전술 유지","Same as starters"))+"</small>","shiftOpen"):""}${fitReport(projectedFive(),t)}${matchup}`, "playbook"
   );
 }
 function trainingScreen() {
@@ -1958,7 +2161,7 @@ function clubScreen() {
     '<div class="budgetLead"><small>'+rosterText("운영 자금","Club cash")+'</small><strong>'+num(state.money)+' M</strong></div>'+
     '<div><small>'+rosterText("경기당 선수단 비용","Roster cost per game")+'</small><b>'+num(charges.salary+charges.tax+charges.minimum)+' M</b></div>'+
     '<div class="'+(capRoom<0?'overCap':'')+'"><small>'+capLabel+'</small><b>'+num(Math.abs(capRoom))+' M</b></div></section>';
-  return `${financeSummary}${financialWarning()}${eventPanel()}<div class="two space clubInvestments">${[
+  return `${financeSummary}${financialWarning()}${eventPanel()}${investmentBoard(state,rosterText)}<div class="two space clubInvestments">${[
     state.buildings,
     state.coaches,
   ]
@@ -1968,7 +2171,7 @@ function clubScreen() {
         Object.entries(obj)
           .map(
             ([key, v]) =>
-              `<div class="lineItem"><span>${h(labels[key] ?? key)} · Lv.${num(v)}</span>${btn("upgrade", v >= 10 ? "최고 레벨" : num(v * 3) + " M 투자", "compact", `data-key="${h(key)}" ${v >= 10 || state.money < v * 3 ? "disabled" : ""}`)}${i ? btn("coachEdit", "전문 분야", "compact", `data-role="${h(key)}"`) : ""}</div>`,
+              `<div class="lineItem"><span>${h(labels[key] ?? key)} · Lv.${num(v)}${investmentEffect(state,key,rosterText)}</span>${btn("upgrade", v >= 10 ? "최고 레벨" : num(v * 3) + " M 투자", "compact", `data-key="${h(key)}" ${v >= 10 || state.money < v * 3 ? "disabled" : ""}`)}${i ? btn("coachEdit", "전문 분야", "compact", `data-role="${h(key)}"`) : ""}</div>`,
           )
           .join(""),
       ),
@@ -2095,7 +2298,7 @@ function recordsScreen() {
       )
     : "";
   return (
-    awardsPanel() +
+    (isCareer()?clubHall(state,runCtx()):towerBook(state,runCtx()))+memoryBook(state,{h,teamLabel,seasonLabel}) + farewellBook(state,{h,seasonLabel}) + awardsPanel() +
     clubIssueHistory() +
     news +
     `<div class="two">${panel(
@@ -2136,7 +2339,7 @@ function recordsScreen() {
           ),
         )
         .join("") || "<p>등록된 기록이 없습니다.</p>",
-    )}${panel("지난 시즌", state.seasons.map((r) => list(r.season ? seasonLabel(r.season) : "레전더리 시즌", r.wins + "승 " + r.losses + "패")).join("") || "<p>완료한 시즌이 없습니다.</p>")}${panel("구단 명예의 전당", (state.hallOfFame ?? []).map((r) => list(r.name, num(r.year) + "년")).join("") || "<p>헌액된 선수가 없습니다.</p>")}`
+    )}${panel("지난 시즌", state.seasons.map((r) => list(r.season ? seasonLabel(r.season) : "레전더리 시즌", r.wins + "승 " + r.losses + "패")).join("") || "<p>완료한 시즌이 없습니다.</p>")}`
   );
 }
 function achievementsScreen() {
@@ -2300,6 +2503,32 @@ const scoutingGroups=[
   ["신체·경기 이해","Physical & IQ",data.attributes.slice(15,20)],
   ["성장·컨디션","Development & fitness",data.attributes.slice(20)]
 ];
+const openingWindow=()=>isCareer() && state.season===2020 && !state.games && !state.match && state.phase==="regular";
+function reviewClass(){
+  const review=openingClass(state);
+  if(!review)return;
+  const {decisions,next}=review;
+  const payroll=s=>s.roster.reduce((n,p)=>n+p.salary,0);
+  const label={replace:rosterText("시즌 교체","Version"),sign:rosterText("영입","Sign"),star:rosterText("별 강화","Star up"),pass:rosterText("포기","Pass")};
+  const slots=rosterAssignments(next);
+  const rows=decisions.map(({pick,action,release})=>{
+    const starter=playerSlot(slots,pick.id)?.startsWith("starter-");
+    const status=action==="sign"?(starter?rosterText("선발","Start"):rosterText("벤치","Bench")):label[action];
+    return '<li class="'+action+'"><canvas data-person="'+h(pick.identityId)+'"></canvas><span>'+h(localize(pick.name))+
+      (release?'<small>'+h(rosterText("방출 ","Release ")+localize(release.name)+" · "+release.ovr)+'</small>':'')+
+      '</span><b>'+pick.ovr+'</b><strong>'+status+'</strong></li>';
+  }).join("");
+  const cuts=decisions.filter(d=>d.release).length;
+  const before=lineupFit(state.roster.slice(0,5),state.tactics);
+  const linkUp=next.roster.length>=5 && lineupFit(next.roster.slice(0,5),next.tactics).find(f=>!f.warning &&
+    !before.some(b=>b.key===f.key && b.ids.every(id=>f.ids.includes(id))));
+  const pair=linkUp?'<div class="newPair">★ '+h(fitText(linkUp))+' · '+
+    h(linkUp.ids.map(id=>localize(next.roster.find(p=>p.id===id).name)).join(" + "))+'</div>':"";
+  modal(rosterText("개막 추천 편성","Opening lineup"),'<div class="classDesk"><b>'+rosterText("포지션 균형 · ","Balanced · ")+state.roster.length+' → '+next.roster.length+'/12</b>'+pair+'<ul>'+rows+'</ul>'+
+    budgetPreview(payroll(next)-payroll(state))+'<div class="classConfirm">'+btn("manualClass",rosterText("직접 선택","Pick manually"))+
+    btn("confirmClass",cuts?rosterText(cuts+"명 방출 후 적용","Release "+cuts+" & apply"):rosterText("추천안 적용","Apply plan"),"primary")+'</div></div>');
+}
+
 function pendingMachine(tray) {
   const pills = tray.slots
     .map((slot, i) => {
@@ -2358,7 +2587,7 @@ function pendingMachine(tray) {
     "</div>" +
     (tray.size > 1
       ? '<div class="trayFoot">' +
-        guarantees +
+        (openingWindow()?btn("reviewClass",rosterText("추천 편성","Auto draft"),"compact primary"):guarantees) +
         btn(
           "revealAll",
           scoutingText("전체 즉시 공개", "Reveal all"),
@@ -2477,6 +2706,10 @@ function results(tray) {
   const rank=k=>priority.includes(k)?priority.indexOf(k):priority.length;
   awards.sort((a,b)=>rank(a)-rank(b));
   const tags=[...awards.slice(0,2).map(k=>'<span class="scoutHonor">'+h(localize(k))+'</span>'),...strengths.map(k=>'<span>'+h(localize(attrNames[k]))+'</span>')];
+  const fit=prospectFit(p);
+  if(fit)tags.unshift(fit);
+  const teammate=state.roster.find(q=>q.identityId!==p.identityId && q.year===p.year && q.team===p.team);
+  if(teammate)tags.unshift('<span class="scoutHonor">'+h(seasonLabel(p.year)+' · '+localize(teammate.name)+rosterText("의 동료"," · Teammate"))+'</span>');
   const previousOpponent=!isCareer() && state.lastMatch?.sides[1].find(other=>other.id===p.id);
   const lastLine=previousOpponent && state.lastMatch.box[1][previousOpponent.id];
   if(lastLine?.seconds>0){
@@ -2484,6 +2717,7 @@ function results(tray) {
       "Last matchup · "+lastLine.pts+" PTS "+lastLine.reb+" REB "+lastLine.ast+" AST");
     tags.unshift('<span class="scoutHonor">'+h(line)+'</span>');
   }
+  if(state.identity)tags.unshift(styleScout(state,p,rosterText));
   const comparison=recommendationComparison(p);
   const stats=comparison || representativeRatings(p,Object.entries(ratings));
   const detailRating=key=>playerSkillRow(p,key,ratings[key]);
@@ -2543,7 +2777,7 @@ function results(tray) {
     '">' +
     shell +
     '<div class="scoutPaper">' +
-    '<div class="scoutPlayer"><canvas data-person="' +
+    '<div class="scoutPlayer"><canvas data-year="'+h(p.year)+'" data-color="#'+(clubInk[p.team]??"337d67")+'" data-person="' +
     h(p.identityId) +
     '" aria-hidden="true"></canvas><div><h3>' +
     h(p.name) +
@@ -2603,6 +2837,7 @@ function gachaScreen() {
   return panel(
     "캡슐 영입 센터",
     (state.games===0 && state.phase==="regular" && !state.match ? '<div class="actions">'+(needsMatchRoster()?matchRosterNote():rosterProgress()+tipoffButton(rosterText("첫 경기 시작","Play opening game"),"primary",'data-autoplay="true"'))+'</div>' : "")+
+    (openingWindow() && state.roster.length<12 && machine==="general" && state.coins>=cost*10?'<div class="draftGuide">'+rosterText("10회 추첨 → 추천 편성 · 빈자리 "+(12-state.roster.length)+"개","Draft 10 and preview a lineup · "+(12-state.roster.length)+" open spots")+'</div>':"")+
     `<div class="machineWrap"><div class="machine"><canvas data-machine aria-label="레트로 캡슐 머신"></canvas></div><div>${field(
       "머신 선택",
       "machine",
@@ -2737,13 +2972,26 @@ function probability() {
 let importing = null;
 function settings() {
   const available = Object.values(saves).filter(Boolean);
-  modal(
-    "설정 및 저장",
-    `<fieldset class="language-switch"><legend>언어</legend>${["ko","en"].map(code=>`<label><input name="language" type="radio" value="${code}" ${code===getLanguage()?"checked":""}><span>${code==="ko"?"한국어":"영어"}</span></label>`).join("")}</fieldset><label class="field">효과음 <input id="effects" type="range" min="0" max="1" step=".05" value="${getVolume("effects")}"></label><label class="field">음악 <input id="music" type="range" min="0" max="1" step=".05" value="${getVolume("music")}"></label><label><input id="reduced" type="checkbox" ${reduced ? "checked" : ""}> 화면 효과 감소</label><h3 class="space">세이브 파일</h3>${available.map((s) => `<div class="lineItem"><span>${modeName[s.mode]} · ${h(teamLabel(s.team))}</span>${btn("export", "내보내기", "compact", `data-mode="${s.mode}"`)}</div>`).join("")}<div class="actions space">${btn("importPicker","세이브 가져오기")}</div><input type="file" accept=".json,application/json" id="importFile" hidden><p class="small">데이터 프로필 · ${data.profileName === "original" ? "오리지널 가상 선수" : "역사적 선수"}</p>`,
-  );
+  const volume=(id,label)=>{
+    const value=getVolume(id);
+    return `<label class="volumeRow"><span>${label}</span><output id="${id}Level" for="${id}">${Math.round(value*100)}%</output><input id="${id}" type="range" min="0" max="1" step=".05" value="${value}" aria-valuetext="${Math.round(value*100)}%"></label>`;
+  };
+  const version=document.querySelector('meta[name="game-version"]')?.content;
+  const build=version ? 'v · '+h(version.slice(0,8)) : rosterText("개발 버전","Development");
+  const language=["ko","en"].map(code=>`<label><input name="language" type="radio" value="${code}" ${code===getLanguage()?"checked":""}><span>${code==="ko"?"한국어":"영어"}</span></label>`).join("");
+  const files=available.map(s=>`<div class="lineItem"><span>${modeName[s.mode]} · ${h(teamLabel(s.team))}</span>${btn("export","내보내기","compact",`data-mode="${s.mode}"`)}</div>`).join("");
+  modal("설정 및 저장",`<section class="preferences"><div>
+    <fieldset class="language-switch"><legend>언어</legend>${language}</fieldset>
+    ${volume("effects","효과음")}${volume("music","음악")}
+    <label class="motionPref"><input id="reduced" type="checkbox" ${reduced ? "checked" : ""}> 화면 효과 감소</label></div>
+    <div><h3>세이브 파일</h3>${files||'<small>'+rosterText("저장된 게임이 없습니다.","No saved games yet.")+'</small>'}
+    ${btn("importPicker","세이브 가져오기")}<input type="file" accept=".json,application/json" id="importFile" hidden>
+    <small class="buildStamp"><span>${data.profileName === "original" ? "오리지널 가상 선수" : "역사적 선수"}</span><span>${build}</span></small>
+    </div></section>`);
 }
 async function commit(next,origin) {
   await save(next);
+  unreadable.delete(next.mode);
   saves[next.mode] = next;
   if (origin===undefined || state===origin) state = next;
 }
@@ -2787,6 +3035,14 @@ async function apply(type, payload = {}, refresh = true, projected = null) {
 function prepareCourt(){
   const end=clip.next.match??clip.next.lastMatch;
   const previous=end.events.at(-2);
+  const fit=fitNames[clip.event.court?.fit];
+  const fitSide=clip.event.court?.fit==="cover"?1-clip.event.side:clip.event.side;
+  clip.fitLabel=fit?(fitSide===1?rosterText("상대 · ","Rival · "):"")+fitText(fit):"";
+  const story=storyBeat(end.events,end.events.length-1);
+  clip.story=story && (clip.detailed || ["record","horn","plan","stop","run","lead"].includes(story.kind))?story:null;
+  clip.responseWindow=story?.side===1 && responseRun(story.run,clip.event.points) &&
+    clip.event.clock>0 && !!clip.next.match;
+  if(clip.responseWindow)clip.story=story;
   clip.sounds=broadcastSoundCues(clip,previous);
   clip.court={...end,quarter:clip.event.quarter,clock:clip.startClock,score:clip.score,last:clip.event};
 }
@@ -2855,13 +3111,28 @@ async function click(a) {
     id = a.dataset.id,
     m = a.dataset.mode,
     choice = a.dataset.choice;
-  if (writingGame && ["play","step","skip","timeout","benchCall","callPlay","watchMode","matchCoaching","matchStats","matchPlayers","watchOptions","moreNav"].includes(act)) {
+  if (writingGame && ["play","step","skip","timeout","runCall","benchCall","callPlay","watchMode","matchCoaching","matchStats","matchPlayers","watchOptions","moreNav"].includes(act)) {
     const mode = state.mode;
     const played = state.games;
     await waitForGameWrite();
     if (mode !== state?.mode || (act !== "moreNav" && (!state.match || state.games !== played))) return;
   }
   if (busy) return;
+  if(act==="balancePreview"){autoLineupEditor("balanced");return;}
+  if(act==="reviewClass"){reviewClass();return;}
+  if(act==="manualClass"){close();return;}
+  if(act==="confirmClass"){
+    const review=openingClass(state);
+    if(review && await apply("sign",{},false,review.next)){
+      close();
+      try{localStorage.removeItem(capsuleKey());}catch{}
+      revealState=null;
+      if(state.roster.length===12)go("career/home");
+      else render();
+      clearTimeout(toastTimer);$("toast").textContent="";
+    }
+    return;
+  }
   if(act==="matchBrief"){showMatchBrief();return;}
   if(act==="relationshipDesk"){showRelationship();return;}
   if(act==="clubIssueDesk"){showClubIssue();return;}
@@ -2870,6 +3141,19 @@ async function click(a) {
       close();
       document.querySelector('[data-act="clubIssueDesk"]')?.focus({preventScroll:true});
     }
+    return;
+  }
+  if(act==="previewFit"){
+    $("offense").value=choice;
+    $("offense").dispatchEvent(new Event("change",{bubbles:true}));
+    return;
+  }
+  if(act==="rotationPlan"){showRotationPlan();return;}
+  if(act==="previewRotation"){showRotationPlan(choice,read("benchOffense"));return;}
+  if(act==="saveRotation"){
+    const plan={benchOffense:read("benchOffense")};
+    if(choice && choice!==state.rotationStrategy)plan.strategy=choice;
+    if(await apply("rotationStrategy",plan))close();
     return;
   }
   if(act==="trialDesk"){showTrial();return;}
@@ -2961,6 +3245,7 @@ async function click(a) {
   }
   if (act === "start") {
     revealState = null;
+    if(unreadable.has(m))return choose(m);
     const next = createGame(
       m,
       read("startTeam"),
@@ -3000,8 +3285,12 @@ async function click(a) {
     return;
   }
   if (!state) return;
-  if (state.lastMatch && (act === "finalHighlights" || act === "finalStats")) {
-    if (act === "finalHighlights") modal("경기 하이라이트", highLights(state.lastMatch));
+  if (state.lastMatch && ["replayGame","finalHighlights","finalStats"].includes(act)) {
+    if (act !== "finalStats"){
+      const m=state.lastMatch;
+      if(!openReel(m,{floor:venueFloor(state,true),modal,h,periodLabel,clockLabel,colors:uniforms(m.opponent),emit:emitClipSounds,quiet:stopCourtSounds,reduced,teamLabel}))
+        modal("경기 하이라이트",highLights(m));
+    }
     else modal("박스 스코어", boxScore(state.lastMatch));
     return;
   }
@@ -3023,14 +3312,14 @@ async function click(a) {
     }
     close();render();return;
   }
-  if(act==="benchCall" || act==="timeout"){
+  if(act==="benchCall" || act==="timeout" || act==="runCall"){
     stop();
     if(!(await finishClip()) || !state.match)return;
     if(act==="timeout"){
       if(!(await apply("timeout")))return;
       startSidelineCue("timeout");
     }
-    openCallSheet(state.match.ball,act==="timeout");
+    openCallSheet(act==="runCall"?1:state.match.ball,act==="timeout");
     if(act==="timeout")playSound("buzzer");
     return;
   }
@@ -3329,6 +3618,44 @@ async function click(a) {
       btn("reward",growth?"선수 강화":"선수 치료","primary",'data-choice="'+choice+'"'));
     return;
   }
+  if(act==="enterTower"){await apply(act);return;}
+  if(act==="ceremony"){
+    modal(rosterText("우승 세리머니","Trophy ceremony"),ceremony(state,rosterText));
+    return;
+  }
+  if(act==="pickHeir"){
+    $("inheritId").value=id;
+    $("inheritId").dispatchEvent(new Event("change",{bubbles:true}));
+    return;
+  }
+  if(act==="identityDesk"||act==="viewStyle"){
+    modal(rosterText("팀 철학","Team identity"),identityDesk(state,runCtx(),id));
+    return;
+  }
+  if(act==="scoutDesk"){
+    modal(rosterText("상대 분석","Scouting"),scoutDesk(state,runCtx()));
+    return;
+  }
+  if(act==="payScout"){
+    if(await apply("scoutOpponent"))modal(rosterText("상대 분석","Scouting"),scoutDesk(state,runCtx()));
+    return;
+  }
+  if(act==="scoutTactics"){close();go(state.mode+"/tactics");return;}
+  if(act==="chooseIdentity"){
+    if(await apply(act,{id}))close();
+    return;
+  }
+  if(act==="refreshOffers"){
+    const r=state.reward;
+    const cards=[...document.querySelectorAll(".rewardGrid .rewardCard")];
+    const keep=r.offers.map((key,index)=>btn("confirmReroll",h(cards[index+1].querySelector("b").textContent)+rosterText(" 유지"," · Keep"),"","data-choice="+key)).join("");
+    modal(rosterText("보상 교체","Reroll rewards"),'<p>'+rosterText("기본 가챠는 그대로입니다. 한 칸 또는 두 칸을 바꿀 수 있습니다. 경기당 한 번 · ◆3","The basic draw stays. Replace one or both alternatives. Once per game · ◆3")+'</p><div class="rerollDesk">'+btn("confirmReroll",rosterText("두 칸 모두 교체","Replace both"),"primary")+keep+'</div>');
+    return;
+  }
+  if(act==="confirmReroll"){
+    if(await apply("refreshOffers",{keep:choice}))close();
+    return;
+  }
   if (act === "reward") {
     const before=state;
     if (
@@ -3447,6 +3774,20 @@ document.addEventListener("click", (e) => {
 });
 $("checkUpdate").onclick = async () => {
   const button = $("checkUpdate");
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),20000);
+  const bounded=async task=>{
+    const signal=controller.signal;
+    if(signal.aborted)throw Error("timeout");
+    let cancel;
+    try{
+      return await Promise.race([task,new Promise((_,reject)=>{
+        cancel=()=>reject(Error("timeout"));
+        signal.addEventListener("abort",cancel,{once:true});
+      })]);
+    }finally{signal.removeEventListener("abort",cancel);}
+  };
+  button.setAttribute("aria-busy","true");
   button.disabled = true;
   const notify = (ko,en) => toast(rosterText(ko,en));
   try {
@@ -3456,7 +3797,7 @@ $("checkUpdate").onclick = async () => {
       return;
     }
     button.textContent = rosterText("확인 중…","Checking…");
-    const response = await fetch("./version.json?t="+Date.now(), {cache:"no-store"});
+    const response = await fetch("./version.json?t="+Date.now(), {cache:"no-store",signal:controller.signal});
     if (!response.ok) throw Error("version");
     const {version} = await response.json();
     if (!version) throw Error("version");
@@ -3465,26 +3806,29 @@ $("checkUpdate").onclick = async () => {
       return;
     }
     button.textContent = rosterText("업데이트 중…","Updating…");
-    const registration = await navigator.serviceWorker?.getRegistration();
+    const registration = await bounded(navigator.serviceWorker?.getRegistration());
     if (registration) {
-      await registration.update();
+      await bounded(registration.update());
       const worker = registration.installing || registration.waiting || registration.active;
       if (worker && worker.state !== "activated") {
-        await new Promise((resolve,reject) => {
+        await bounded(new Promise((resolve,reject) => {
           const check = () => {
             if (!["activated","redundant"].includes(worker.state)) return;
             worker.removeEventListener("statechange",check);
             if (worker.state === "activated") resolve(); else reject(Error("install"));
           };
-          worker.addEventListener("statechange",check);
+          worker.addEventListener("statechange",check,{signal:controller.signal});
           check();
-        });
+        }));
       }
     }
-    if (!state) location.reload();
+    if (!state && location.hash==="#modes" && !$("modal").open) location.reload();
+    else notify("새 버전 준비 완료 · 다시 열면 적용됩니다.","Update ready. Reopen the game to apply it.");
   } catch {
     notify("업데이트를 확인하지 못했습니다. 연결 후 다시 시도하세요.","Couldn't check for updates. Check your connection and try again.");
   } finally {
+    clearTimeout(timeout);
+    button.removeAttribute("aria-busy");
     button.disabled = false;
     button.textContent = rosterText("↻ 최신 버전 확인","↻ Check for updates");
   }
@@ -3503,6 +3847,8 @@ document.addEventListener("change", async (e) => {
       return;
     }
     if((el.id==="offense" || el.id==="defense") && el.closest(".playbook")){
+      const report=el.closest(".playbook").querySelector(".fitReport");
+      if(report)report.outerHTML=fitReport(projectedFive(),{...state.tactics,offense:read("offense"),defense:read("defense")});
       const hint=el.closest(".playbook").querySelector(`[data-play-hint="${el.id}"]`);
       hint.textContent=tacticDescription(el.value);
     }
@@ -3597,9 +3943,10 @@ document.addEventListener("change", async (e) => {
       playerArchive();
     }
     if (el.id === "inheritId") {
+      document.querySelectorAll('[data-act="pickHeir"]').forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.id===el.value)));
       const p = el.value ? inheritancePreview(state, el.value) : null;
       $("inheritNote").textContent = p
-        ? rosterText(`계승 후 ${p.age}세 · OVR ${p.ovr} · ${p.stars}★ · 은퇴 확률 ${num(p.retirementRisk*100)}%`,`Age ${p.age} · OVR ${p.ovr} · ${p.stars}★ · Retirement risk ${num(p.retirementRisk*100)}%`)
+        ? rosterText(`계승 후 ${p.age}세 · OVR ${p.ovr} · ${p.stars}★ · 은퇴 확률 ${num(Math.round(p.retirementRisk*1000)/10)}%`,`Age ${p.age} · OVR ${p.ovr} · ${p.stars}★ · Retirement risk ${num(Math.round(p.retirementRisk*1000)/10)}%`)
         : "";
     }
     if(el.id==="autoLineupMode"){autoLineupEditor(el.value);$("autoLineupMode").focus();return;}
@@ -3631,6 +3978,9 @@ document.addEventListener("change", async (e) => {
 document.addEventListener("input", (e) => {
   if (["music", "effects"].includes(e.target.id)) {
     setVolume(e.target.id, e.target.value);
+    const level=Math.round(getVolume(e.target.id)*100)+"%";
+    $(e.target.id+"Level").textContent=level;
+    e.target.setAttribute("aria-valuetext",level);
     if (e.target.id === "effects") playSound("dribble");
   }
   if (e.target.id === "archiveSearch") {
@@ -3677,6 +4027,7 @@ async function init() {
     try {
       saves[m] = await load(m);
     } catch (e) {
+      unreadable.add(m);
       toast(e.message);
     }
   }

@@ -1,3 +1,4 @@
+import {unanswered,responseRun} from './bench-signal.js';
 import {command,rules} from "./game.js";
 import {shotArrivalPhase} from "./choreography.js";
 
@@ -103,7 +104,9 @@ export function planClip(before,mode,through=0,manual=false,reviewSides=[],stopA
   // A resumed game can be decided at the dead ball before another play occurs.
   if(!events.length && matchAfter(next).forfeitSide!=null)return {before,next,event:null,count:0};
   // Never elide a quarter-ending or game-ending play.
-  const boundary=events.findIndex(e=>e.clock===0 || e.exits?.length || e.injuries?.length || stopAtClutchBench && clutchBenchWindow(e) || e.court?.prepMoment || e.highlights?.some(isTrialAttempt));
+  const opposingRun=(e,i)=>mode!=='SMART' && e.side===1 && e.points>0 &&
+    responseRun(unanswered(matchAfter(next).events,prior+i,1),e.points);
+  const boundary=events.findIndex((e,i)=>opposingRun(e,i) || e.clock===0 || e.exits?.length || e.injuries?.length || stopAtClutchBench && clutchBenchWindow(e) || e.court?.prepMoment || e.highlights?.some(isTrialAttempt));
   const span=boundary<0?events:events.slice(0,boundary+1);
   let count=continuous || pendingSides.length?1:span.length, detailed=continuous || pendingSides.includes(span[0].side);
   let beat="";

@@ -109,6 +109,8 @@ function database() {
   return opening;
 }
 
+const recovered=new Set();
+export function usedBackup(mode='career'){return recovered.has(mode);}
 export async function load(mode='career') {
   const db = await database();
   return new Promise((resolve,reject) => {
@@ -116,11 +118,12 @@ export async function load(mode='career') {
     req.onerror = () => reject(req.error);
     req.onsuccess = () => {
       const slot = req.result;
+      recovered.delete(mode);
       revisions.set(mode,slot?.revision ?? 0);
       if (!slot) {resolve(null); return;}
       try {resolve(importSave(slot.current));}
       catch (err) {
-        try {resolve(importSave(slot.backup));}
+        try {const safe=importSave(slot.backup);recovered.add(mode);resolve(safe);}
         catch {reject(err);}
       }
     };
@@ -149,7 +152,7 @@ export async function save(state) {
       try {importSave(backup);} catch {backup = previous?.backup ?? current;}
       slots.put({revision:expected+1,current,backup},mode);
     };
-    tx.oncomplete = () => {revisions.set(mode,expected+1); resolve(state);};
+    tx.oncomplete = () => {recovered.delete(mode); revisions.set(mode,expected+1); resolve(state);};
     tx.onabort = () => reject(Error(message));
   });
 }

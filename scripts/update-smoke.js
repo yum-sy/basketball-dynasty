@@ -53,6 +53,11 @@ try{
     await title.locator('[data-act="finishStory"]').click();
     await title.locator("#checkUpdate").click();
     await title.locator("#toast").filter({hasText:/최신|up to date/i}).waitFor();
+    await ctx.setOffline(true);
+    await title.locator("#checkUpdate").click();
+    await title.locator("#toast").filter({hasText:/연결|connection/i}).waitFor();
+    assert(await title.locator('#checkUpdate').isEnabled());
+    await ctx.setOffline(false);
     release=next;
     await title.locator("#checkUpdate").click();
     await title.waitForFunction(next=>document.querySelector('meta[name=test-release]')?.content===next,next);

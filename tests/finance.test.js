@@ -152,3 +152,26 @@ test('offseason bankruptcy closes the finished season before issuing new contrac
   assert.equal(next.roster[0].years,s.roster[0].years);
   assert.equal(next.coins,s.coins);
 });
+
+test('club investment budget prices only actual remaining home games and honors repeater tax',async()=>{
+  const {investmentPlan}=await import('../src/finance.js');
+  const s=createGame('career','ATL',217);
+  const opening=investmentPlan(s);
+  assert.equal(opening.key,'stadium');
+  assert.equal(opening.breakEven,9);
+  const expanded=command(s,'upgrade',{key:'stadium'});
+  assert(Math.abs(investmentPlan(expanded).projected-opening.after)<1e-8);
+  s.round=28;
+  s.roster=[{salary:180,ovr:90,injury:1}];
+  s.taxStreak=2;
+  const one=investmentPlan(s);
+  assert.equal(one.games,1);
+  assert.equal(one.key,'medical');
+  s.home=one.home===1;
+  bookGame(s,false);
+  assert(Math.abs(one.projected-s.money)<1e-8);
+  s.phase='offseason';
+  assert.equal(investmentPlan(s).projected,s.money);
+  s.money=1;
+  assert.equal(investmentPlan(s).key,undefined);
+});

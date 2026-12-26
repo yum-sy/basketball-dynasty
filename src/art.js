@@ -1,4 +1,5 @@
-import { courtFrame, reducedCourtProgress } from "./choreography.js";
+import {signature} from './showcase.js';
+import { courtFrame, reducedCourtProgress, shotArrivalPhase } from "./choreography.js";
 // Original pixel artwork. All geometry is drawn on a fixed-resolution grid.
 const skins = [
   "#e9ab79",
@@ -97,7 +98,7 @@ const digits = [
   "111101111101111",
   "111101111001111",
 ];
-function jerseyNumber(c, number) {
+function jerseyNumber(c, number, ink) {
   String(number)
     .padStart(2, "0")
     .split("")
@@ -110,7 +111,7 @@ function jerseyNumber(c, number) {
             -17 + Math.floor(bit / 3),
             1,
             1,
-            "#fff1c8",
+            ink,
           );
     });
 }
@@ -124,6 +125,9 @@ export function sprite(
   scale = 1,
   motion = "idle",
   facing = 1,
+  year = 2020,
+  move = "",
+  release = 0,
 ) {
   const a = appearance(seed),
     skin = a.skin,
@@ -135,6 +139,8 @@ export function sprite(
     facing * scale * (0.9 + a.build * 0.04),
     scale * (0.91 + a.height * 0.03) * (motion === "defend" ? 0.94 : 1),
   );
+  if(move==="fade")c.transform(1,0,.20*release,1,0,0);
+  if(move==="hammer")c.transform(1,0,-.12*release,1,0,0);
   const wide = a.build % 3,
     high = a.height % 2,
     step = pose % 2;
@@ -148,8 +154,33 @@ export function sprite(
   box(c, -4, -8, 3, 1, "#f1dfb0");
   box(c, 2, -8, 3, 1, "#f1dfb0");
   box(c, -4, -19 - high, 8 + wide, 9 + high, jersey);
+  box(c,-4,-18-high,1,8+high,dark);
+  box(c,3+wide,-18-high,1,8+high,dark);
+  if(year<1995){
+    // Short trunks with a twin stripe, then the longer 1990s cut.
+    box(c,-4,-11,9,3,jersey);
+    box(c,-4,-10,9,1,"#fff0c6");
+    box(c,-4,-8,9,1,"#fff0c6");
+    box(c,-4,-7,3,1,skin);box(c,2,-7,3,1,skin);
+  }else if(year<2010){
+    box(c,-4,-11,9,5,dark);
+    box(c,-4,-10,9,3,jersey);
+    box(c,-4,-10,1,4,"#ffda87");box(c,4,-10,1,4,"#ffda87");
+  }else box(c,-3,-11,6+wide,1,"#fff0c6");
   box(c, -3, -20 - high, 6, 2, skin);
-  if (["shoot", "block", "rebound", "celebrate", "dunk"].includes(motion)) {
+  if(move && release>.12){
+    const hand={
+      hook:[9,-23,5,-31],snap:[6,-24,8,-31],fade:[7,-23,10,-29],
+      hammer:[8,-22,10,-32],scoop:[9,-16,13,-21]
+    }[move];
+    const [ex,ey,wx,wy]=hand;
+    line(c,-4,-18,-9,move==="hammer"?-25:-14,skin,2);
+    line(c,4,-18,ex,ey,skin,2);
+    line(c,ex,ey,wx,wy,skin,2);
+    if(move==="snap")line(c,wx,wy,wx+4,wy+3,skin,2);
+    if(move==="hammer")line(c,-9,-25,5,-32,skin,2);
+    box(c,wx,wy+2,2,2,"#fff3c8");
+  }else if (["shoot", "block", "rebound", "celebrate", "dunk"].includes(motion)) {
     line(c, -4, -18 - high, -7, -21 - high, skin, 2);
     line(c, -7, -21 - high, -6, -25 - high, skin, 2);
     line(c, 4 + wide, -18 - high, 7, -23 - high, skin, 2);
@@ -177,7 +208,7 @@ export function sprite(
   }
   if (a.sleeve > 2)
     box(c, -6, -15 + step, 2, 2 + (a.sleeve % 3), gearColors[a.sleeve % 5]);
-  jerseyNumber(c, a.number);
+  jerseyNumber(c, a.number,jersey==="#f1e5bd"?"#112e43":"#fff1c8");
   box(c, -3, -26 - high, 6, 7, skin);
   box(c, -4, -25 - high, 1, 4, skin);
   if (a.hair > 1) {
@@ -205,7 +236,7 @@ const viewHeight = 220;
 // Keep game controls in place while filling the existing canvas with a closer shot.
 const broadcastZoom = 1.2;
 
-const shotHeight = viewHeight / broadcastZoom;
+
 const cameraStates = new WeakMap();
 const standColors = ["#40576b", "#995d5a", "#b38156", "#688792", "#5b716b", "#a6a2a0", "#686780", "#804f5c"];
 const floorInk = "#fff1c9";
@@ -270,14 +301,47 @@ function stands(c, rand) {
     box(c, x + 25, 73, 14, 1, "#c7b897");
   }
 }
-function background() {
-  if (backdrop) return backdrop;
+// A different paint colour for every three floors and a gold championship lane.
+const palettes=['#28556a','#2b507d','#463d70','#77354a','#71342b','#965326'];
+function crown(c,x,y,u,color){
+  const rows=['000010000','100111001','110111011','111111111','011111110','000000000','011111110'];
+  rows.forEach((row,j)=>[...row].forEach((v,i)=>{if(v==='1')box(c,x+(i-4)*u,y+j*u,u,u,color);}));
+}
+function towerTrim(c,floor){
+  const paint=palettes[floor===15?5:Math.floor((floor-1)/3)];
+  const gold=floor===15?'#ffe581':'#ffcb70';
+  box(c,0,65,arenaWidth,14,'#101d35');
+  for(let x=8;x<arenaWidth;x+=72){
+    box(c,x,66,70,11,paint);
+    crown(c,x+8,68,1,gold);
+    c.fillStyle='#fff2bf';c.font='bold 9px monospace';
+    if((x-8)%144===0)c.fillText(String(floor).padStart(2,'0')+' / 15',x+18,75);
+    else for(let i=0;i<5;i++)box(c,x+19+7*i,70,5,3,i<Math.ceil(floor/3)?gold:'#132643');
+    for(let i=0;i<3;i++)line(c,x+59+i*3,73,x+62+i*3,69,gold);
+  }
+  for(let x=42;x<arenaWidth;x+=86){
+    box(c,x-10,8,22,2,gold);
+    poly(c,[[x-9,10],[x+10,10],[x+10,33],[x,39],[x-9,33]],'#0c1930');
+    box(c,x-7,10,15,20,paint);crown(c,x,14,1,gold);
+    for(let i=0;i<5;i++)box(c,x-7+3*i,25,2,3,i<Math.ceil(floor/3)?gold:'#172b46');
+  }
+  for(const x of [0,arenaWidth-94]){
+    for(let y=84;y<212;y+=13)box(c,x,y,94,2,paint);
+  }
+}
+
+let cachedFloor;
+function background(floor=0) {
+  if (backdrop && cachedFloor===floor) return backdrop;
+  cachedFloor=floor;
+  spectators.length=0;
   backdrop = document.createElement("canvas");
   backdrop.width = arenaWidth;
   backdrop.height = viewHeight;
   const c = backdrop.getContext("2d"), rand = rng(112);
   stands(c, rand);
-  box(c, 0, 79, arenaWidth, 147, "#355e5b");
+  box(c, 0, 79, arenaWidth, 147, floor?"#111e38":"#355e5b");
+  if(floor)towerTrim(c,floor);
   const edges = [[0,0],[1,0],[1,1],[0,1]].map(([x,y])=>project(x,y));
   c.save();
   poly(c, edges, "#dcb280");
@@ -295,13 +359,22 @@ function background() {
   for (const side of [0,1]) {
     const mirror = x => side ? 1-x : x;
     const lane = [[0,.34],[.2,.34],[.2,.66],[0,.66]];
-    poly(c, lane.map(([x,y])=>project(mirror(x),y)), "#bb7659");
+    poly(c, lane.map(([x,y])=>project(mirror(x),y)), floor?palettes[floor===15?5:Math.floor((floor-1)/3)]:"#bb7659");
     for (let i=0;i<3;i++) courtLine(c,mirror(lane[i][0]),lane[i][1],mirror(lane[i+1][0]),lane[i+1][1]);
     const arc=(cx,rx,ry,from,to)=>courtArc(c,mirror(cx),.5,side ? -rx : rx,ry,from,to);
     arc(.2,.063,.119,-Math.PI/2,Math.PI/2);
     arc(.05,.042,.08,-Math.PI/2,Math.PI/2);
     arc(.05,.251,.44,-Math.PI/2,Math.PI/2);
     for(const y of [.06,.94]) courtLine(c,mirror(0),y,mirror(.05),y);
+  }
+  if(floor){
+    const [cx,cy]=project(.5,.5);
+    ellipse(c,cx,cy,47,16,"#223454");
+    crown(c,cx,cy-10,3,"#ffcf75");
+    for(const pos of [.16,.84]){
+      const [x,y]=project(pos,.5);
+      crown(c,x,y-8,2,"#ffda91");
+    }
   }
   courtLine(c,.5,0,.5,1);
   courtArc(c,.5,.5,.062,.12,0,Math.PI*2);
@@ -310,7 +383,7 @@ function background() {
   box(c, 0, 215, arenaWidth, 2, "#254247");
   return backdrop;
 }
-function basket(c, right) {
+function basket(c, right, pull=0, horn=false) {
   const d = right ? 1 : -1;
   const [x,y]=project(right ? .953 : .047,.5);
   const rim=y-32;
@@ -321,9 +394,13 @@ function basket(c, right) {
   const panel=[[bx-4,rim-17],[bx+4,rim-23],[bx+4,rim-6],[bx-4,rim]];
   poly(c,panel,"#bed4d2");
   for(let i=0;i<4;i++) line(c,...panel[i],...panel[(i+1)%4],"#eff2db");
-  line(c,x-4,rim+1,x-2,rim+6,"#fff4d4");
-  line(c,x+4,rim+1,x+2,rim+6,"#fff4d4");
-  box(c,x-2,rim+6,5,1,"#eee2bc");
+  if(horn)for(let i=0;i<4;i++)line(c,...panel[i],...panel[(i+1)%4],"#ff472e",2);
+  const lip=x+Math.round(d*pull*2),bottom=rim+6+Math.round(pull*4);
+  for(const edge of [-1,1]){
+    line(c,x+edge*4,rim+1,lip+edge*2,bottom,"#fff4d4");
+    line(c,x+edge*3,rim+1,lip-edge,bottom,"#efe9c9");
+  }
+  box(c,lip-2,bottom,5,1,"#eee2bc");
   ellipse(c,x,rim,5,2,"#9d482e",true);
   box(c,x-4,rim-1,9,1,"#ff9752");
 }
@@ -367,7 +444,7 @@ function sidelineCoach(c,x,y,facing,arm,walking=0){
   box(c,10+arm*3,-13-arm*8,3,1,"#e9b98c");
   c.restore();
 }
-function drawTimeout(c,width,match,frame,endsFlipped,progress,reduced){
+function drawTimeout(c,width,match,frame,endsFlipped,progress,reduced,colors,floor){
   const t=reduced?1:unit(progress), walking=t<.9;
   const players=[0,1].flatMap(side=>{
     const actors=frame.players.filter(p=>p.side===side);
@@ -392,7 +469,7 @@ function drawTimeout(c,width,match,frame,endsFlipped,progress,reduced){
   const offset=Math.max(0,Math.min(arenaWidth-shot,homeX-shot/2));
   // Ease into the bench close-up without moving the team between courts.
   const top=Math.min(30,viewHeight-viewHeight/zoom);
-  c.drawImage(background(),offset,top,shot,viewHeight/zoom,0,0,width,viewHeight);
+  c.drawImage(background(floor),offset,top,shot,viewHeight/zoom,0,0,width,viewHeight);
   c.save();c.scale(zoom,zoom);c.translate(-offset,-top);
   benchCenters.forEach((center,side)=>{
     benchSeats(c,center,side?"#914744":"#236a61");
@@ -404,23 +481,67 @@ function drawTimeout(c,width,match,frame,endsFlipped,progress,reduced){
     const [x,y]=project(p.x,p.y);
     const seed=match?.sides?.[p.side]?.find(v=>v.id===p.id)?.identityId??p.id;
     ellipse(c,x+1,y,6,2,"#967c62");
-    sprite(c,x,y,seed,p.side?"#af4241":"#177769",walking && p.moving?Math.floor(t*16)%3:0,.96+p.y*.23,"idle",p.facing);
+    sprite(c,x,y,seed,colors[p.side],walking && p.moving?Math.floor(t*16)%3:0,.96+p.y*.23,"idle",p.facing);
   }
   c.restore();
 }
 
+// The crowd and LED ribbon react only once the ball reaches the net.
+// Never show future free-throw points during a field goal or previous attempt.
+export function arenaReaction(event, progress){
+  if(!event)return null;
+  if(event.type==='steal'||event.type==='block'){
+    if(progress<(event.type==='steal'?.85:.90))return null;
+    return {side:1-event.side,points:0,big:true};
+  }
+  if(!(event.points>0))return null;
+  const shots=event.court?.freeThrows??[];
+  const field=event.points-shots.filter(Boolean).length;
+  let points=field && progress>=shotArrivalPhase(event)?field:0;
+  shots.forEach((made,i)=>{if(made && progress>=shotArrivalPhase(event,i+1))points++;});
+  if(!points)return null;
+  const margin=event.score?event.score[event.side]-event.score[1-event.side]-event.points:null;
+  const rally=margin!=null && margin<0 && margin+points>=0;
+  return {side:event.side,points,big:rally || points>=3 || event.shotType==='dunk' ||
+    !!event.court?.instruction || event.quarter>=4 && event.clock<=60};
+}
+
+const ribbonDigits=['','010110010010111','111001111100111','111001111001111','101101111001001'];
+function lightRibbon(c,offset,width,reaction,colors){
+  const ink=colors[reaction.side],gold=ink==='#f1e5bd'?'#102d3a':reaction.big?'#ffe46a':'#fffae2';
+  for(let x=Math.floor(offset/46)*46;x<offset+width;x+=46){
+    box(c,x+1,67,44,11,ink);
+    for(const dir of [-1,1]){
+      const edge=x+22+dir*14;
+      line(c,edge+dir*3,69,edge,72,gold,2);
+      line(c,edge,72,edge+dir*3,75,gold,2);
+    }
+    if(!reaction.points){
+      line(c,x+17,72,x+20,75,gold,2);
+      line(c,x+20,75,x+27,68,gold,2);
+      continue;
+    }
+    box(c,x+15,72,6,2,gold);box(c,x+17,70,2,6,gold);
+    const digit=ribbonDigits[reaction.points]??'';
+    for(let i=0;i<digit.length;i++)if(digit[i]==='1')box(c,x+23+i%3*2,68+Math.floor(i/3)*2,2,2,gold);
+  }
+}
+
 export function arena(canvas, match = null, progress = 1, options = {}) {
-  const live = canvas.dataset?.arena === "match" || !!options.sideline;
+  const live = canvas.dataset?.arena === "match" || !!options.sideline || !!options.replay;
+  const colors=options.colors??["#177769","#af4241"];
   const width = live && canvas.clientHeight ? Math.max(1, Math.min(
     Math.round(arenaWidth * broadcastZoom), Math.round(viewHeight * canvas.clientWidth / canvas.clientHeight)
   )) : viewWidth;
-  const shotWidth = width / broadcastZoom;
+
   if (canvas.width !== width) canvas.width = width;
   if (canvas.height !== viewHeight) canvas.height = viewHeight;
   const c = canvas.getContext("2d");
   c.imageSmoothingEnabled = false;
   const event = match?.last;
   const reduced = options.reducedMotion ?? globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const zoom=broadcastZoom+(options.replay && !reduced ? .16*smooth((progress-.36)/.42) : 0);
+  const shotWidth=width/zoom,shotHeight=viewHeight/zoom;
   const previous = match?.events?.at(-2);
   // A few still poses keep the ball and the clock in sync with reduced motion.
   const pose = reduced ? reducedCourtProgress(event,progress) : progress;
@@ -429,7 +550,7 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
   const side = event?.side === 1 ? 1 : 0;
   const switchedEnds = (event?.quarter ?? match?.quarter) >= 3;
   if(options.sideline?.kind==="timeout"){
-    drawTimeout(c,width,match,frame,switchedEnds,options.sideline.progress,reduced);
+    drawTimeout(c,width,match,frame,switchedEnds,options.sideline.progress,reduced,colors,options.floor);
     return;
   }
   const worldX = x => switchedEnds ? 1 - x : x;
@@ -446,7 +567,13 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
   }
   const halfCenter = project(worldX(attackingHalf), .5)[0];
   const focus = Math.max(ballPoint[0]-112, Math.min(ballPoint[0]+112, halfCenter*.65 + ballPoint[0]*.35));
-  const target = Math.max(0, Math.min(arenaWidth-shotWidth, focus - shotWidth/2));
+  // Frame the rim and ball together in the frontcourt. Ease off during an
+  // outlet, when both can no longer fit on a portrait screen.
+  const rimX=project(worldX(side ? .047 : .953),.5)[0];
+  const distance=Math.abs(rimX-ballPoint[0]);
+  const left=Math.max(rimX-shotWidth+22,Math.min(rimX-22,focus-shotWidth/2));
+  const weight=smooth((shotWidth-distance-28)/54);
+  const target=Math.max(0,Math.min(arenaWidth-shotWidth,(focus-shotWidth/2)*(1-weight)+left*weight));
   const time = options.time ?? performance.now();
   let camera = options.camera ?? cameraStates.get(canvas);
   if (!camera) { camera={}; cameraStates.set(canvas,camera); }
@@ -458,15 +585,30 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
   camera.x = Math.max(ballPoint[0]-shotWidth+20, Math.min(ballPoint[0]-20,camera.x));
   const offset = Math.round(camera.x);
   const ballHeight = ballPoint[1]-frame.ball.z*200;
-  const top = Math.round(Math.max(0,Math.min(viewHeight-shotHeight,ballHeight-10)));
-  c.drawImage(background(),offset,top,shotWidth,shotHeight,0,0,width,viewHeight);
+  const top = Math.round(Math.max(0,Math.min(viewHeight-shotHeight,ballHeight-14,52)));
+  c.drawImage(background(options.floor),offset,top,shotWidth,shotHeight,0,0,width,viewHeight);
   c.save();
-  c.scale(broadcastZoom,broadcastZoom);
+  c.scale(zoom,zoom);
   c.translate(-offset,-top);
+  const reaction=live && arenaReaction(event,progress);
+  if(reaction)lightRibbon(c,offset,shotWidth,reaction,colors);
+  let pull=0;
+  if(reaction?.points && !reduced){
+    const shots=event.court?.freeThrows??[];
+    const arrivals=shots.flatMap((made,i)=>made?[shotArrivalPhase(event,i+1)]:[]);
+    if(event.type==="make" || event.court?.andOne)arrivals.unshift(shotArrivalPhase(event));
+    const last=arrivals.findLast(t=>t<=progress);
+    if(last!=null)pull=Math.sin(Math.PI*unit((progress-last)/.10));
+  }
   for (const fan of spectators) {
     if (fan.x + 6 < offset || fan.x > offset + shotWidth) continue;
     const wave = (time / 1000 + fan.x * .014 + fan.y * .07) % 2.6;
-    const lift = !reduced && wave < .55 ? 1 : 0;
+    const cheer=!reduced && reaction?.big && wave<2;
+    const lift = cheer?3:!reduced && wave < .55 ? 1 : 0;
+    if(cheer){
+      box(c,fan.x-1,fan.y-5,1,5,fan.face);
+      box(c,fan.x+6,fan.y-5,1,5,fan.face);
+    }
     fanSprite(c,fan.x,fan.y-lift,fan.shirt,fan.face);
   }
   if(options.sideline?.kind==="instruction" && options.sideline.progress<1){
@@ -479,13 +621,41 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
     sidelineCoach(c,edge,y-5+5*reveal,1,reduced?1:smooth((t-.08)/.22),reduced?0:Math.floor(t*12));
     c.restore();
   }
+  // Trail the guard and cutter only during a called set or a replay. Store
+  // court coordinates so the camera pan cannot draw a fake route.
+  if(live && !reduced && (options.replay || event?.court?.instruction || event?.court?.playCall)
+      && progress>.22 && progress<.71 && frame.phase!=="freeThrow"){
+    if(camera.routeEvent!==event || progress<camera.routePhase){
+      camera.routeEvent=event;camera.route=[];camera.routePhase=0;
+    }
+    if(progress-camera.routePhase>.013){
+      const paths=frame.players.filter(p=>p.side===side && (p.role==="shooter" || p.role==="passer"));
+      camera.route.push({progress,paths});
+      camera.routePhase=progress;
+    }
+    while(camera.route[0]?.progress<progress-.19)camera.route.shift();
+    for(let i=1;i<camera.route.length;i++){
+      const step=camera.route[i];
+      for(const p of step.paths){
+        const previous=camera.route[i-1].paths.find(q=>q.id===p.id);
+        if(!previous)continue;
+        const a=project(worldX(previous.x),previous.y),b=project(worldX(p.x),p.y);
+        if(Math.hypot(a[0]-b[0],a[1]-b[1])>40)continue;
+        c.globalAlpha=.85*(i/camera.route.length);
+        line(c,...a,...b,"#243c42",3);
+        line(c,...a,...b,p.role==="passer"?"#91fff4":"#ffec86",1);
+      }
+    }
+    c.globalAlpha=1;
+  }
   const items = frame.players.map(p=>({depth:p.y,p}));
   for(const right of [false,true]) items.push({depth:.5,right});
   items.sort((a,b)=>a.depth-b.depth);
   for (const item of items) {
-    if (!item.p) { basket(c,item.right); continue; }
+    if (!item.p) { basket(c,item.right,item.right===((side===0)!==switchedEnds)?pull:0,event?.clock===0 && progress>=1); continue; }
     const p=item.p,[x,y]=project(worldX(p.x),p.y),size=1.17*(.84 + p.y*.27);
-    const seed=match?.sides?.[p.side]?.find(v=>v.id===p.id)?.identityId ?? p.id;
+    const athlete=match?.sides?.[p.side]?.find(v=>v.id===p.id);
+    const seed=athlete?.identityId ?? p.id;
     const action=p.role==="shooter" && ["shot","freeThrow"].includes(frame.phase);
     const motion=action ? event?.shotType==="dunk" ? "dunk" : "shoot" :
       p.role==="passer" && frame.phase==="pass" ? "pass" :
@@ -500,9 +670,11 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
       line(c,x-8,y+1,x-5,y+3,"#d4eddf",2);
       line(c,x+5,y+3,x+8,y+1,"#d4eddf",2);
     }
-    const lift=action && !reduced && frame.phase==="shot" ? Math.sin(progress*Math.PI)*5 : 0;
-    sprite(c,x,y-lift,seed,p.side===0?"#177769":"#af4241",
-      !reduced && event && motion!=="screen" ? Math.floor(progress*(motion==="sprint"?21:8))%3 : 0,size,motion,(p.side===0?1:-1)*(switchedEnds?-1:1));
+    const lift=reduced ? 0 : p.lift || (action && frame.phase==="shot" ? Math.sin(progress*Math.PI)*5 : 0);
+    const move=action && frame.phase==="shot"?signature(athlete,event.shotType):"";
+    const release=move?(reduced?1:Math.sin(Math.PI*unit((progress-.68)/.32))):0;
+    sprite(c,x,y-lift,seed,colors[p.side],
+      !reduced && event && motion!=="screen" ? Math.floor(progress*(motion==="sprint"?21:8))%3 : 0,size,motion,(p.side===0?1:-1)*(switchedEnds?-1:1),athlete?.year,move,release);
   }
   const owner=frame.holder && frame.players.find(p=>p.id===frame.holder.id && p.side===frame.holder.side);
   if(owner){
@@ -524,17 +696,27 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
     }
     camera.flight={event,phase:frame.phase,progress,time,x:bx,y:by};
   }else camera.flight=null;
+  if(frame.impact){
+    const color=frame.impact==="block" || frame.impact==="steal" ? "#bafff8" : "#ffed9a";
+    const reach=frame.impact==="dunk" ? 13 : 10;
+    for(const dx of [-1,1]){
+      for(const dy of [-1,1]){
+        line(c,bx+dx*5,by+dy*5,bx+dx*reach,by+dy*(reach-2),"#412e2a",3);
+        line(c,bx+dx*5,by+dy*5,bx+dx*reach,by+dy*(reach-2),color,1);
+      }
+    }
+  }
   ellipse(c,bx,by,4,4,"#532e26");
   ellipse(c,bx,by-1,3,2,"#ff9a46");
   line(c,bx-2,by-2,bx+2,by+1,"#a54e2d");
   box(c,bx-2,by-2,2,1,"#ffce75");
   c.restore();
 }
-export function portrait(canvas, seed, jersey) {
+export function portrait(canvas, seed, jersey, year) {
   canvas.width = 42;
   canvas.height = 38;
   const c = canvas.getContext("2d");
-  sprite(c, 20, 38, seed, jersey, 0, 1.2);
+  sprite(c, 20, 38, seed, jersey, 0, 1.2,"idle",1,year);
 }
 export function badge(canvas, kind) {
   canvas.width = 32;

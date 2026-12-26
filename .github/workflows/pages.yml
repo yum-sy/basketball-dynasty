@@ -28,12 +28,17 @@ jobs:
           node scripts/story-ui.js
           node scripts/navigation-ui.js
           node scripts/language-ui.js
+          node scripts/preferences-ui.js
+          node scripts/legend-run-ui.js
           node scripts/legend-rewards-ui.js
           node scripts/between-games-ui.js
           node scripts/mobile-gameplay.js
+          node scripts/opening-class-ui.js
           node scripts/roster-training-ui.js
           node scripts/broadcast-sound-ui.js
           node scripts/broadcast-ui.js
+          node scripts/reel-ui.js
+          node scripts/showcase-ui.js
           node scripts/watch-resume.js
           node scripts/update-smoke.js
       - uses: actions/upload-pages-artifact@v3

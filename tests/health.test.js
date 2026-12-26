@@ -139,3 +139,14 @@ test('a live injury ends a three-on-three game at the first unavailable player',
   assert.equal(result.lastMatch.forfeitExit.reason,"injury");
   assert.equal(result.lastMatch.forfeitExit.id,result.lastMatch.last.injuries[0].id);
 });
+
+test('the final regular game grants a single pre-tower recovery before choosing a reward',()=>{
+  const s=createGame('legendary','ATL',713);
+  s.games=81;
+  const result=command(s,'skip');
+  assert.equal(result.lastMatch.restDays,7);
+  assert.equal(result.medicalDay-(s.medicalDay??0),9);
+  const next=command(result,'reward',{choice:'draw'});
+  assert.equal(next.phase,'tower');
+  assert.equal(next.medicalDay,result.medicalDay);
+});

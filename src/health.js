@@ -124,16 +124,25 @@ export function liveInjury(p,s,seconds,facility){
   incident(p,s,h.kind==='minor'?'moderate':injuryKind(p,s));
   return true;
 }
+// Career reserves work harder per minute in short shifts. The extra load
+// tapers as players pace themselves, and disappears for full starter minutes.
+// Total workload stays monotonic, including a short-handed 48-minute shift.
+export function projectedFatigue(p, s, minutes) {
+  const facility = s.buildings?.medical ?? 1;
+  const ramp=s.mode==='career' ? Math.min(minutes*.095,Math.max(0,31-minutes)*.32) : 0;
+  const load = ramp + minutes * (s.tactics?.defense === 'Full Court Press' ? 0.57 : 0.52);
+  const legend=balance.legendaryRest;
+  const recovery=s.mode==='career'
+    ? 12+(matchBalance.careerCoaching[s.difficulty]??matchBalance.careerCoaching.Normal).rest
+    : legend.base+clamp((p.fatigue-legend.threshold)*legend.perFatigue,0,legend.maxExtra);
+  const rest=recovery+facility*.4+(s.mode==='career'?clamp((p.fatigue-32)*.05,0,1):0);
+  return clamp(Math.round(p.fatigue + load - rest), 0, 100);
+}
 export function afterGame(p, s, minutes, won, liveMedical=false) {
   const h = health(p, s),
     days = intervalDays(s),
     facility = s.buildings?.medical ?? 1;
-  const load = minutes * (s.tactics?.defense === 'Full Court Press' ? 0.57 : 0.52);
-  const recovery=s.mode==='career'
-    ? 12+(matchBalance.careerCoaching[s.difficulty]??matchBalance.careerCoaching.Normal).rest
-    : 9+clamp((p.fatigue-50)/18,0,2.5);
-  const rest=recovery+facility*.4;
-  p.fatigue = clamp(Math.round(p.fatigue + load - rest), 0, 100);
+  p.fatigue = projectedFatigue(p,s,minutes);
   p.stress = clamp(
     (p.stress ?? 20) + (won ? -1 : 1) + (p.fatigue > 65 ? 3 : -1) + (h.kind ? 2 : 0),
     0,

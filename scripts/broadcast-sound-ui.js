@@ -69,7 +69,7 @@ try{
     await page.evaluate(async mode=>{
       const {createGame}=await import("/src/game.js"),{save}=await import("/src/storage.js");
       const {assemble}=await import("/src/league.js");
-      const state=createGame(mode,mode==="career"?"BOS":"ATL",mode==="career"?10:396);
+      const state=createGame(mode,mode==="career"?"BOS":"ATL",mode==="career"?50:396);
       if(mode==="career")state.roster=assemble(state,state.team,state.season);
       await save(state);
     },mode);
@@ -128,7 +128,7 @@ try{
       const expected=await page.evaluate(async({mode,watch})=>{
         const {createGame,command}=await import("/src/game.js"),{save}=await import("/src/storage.js");
         const {assemble}=await import("/src/league.js");
-        let s=createGame(mode,mode==="career"?"BOS":"ATL",mode==="career"?10:396);
+        let s=createGame(mode,mode==="career"?"BOS":"ATL",mode==="career"?50:396);
         if(mode==="career")s.roster=assemble(s,s.team,s.season);
         s=command(s,"startMatch");
         while(s.match.quarter<4 || s.match.clock>115)s=command(s,"step");

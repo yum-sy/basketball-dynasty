@@ -1,0 +1,17 @@
+.towerTrack div.towerGoal.gameObjective,.towerGoal.gameObjective{
+  align-items:center;text-align:left;gap:2px 4px;padding:4px 5px
+}
+.gameObjective section{flex:1 1 154px;line-height:1.4}
+.gameObjective section b,.gameObjective section small{display:block;font-size:12px}
+.gameObjective section small{color:#def2e9;font-size:11px}
+.towerGoal.gameObjective :is(button,.button){
+  color:#a0f1c6;border:1px solid #4b837d;background:#133940;box-shadow:none;
+  padding:4px 6px;font-size:12px;min-height:34px;display:grid;place-items:center
+}
+.live-match .goalLive{
+  grid-area:court;align-self:start;justify-self:end;pointer-events:none;
+  background:#102733ed;color:#ffe7ad;font-size:clamp(11px,1.2vw,15px);
+  padding:2px 5px;margin:3px;line-height:1.25;border-left:3px solid #fdba61;
+  font-variant-numeric:tabular-nums;z-index:1
+}
+.live-match .goalLive.onPace{border-color:#83d4ac;color:#9ff1c4}

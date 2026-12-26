@@ -156,3 +156,16 @@ test('finite wallet quotes reflect legal singles when a theme lacks guaranteed s
   assert.throws(()=>walletOdds(opts,-1,()=>true));
   assert.throws(()=>walletOdds({machine:'opponent'},10,()=>true));
 });
+
+test('common enhanced filters return more matching options per ten coins, without a guaranteed hit',async t=>{
+  const {profileName}=await import('../src/data.js');
+  if(profileName!=='original')return t.skip('Original career calibration');
+  for(const id of ['style-playmaker','style-rebounder','style-sixth','attr-threePoint','young']){
+    const goal=filterCatalog.find(f=>f.id===id).matches;
+    const opts={machine:'enhanced',filters:[id]};
+    const enhanced=walletOdds(opts,10,goal);
+    assert.equal(drawCost(opts),id==='young'?2:3);
+    assert(enhanced.expected>walletOdds({machine:'general'},10,goal).expected,id);
+    assert(enhanced.chance<1);
+  }
+});

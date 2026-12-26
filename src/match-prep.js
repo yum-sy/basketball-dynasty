@@ -121,7 +121,7 @@ function briefFor(s,opponents){
   const selected=Boolean(player && choice?.key===fixtureKey(s) && choice.playerId===player.id &&
     choice.targetId===target.id && choice.plan===plan && (choice.restId??null)===(restPlayer?.id??null));
   const year=s.mode==='legendary'?target.year:s.season;
-  const record=s.phase==='tower'?legendarySeasons.find(row=>row.team===s.opponent&&row.year===year):null;
+  const record=s.mode==='legendary'?legendarySeasons.find(row=>row.team===s.opponent&&row.year===year):null;
   return {team:s.opponent,year,record,threat,plan,
     player:player?{id:player.id,name:player.name}:null,priorBoards,boardChances,...offense,restPlayer,selected};
 }

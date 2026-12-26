@@ -1,0 +1,39 @@
+.towerGate{display:grid;grid-template-columns:18% 1fr;max-width:620px;margin:auto;background:#102931;color:#ffeaca;border:3px solid #0a2029;box-shadow:inset 0 4px #e89648,inset 0 -4px #447173;padding:clamp(10px,3vh,28px) 10px;gap:12px;align-items:stretch}
+.towerGate>div{display:grid;gap:2px;background:#081d26;padding:4px;border-top:5px solid #ffca68;grid-template-rows:repeat(15,1fr)}
+.towerGate i{background:#224753;color:#92b1b0;text-align:center;font:inherit;font-size:12px;line-height:1.25}
+.towerGate i:nth-child(3n+1){background:#31616a;color:#fff1cc}
+.towerGate i.towerSkipped,.towerTrack div i.bypass{background:repeating-linear-gradient(135deg,#596569 0 4px,#384c52 4px 8px);color:#fff}
+.towerGate i.start{color:#132735;background:#ffc563;box-shadow:0 0 0 2px #ffdf99;animation:towerLight .36s steps(4) calc(var(--step)*.13s) backwards}
+.towerGate i.towerSkipped{animation:towerLight .13s steps(2) calc(var(--step)*.13s) backwards}
+@keyframes towerLight{from{background:#224753}60%{background:#fff}}
+@media(prefers-reduced-motion:reduce){.towerGate i.start,.towerGate i.towerSkipped{animation:none}}
+.towerGate article{display:flex;flex-direction:column;justify-content:center;gap:8px;font-size:14px;line-height:1.4;word-break:keep-all}
+.towerGate article h2,.towerGate article p{margin:0;color:inherit}
+.towerGate article h2{font-size:clamp(20px,5vw,32px);text-shadow:2px 3px #88533e}
+.towerGate article strong{color:#ffca6e;font-size:19px}
+.towerGate article small,.towerGate article>b{color:#97e1bc}
+.towerGate aside{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;font-size:12px}
+.towerGate aside span{text-align:center;background:#244753;padding:4px 0}
+.towerGate aside b{display:block;font-size:16px}
+.towerGate aside .active{background:#ffcb72;color:#102931}
+.towerGate article button{min-height:44px}
+.towerTrack>strong{grid-column:1/-1;color:#ffcf80}
+.towerTrack div.towerGoal,.towerGoal{grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:space-between;height:auto;padding:5px 7px;gap:3px;background:#0b2630;color:#95e7bf;font-size:13px}
+.towerGoal b{color:#ffdb88}
+.towerGoal small{width:100%;font-size:12px;color:#fff0ce}
+.legendResult h3.rewardHeading{font-size:clamp(11px,3.25vw,15px);flex-wrap:wrap}
+.legendResult .rewardHeading button[data-act=refreshOffers]{background:#ffce7b;color:#132934}
+@media(max-height:460px) and (orientation:landscape){
+ .towerGate{padding:6px;grid-template-columns:12% 1fr}
+ .towerGate article{display:grid;grid-template-columns:1fr 1fr;align-items:center;font-size:12px;gap:4px 10px}
+ .towerGate article h2,.towerGate article strong{font-size:16px}
+ .towerGate i{font-size:8px;line-height:1}
+}
+.office .betweenGames h2:has(.rivalRecord){display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0 4px}
+.office .betweenGames h2 .rivalRecord{float:none}
+@media(max-width:380px){
+ [data-mode=legendary] .club-strip .metric{flex-direction:column;gap:0;line-height:1.1;padding:1px 4px}
+ [data-mode=legendary] .club-strip h1{font-size:15px;line-height:1.15}
+}
+.legendResult .rewardPrompt{font-size:12px;color:#ffe0a1;margin:0 0 3px}
+@media(max-height:460px) and (orientation:landscape){.legendResult .rewardPrompt{display:none}}

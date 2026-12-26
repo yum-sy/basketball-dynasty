@@ -72,3 +72,12 @@
 .all-star-office>div>a {grid-column:1}
 .all-star-office>div>small:not(:first-child) {grid-column:1;font-size:12px}
 .all-star-office>div>button {grid-column:2;grid-row:3/5}
+.shiftOpen{width:100%;margin-top:6px}
+.shiftOpen small,.shiftPlans small{display:block;font-size:12px;line-height:1.25;margin-top:3px;font-weight:400}
+.shiftPlans,.shiftUnits{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.shiftPlans button{padding:6px;line-height:1.2;word-break:keep-all}
+.shiftPlans button[aria-pressed=true]{background:#174c43;color:#fff2bf;box-shadow:inset 0 -3px #eaa55e}
+.shiftUnits{margin:8px 0;font-size:13px}
+.shiftUnits>div>b{display:block;background:#213c40;color:#ffda8c;padding:4px}
+.shiftRow{display:flex;justify-content:space-between;gap:4px;border-bottom:1px solid #9fa993;padding:2px}
+.shiftRow span{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}

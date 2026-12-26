@@ -443,3 +443,23 @@ html,body,body *{
 .coverageList{padding:0;list-style:none}
 .coverageList li{padding:4px 0}
 .rosterShortage{display:grid;gap:2px}
+
+/* Keep sound and save controls visible together on short screens. */
+.preferences{display:grid;gap:7px;font-size:14px;line-height:1.3}
+.preferences>div{min-width:0}
+.preferences .language-switch{box-sizing:border-box;min-inline-size:0;width:100%;margin:0 0 5px;padding:2px 5px 6px;gap:5px}
+.preferences .language-switch label{min-width:0;min-height:36px;font-size:14px;gap:3px}
+.preferences .language-switch input{margin:0}
+.preferences .volumeRow{display:grid;grid-template-columns:1fr auto;align-items:center;font-weight:bold}
+.volumeRow output{color:#155550;font-variant-numeric:tabular-nums}
+.preferences input[type=range]{grid-column:1/-1;margin:0;width:100%;height:28px;accent-color:#176461}
+.preferences .motionPref{display:flex;align-items:center;gap:5px;min-height:33px}
+.motionPref input{accent-color:#176461;width:18px;height:18px;margin:0}
+.preferences h3{border-bottom:2px solid #375659;margin:0 0 4px;font-size:16px;padding-bottom:3px}
+.preferences .lineItem{padding:4px 0;gap:4px;font-size:13px}
+.preferences .lineItem button{flex:none;min-height:35px}
+.preferences [data-act=importPicker]{width:100%;margin:6px 0 8px;min-height:36px}
+.buildStamp{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;color:#39555a;font-size:11px}
+@media(min-width:530px){
+ .preferences{grid-template-columns:1fr 1fr;gap:16px;align-items:center}
+}

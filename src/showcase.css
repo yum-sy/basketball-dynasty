@@ -1,0 +1,41 @@
+.clubHall{background:#11273d;color:#fff0cb;border:3px solid #091a2b;box-shadow:inset 0 3px #edaa46;padding:12px;margin-bottom:8px}
+.clubHall h2{color:#ffce75;font-size:18px;margin:0 0 8px}
+.clubHall>small,.hallRace small{color:#bfdbdc;line-height:1.45;font-size:12px}
+.hallTiles{display:flex;gap:8px;overflow:auto;padding-bottom:8px}
+.hallTiles article{display:flex;gap:6px;align-items:center;background:#273952;border:2px solid #e3a056;box-shadow:inset 0 -4px #71422f;padding:6px 10px 10px;flex:none}
+.hallTiles canvas{height:60px;image-rendering:pixelated;background:#152438}
+.hallTiles article div{display:grid;gap:3px}
+.hallTiles small{color:#ffda8e}
+.hallRace{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px;font-size:13px;margin-top:8px}
+.hallRace i{width:100%;height:5px;background:linear-gradient(90deg,#eab259 var(--fill),#345166 var(--fill))}
+.victoryShow{display:block;width:100%;background:#101c34;border:0;padding:0;min-height:0;box-shadow:none;overflow:hidden}
+.victoryShow canvas{display:block;margin:auto;width:100%;max-height:clamp(55px,12dvh,102px);object-fit:contain;image-rendering:pixelated}
+#dialogbody .victoryShow canvas{max-height:55dvh}
+.legendResult:has(.victoryShow) .scoreStar{display:none}
+@media(max-height:620px){
+ .legendResult:has(.victoryShow) .resultBoard{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:2px 10px}
+ .legendResult:has(.victoryShow) .resultBoard strong{font-size:25px}
+ .legendResult:has(.victoryShow) .resultBoard h2{font-size:16px}
+}
+@media(max-height:430px) and (orientation:landscape){
+ .legendResult:has(.victoryShow){position:relative}
+ .legendResult>.victoryShow{position:absolute;right:8px;top:5px;width:22%;z-index:1}
+ .legendResult>.victoryShow canvas{max-height:34px}
+ .legendResult:has(.victoryShow) .resultBoard{padding-right:23%;min-height:36px}
+}
+.game-page .office .offseasonDesk>b,.game-page .office .offseasonDesk>small{color:#122e3a}
+@media(max-width:375px){
+ .in-game .game-page .live-match .match-controls button{font-size:11px;padding-inline:1px;word-break:keep-all}
+ .in-game .game-page .live-match .score>div:first-child,.in-game .game-page .live-match .score>div:last-child{font-size:11px;gap:2px}
+ .in-game .game-page .live-match .score>div:nth-child(2){padding-inline:2px}
+ .legendResult:has(.victoryShow) .rewardGrid{gap:3px}
+}
+@media(max-height:590px) and (orientation:portrait){
+ .legendResult>.victoryShow canvas{max-height:49px}
+}
+.game-page .office .offseasonDesk .renewDesk :is(label,select,option){color:#122e3a}
+.game-page .office .offseasonDesk .renewDesk select{background:#fff8df}
+.game-page .office .offseasonDesk .renewDesk .field{min-width:0}
+@media(max-width:375px){
+ .in-game .game-page .live-match .score>div:first-child,.in-game .game-page .live-match .score>div:last-child{word-break:keep-all}
+}

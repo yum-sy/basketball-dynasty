@@ -8,11 +8,7 @@ export function readBenchSignal(match) {
     const en = margin === 0 ? "Tied" : margin > 0 ? `Up ${gap}` : `Down ${gap}`;
     return {ko:`${ko} · 남은 시간 ${match.clock}초`, en:`${en} · ${match.clock}s left`};
   }
-  let run = 0;
-  for (const event of recent.slice().reverse()) {
-    if (event.side === 0 && event.points > 0) break;
-    if (event.side === 1) run += event.points;
-  }
+  const run=match.events.at(-1)?.quarter===match.quarter?unanswered(match.events,match.events.length-1,1):0;
   if (run >= 6) return {ko:`상대가 최근 ${run}점 연속 득점`, en:`Opponent on a ${run}–0 run`};
   const turnovers = recent.filter(event => event.side === 0 &&
     ["steal", "offFoul", "clock", "turnover"].includes(event.type)).length;
@@ -21,4 +17,19 @@ export function readBenchSignal(match) {
     (event.type === "offReb" || event.reboundSide === 1)).length;
   if (boards >= 2) return {ko:`최근 상대 공격 리바운드 ${boards}개`, en:`${boards} recent offensive boards by the opponent`};
   return null;
+}
+
+// A scoring run can span more than the eight possessions used for scouting.
+export function unanswered(events,index,side){
+  const quarter=events[index]?.quarter;
+  let points=0;
+  for(let i=index;i>=0;i--){
+    const event=events[i];
+    if(event.quarter!==quarter || (event.side!==side && event.points>0))break;
+    if(event.side===side)points+=event.points;
+  }
+  return points;
+}
+export function responseRun(points,scored){
+  return points>=8 && Math.floor(points/4)>Math.floor((points-scored)/4);
 }

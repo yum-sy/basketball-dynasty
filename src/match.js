@@ -1,3 +1,7 @@
+import {identityPlay} from './identity-play.js';
+import {shotFit} from './lineup-fit.js';
+import {seasonMinutes} from './opponent-load.js';
+import {applyRotationStrategy,staggerStarters} from './rotation-strategy.js';
 import {applyPrepShift,markPrepMoment,preparedGuard,preparedOffense,preparedOutside} from './match-prep.js';
 import {applyTrialShift,recordTrialShot,trialShotPreference} from './role-trial.js';
 import {playerHighlights} from "./player-highlights.js";
@@ -93,6 +97,7 @@ const messages = {
   clock: '공격 제한 시간 위반',
 };
 function applyHomeSlots(s,side){
+  applyRotationStrategy(s,side);
   if(s.rotationPlan){
     const plan=rosterAssignments(s);
     for(const [slot,id] of Object.entries(plan)){
@@ -138,7 +143,7 @@ export function openMatch(s, opponents) {
   const preparation = (Math.imul(s.rng, 2654435761) >>> 0) / 4294967296;
   const career=s.mode==='career';
   const awareness=career?coachingAttention(s):depth;
-  if (preparation < awareness) {
+  if (preparation < awareness || sides[1].some(p=>!available(p))) {
     const plan=autoAssignments({roster:sides[1],tactics:s.aiTactics},'tactical');
     for(const [slot,id] of Object.entries(plan)){
       const player=sides[1].find(p=>p.id===id);
@@ -147,18 +152,8 @@ export function openMatch(s, opponents) {
     }
   }
   if(career){
-    // Experienced coaches concentrate minutes without changing player ratings.
-    const isStarter=(p,i)=>p.rotationSlot?p.rotationSlot.startsWith('starter-'):i<5;
-    const subs=sides[1].filter((p,i)=>!isStarter(p,i)).sort((a,b)=>b.ovr-a.ovr);
-    const reserves=new Set(subs.slice(0,s.difficulty==='Hard'||s.difficulty==='Legendary'?4:subs.length));
-    const benchCount=reserves.size;
-    const target=s.difficulty==="Easy"?240/Math.max(5,sides[1].length):Math.round(20+17*awareness);
-    const starterMinutes=Math.max(target,48-benchCount*48/5);
-    const benchMinutes=benchCount?Math.round((240-5*starterMinutes)/benchCount):0;
-    sides[1].forEach((player,index)=>{
-      const starter=isStarter(player,index);
-      player.minutes=starter?starterMinutes:reserves.has(player)?benchMinutes:0;
-    });
+    const targets=seasonMinutes(s,sides[1]);
+    for(const player of sides[1])player.minutes=Math.round(targets.get(player.id)??0);
   }
   const box = sides.map((side) =>
     Object.fromEntries(side.map((p) => [p.id, { id: p.id, name: p.name, ...blankStats() }])),
@@ -166,6 +161,7 @@ export function openMatch(s, opponents) {
   const jump = random(s) < 0.5 ? 0 : 1;
   return {
     ...(depth > 0 ? {preparation} : {}),
+    ...(s.rotationStrategy?{rotationStrategy:s.rotationStrategy}:{}),
     possessions: [0, 0],
     quarter: 1,
     clock: rules.quarter,
@@ -224,6 +220,7 @@ function rotation(m, k) {
   if(k===0){
     applyPrepShift(m,selected,pool,elapsed);
     applyTrialShift(m,selected,pool,elapsed);
+    if(m.rotationStrategy==='stagger' && m.starters)staggerStarters(m,selected,pool);
   }
   return selected.map((p) => p.id);
 }
@@ -237,13 +234,14 @@ function skill(p, key) {
   );
 }
 const tendency = (player, key, neutral = 0.5) => (player.tendencies?.[key] ?? neutral) - neutral;
-function scorer(s, list, tactic, focus) {
+function scorer(s, list, tactic, focus, style) {
   const weights = list.map(
     (p) =>
       Math.max(1, skill(p, 'insideScoring') - usage.baseline) *
       (1 + tendency(p, 'usage')) *
       (p.traits?.includes('highUsage') ? usage.high : 1) *
       (p.id === focus ? usage.focus : 1) *
+      (style?.crew?.includes(p) ? 1+style.usage : 1) *
       (p.role === 'core' ? usage.core : p.role === 'support' ? usage.support : 1) *
       (tactic === 'Post Up' && ['PF', 'C'].includes(p.pos) ? usage.postBig : 1),
   );
@@ -301,7 +299,10 @@ export function possession(s, m) {
     def = active[d];
   const call = m.playCalls?.[k];
   const baseTactics = k === 0 ? s.tactics : s.aiTactics;
-  const calledTactics = call && k === 0 ? {...baseTactics, offense:call} : baseTactics;
+  const benchOffense=k===0 && !call && s.benchOffense &&
+    atk.filter(player=>!m.starters[0].includes(player.id)).length>=2 ? s.benchOffense : null;
+  const offenseOverride=k===0 && (call || benchOffense);
+  const calledTactics = offenseOverride ? {...baseTactics, offense:offenseOverride} : baseTactics;
   const tactics = preparedOffense(m,k,calledTactics,call);
   const baseDefense = (d === 0 ? s.tactics : s.aiTactics).defense;
   const defense = call && d === 0 ? call : baseDefense;
@@ -310,7 +311,9 @@ export function possession(s, m) {
   const changedSet=call && call!==(k===0?baseTactics.offense:baseDefense) && call!==m.continuedBoost?.[k];
   if(call)m.playCalls[k]=null;
   let instruction = 0;
-  const p = scorer(s, atk, tactics.offense, tactics.focusId);
+  const style=s.identity?identityPlay(s,m,active[0],k,scheme):null;
+  const p = scorer(s, atk, tactics.offense, tactics.focusId,style);
+  const styleShot=style && (!style.crew || style.crew.includes(p)) ? style.accuracy??0 : 0;
   const guard =
     (d===1 && s.aiTactics.primaryThreat?scoutedGuard(def,atk,atk.indexOf(p),s.aiTactics.primaryThreat):
       def.find((other) => d === 0 && other.id === s.tactics.matchups?.[p.id])) ?? (d===0?preparedGuard(m,atk,def,p,s.tactics.matchups):null) ?? def[atk.indexOf(p)%def.length];
@@ -324,7 +327,7 @@ export function possession(s, m) {
       pace.min,
       Math.round(
         (tactics.offense === 'Run and Gun' ? pace.fast : pace.normal) +
-          random(s) * pace.spread -
+          (style?.time??0) + random(s) * pace.spread -
           (tactics.tempo ?? 0) * pace.tempo -
           tendency(p, 'transition') * pace.transition,
       ),
@@ -338,8 +341,10 @@ export function possession(s, m) {
         rate = on
           ? stamina.drain - (skill(player, 'stamina') - 65) * stamina.rating
           : -stamina.rest;
-      player.fatigue = clamp(player.fatigue + rate * elapsed, 0, 100);
+      const extra=on && i===0 && style?.drain && (!style.crew || style.crew.includes(player)) ? style.drain : 0;
+      player.fatigue = clamp(player.fatigue + rate * (1+extra) * elapsed, 0, 100);
     }
+  let fit;
   let shotType = null,
     assistId = null,
     rebounderId = null,
@@ -359,7 +364,7 @@ export function possession(s, m) {
     dead = true;
   } else if (
     roll <
-    turnovers.base +
+    turnovers.base + (style?.turnover??0) +
       (press ? turnovers.press : 0) -
       (skill(p, 'ballHandling') - 65) * turnovers.handling
   ) {
@@ -378,7 +383,7 @@ export function possession(s, m) {
   } else {
     const spacing = atk.reduce((sum, x) => sum + skill(x, 'threePoint'), 0) / 5;
     const outside = clamp(
-      selection.three +
+      selection.three + (style?.outside??0) +
         tendency(p, 'threePoint', selection.shooterNeutral) * selection.preference +
         (tactics.offense === 'Five Out' ? selection.fiveOut : 0) +
         (tactics.offense === 'Post Up' ? -selection.post : 0) +
@@ -393,7 +398,7 @@ export function possession(s, m) {
       !three &&
       random(s) <
         (tactics.offense === 'Pick and Roll' ? selection.roll : selection.rim) +
-          tendency(p, 'driving') * selection.drive;
+          tendency(p, 'driving') * selection.drive + (style?.rimChance??0);
     shotType = three
       ? 'threePoint'
       : !rim
@@ -456,7 +461,7 @@ export function possession(s, m) {
             : defenseAdjustments.zone32Inside
           : 0) +
         (defense === 'Double Team'
-          ? p.id === tactics.focusId
+          ? p.id === (style?.aceId??tactics.focusId)
             ? defenseAdjustments.doubleTarget
             : defenseAdjustments.doublePass
           : 0) +
@@ -499,18 +504,19 @@ export function possession(s, m) {
           ? ((s.coaches?.offense ?? 1) - 1) * accuracy.coach + (m.temporaryCoachBonus ?? 0)
           : -((s.coaches?.defense ?? 1) - 1) * accuracy.coach;
       const familiarity = (k === 0 ? (s.familiarity ?? 0) : 0) * accuracy.familiarity;
+      if(!fouled || shooting)fit=shotFit(atk,def,tactics.offense,defense,p,guard,three,rim);
       const chance = clamp(
         rules.shots[shotType] -
           (three ? accuracy.contestThree : rim ? accuracy.contestRim : accuracy.contestMid) +
           (offSkill - 65) * accuracy.shooter -
           (stop - 65) * accuracy.defender +
-          interaction + (matchBalance.matchups[tactics.offense]?.[defense] ?? 0) +
+          (fit?.delta??0) + interaction + (matchBalance.matchups[tactics.offense]?.[defense] ?? 0) +
           isolation +
           (movement ? (passing - 65) * accuracy.movement : 0) +
           passive +
           assistBonus +
           coaching +
-          familiarity +
+          familiarity + styleShot + (three?style?.three??0:rim?style?.rim??0:0) +
           (clutch && p.traits?.includes('clutch') ? traits.clutch : 0),
         accuracy.min,
         accuracy.max,
@@ -540,7 +546,7 @@ export function possession(s, m) {
         if (
           random(s) <
           (tactics.offense === 'Isolation' ? assists.isolation : assists.base) +
-            (passing - 65) * assists.skill +
+            (passing - 65) * assists.skill + (style?.assist??0) +
             tendency(p, 'passing') * assists.preference
         ) {
           assistId = choose(
@@ -587,7 +593,7 @@ export function possession(s, m) {
         const offensive =
           random(s) <
           clamp(
-            boards.offensive +
+            boards.offensive + (style?.board??0) +
               (tendency(atk.at(-1), 'reboundingAggression') -
                 tendency(def.at(-1), 'reboundingAggression')) *
                 boards.aggression +
@@ -631,7 +637,9 @@ export function possession(s, m) {
     quarter: m.quarter,
     clock: m.clock,
     court: { active: m.active, offense: tactics.offense, defense, freeThrows, andOne, elapsed, shotClock: m.shotClock,
-      ...(call ? {playCall:call} : {}), ...(instruction ? {instruction} : {}),
+      ...(fit ? {fit:fit.key} : {}),
+      ...(call ? {playCall:call} : {}),
+      ...(benchOffense ? {benchOffense} : {}), ...(instruction ? {instruction} : {}),
       ...(tactics!==calledTactics ? {prepFocus:tactics.focusId} : {}),
       ...(d===1 && s.aiTactics.closeOut && defense==='3-2 Zone'?{closeOut:true}:{}) },
     side: k,
