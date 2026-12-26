@@ -137,6 +137,11 @@ export function coachPlan(state, roster, match) {
       attacks.push(['Isolation',get(best,'ballHandling')+4]);
     }
   }
+  const system=state.mode==='career' && state.aiAccounts?.[state.opponent]?.system;
+  if(system){
+    const preferred=attacks.find(([key])=>key===system);
+    if(preferred)preferred[1]+=match?2:6;
+  }
   const offense = attacks.sort((a, b) => b[1] - a[1])[0][0];
   if (read < awareness * scoutingDepth(state)) return scoutingPlan(state,players,offense,star,match);
   const counters = {

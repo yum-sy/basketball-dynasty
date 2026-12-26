@@ -1,3 +1,4 @@
+import {freshDuo} from './run-rules.js';
 import {identities} from './identity.js';
 import {assemble} from './league.js';
 import {coachPlan,readCounter} from './ai.js';
@@ -39,4 +40,4 @@ export function franchiseSeries(s){
   const wins=games.filter(g=>g.won).length;
   return {wins,losses:games.length-wins,last:games.at(-1)};
 }
-export const scoutCost=s=>franchiseSeries(s)?.last.won===false?1:2;
+export const scoutCost=s=>freshDuo(s)||franchiseSeries(s)?.last.won===false?1:2;

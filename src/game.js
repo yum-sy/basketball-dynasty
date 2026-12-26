@@ -1,7 +1,7 @@
 import {draftOptions,scoutCost} from './run-plan.js';
 import {legacyMemory} from './legacy-memory.js';
 import {specializations} from './identity-play.js';
-import {gameGoal,entryFloor,spotlight,bonusPick,refreshCost} from './tower-goals.js';
+import {settleRunGoal,gameGoal,entryFloor,spotlight,bonusPick,refreshCost} from './tower-goals.js';
 import {matchMemory,signatureGame} from './game-memories.js';
 import {rotationStrategies,applyRotationStrategy} from './rotation-strategy.js';
 import {recordHalfGame,allStarBreakReport,halfSeasonTarget} from "./all-star-break.js";
@@ -85,7 +85,7 @@ function initializeGame(mode,team,seed,difficulty,serial,carry,previous){
     buildings:{stadium:1,training:1,medical:1},coaches:{head:1,offense:1,defense:1},fans:35,crisisDay:null,positiveDays:0,day:0});
   else s.roster=openingLegendRoster(s,carry,previous);
   if(mode==='legendary'){
-    s.goalSeed=s.rng;
+    s.goalSeed=s.rng;s.runRulesVersion=1;
     for(const p of s.roster)p.runBase=p.ovr;
   }
   seedLeague(s);setOpponent(s);return s;
@@ -197,8 +197,7 @@ function settle(s){
       s.reward=matchReward(s,won,opponent);
       s.reward.goal=goal;
       delete s.spotlightGame;
-      goal.earned=goal.hit && (s.stamps??0)<6;
-      if(goal.earned)s.stamps=(s.stamps??0)+1;
+      settleRunGoal(s,goal,won);
     }
   }else if(s.phase==='playoffs'){
     setOpponent(s); // Refresh the venue for matches resumed from older saves.

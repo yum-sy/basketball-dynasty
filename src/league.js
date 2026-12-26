@@ -1,3 +1,5 @@
+import {rivalTeam} from './run-rules.js';
+import {buildRotation} from './club-market.js';
 import {legendaryPool,legendarySeasons} from './legend-rosters.js';
 import {economy} from '../data/economy.js';
 import {availabilityCost,settleOpponent} from './opponent-load.js';
@@ -87,6 +89,11 @@ export function openingLegendRoster(s,carry,previous=[]){
 }
 // Historical signings use this career profile's cards, contracts and cash limits.
 export function recruitFranchiseAlumnus(s,team,roster,budget,year=s.season){
+  const account=s.aiAccounts?.[team];
+  if(s.mode==='career' && year>2020 && account && roster.length===12){
+    buildRotation(account,roster,poolFor(team),(card,years)=>snapshot(card,s,years));
+    return;
+  }
   if(s.difficulty!=='Legendary')return;
   const payroll=roster.reduce((sum,p)=>sum+p.salary,0);
   const alumni=poolFor(team).filter(p=>p.year!==year).sort((a,b)=>b.ovr-a.ovr);
@@ -260,6 +267,13 @@ function alternateFixture(s,pool,current){
   const recent=new Set(s.history.slice(-4).map(g=>g.opponent));
   const others=pool.filter(row=>row.team!==current.team&&!recent.has(row.team));
   if(!others.length)return;
+  // Let the coach take a shot at last run's nemesis, only inside the same
+  // historical win-rate and rotation bands as a regular alternate.
+  const rival=rivalTeam(s);
+  if(rival && s.games>=41){
+    const rematch=others.find(row=>row.team===rival);
+    if(rematch)return {team:rematch.team,year:rematch.year};
+  }
   // Favor a different risk profile without leaving the season's difficulty band.
   const ordered=others.sort((a,b)=>rotationStrength(b)-rotationStrength(a));
   const strong=rotationStrength(current)<=rotationStrength(ordered[Math.floor(ordered.length/2)]);

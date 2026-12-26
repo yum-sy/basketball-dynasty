@@ -25,7 +25,7 @@ export function legacyMemory(s){
     team:m.opponent,year:s.history.at(-1)?.opponentYear??s.opponentYear,
     score:[...m.score],contrast:contrast(m,s.reason==='clear')
   };
-  if(s.identity)lastDuel.identity={id:s.identity.id,level:s.identity.level};
+  if(s.identity)lastDuel.identity={id:s.identity.id,level:s.identity.level,...(s.identity.branch?{branch:s.identity.branch}:{})};
   return {lastDuel};
 }
 

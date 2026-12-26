@@ -1,3 +1,4 @@
+import {runRule,isRevenge,recordDuo} from './run-rules.js';
 export const entryBands=[[1,4],[5,3],[10,2],[30,1]];
 export const entryFloor=rank=>entryBands.find(([limit])=>rank<=limit)[1];
 
@@ -14,6 +15,36 @@ const goals=[
  ['tov',1,'실책 우위','Fewer TOs','gap','수비 압박','Pressure'],
  ['two',56,'2점 성공률','2PT','rate','골밑 공략','Attack inside']
 ];
+
+const tuned={bench:35,threeMade:34,ace:21};
+export const runGoals=(s,t)=>runRule(s)?.keys.map(key=>{
+  const [, ,ko,en]=goals.find(row=>row[0]===key);
+  return t(ko,en);
+}).join(' · ');
+
+function challenge(s,definition){
+  const [key,target,ko,en,unit,hintKo,hintEn]=definition;
+  const rule=runRule(s);
+  const goal={key,target,ko,en,unit,hintKo,hintEn};
+  return rule?{...goal,target:tuned[key]??target,stamps:rule.keys.includes(key)?2:1}:goal;
+}
+
+export function settleRunGoal(s,goal,won){
+  const stamps=s.stamps??0;
+  const reward=goal.hit?(goal.stamps??1):0;
+  const revenge=won && isRevenge(s) && s.lastMatch?.forfeitSide==null;
+  if(revenge){
+    goal.revenge=true;
+    s.rivalBeaten=s.opponent;
+  }
+  const gain=Math.min(reward+(revenge?1:0),Math.max(0,6-stamps));
+  goal.earned=gain>0;
+  if(gain)s.stamps=stamps+gain;
+  if(runRule(s)){
+    goal.gain=gain;
+    recordDuo(s);
+  }
+}
 
 function measure(key,m){
  const [ours,theirs]=m.box.map(side=>Object.values(side));
@@ -51,8 +82,8 @@ export function gameGoal(s,m){
    if(deck[0]===previous)[deck[0],deck[1]]=[deck[1],deck[0]];
    previous=deck.at(-1);
    if(round<Math.floor(index/size))continue;
-   const [key,target,ko,en,unit,hintKo,hintEn]=deck[index%size];
-   const goal={key,target,ko,en,unit,hintKo,hintEn};
+   const goal=challenge(s,deck[index%size]);
+   const {key,target}=goal;
    if(!m)return goal;
    const value=measure(key,m);
    return {...goal,value,hit:value>=target && m.forfeitSide!==0};
@@ -81,6 +112,5 @@ export function spotlight(s){
  if(n-first!==block*span+slot)return null;
  const path=pathGoals[s.identity.branch];
  const key=(path && block%2===0)?path:keys[(block+stage+seed)%keys.length];
- const [,target,ko,en,unit,hintKo,hintEn]=goals.find(row=>row[0]===key);
- return {key,target,ko,en,unit,hintKo,hintEn,spotlight:true};
+ return {...challenge(s,goals.find(row=>row[0]===key)),spotlight:true};
 }

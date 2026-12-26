@@ -27,3 +27,32 @@ export function hallProgress(s){
     return {...best,games:r.games,p,ratio:Math.min(1,r.games/160,best.count/best.limit)};
   }).sort((a,b)=>b.ratio-a.ratio).slice(0,3);
 }
+
+// Position is a small prior. A passing center or a shooting big can play
+// differently from a rim runner without an exception keyed to their name.
+const styles=[
+  ['creator','ballHandling','passing','PG'],
+  ['shooter','threePoint','offBallMovement','SG'],
+  ['slasher','driving','speed','SF'],
+  ['power','strength','vertical','PF'],
+  ['pivot','postScoring','insideScoring','C']
+];
+export function playerStyle(p){
+  if(!p?.attributes)return '';
+  let best=-Infinity,style='';
+  for(const [key,a,b,pos] of styles){
+    const score=(p.attributes[a]??65)*.6+(p.attributes[b]??65)*.4+(p.pos===pos?7:0);
+    if(score>best){best=score;style=key;}
+  }
+  return style;
+}
+export function finishingMove(p,shot,style=playerStyle(p)){
+  if(!style)return '';
+  const special=signature(p,shot);
+  if(shot==='dunk')return style==='power'||style==='pivot'?'hammer':'wind';
+  if(shot==='post')return style==='pivot'?'hook':style==='power'?'hammerUp':special||'fade';
+  if(shot==='layup'||shot==='inside')return style==='pivot'||style==='power'?'hammerUp':style==='creator'?'floater':special||'scoop';
+  if(shot==='threePoint')return style==='shooter'?'snap':style==='creator'?'pull':special||'set';
+  if(shot==='midrange')return style==='creator'?'pull':style==='pivot'?'hook':special||'set';
+  return '';
+}

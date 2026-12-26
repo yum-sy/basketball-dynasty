@@ -514,3 +514,10 @@
 .compareMeter{display:flex;align-items:center;gap:3px;font-variant-numeric:tabular-nums}
 .compareMeter i{display:block;height:5px;background:#256655;max-width:calc(100% - 2ch)}
 .compareMeter b{font-size:11px}
+@media(max-width:400px){
+ .scoutDecision .recruitBudget{gap:2px;padding:3px;grid-template-columns:1fr 1fr}
+ .scoutDecision .recruitBudget small{display:block;font-size:10px}
+ .scoutDecision .recruitBudget strong{font-size:14px}
+ .scoutDecision .budgetGame .budgetInfo{padding:0 2px;font-size:10px}
+ .recruitDesk .scoutPaper:has(.officeComparison) .scoutStats{flex:1 1 auto}
+}

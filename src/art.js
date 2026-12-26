@@ -1,4 +1,3 @@
-import {signature} from './showcase.js';
 import { courtFrame, reducedCourtProgress, shotArrivalPhase } from "./choreography.js";
 // Original pixel artwork. All geometry is drawn on a fixed-resolution grid.
 const skins = [
@@ -128,6 +127,7 @@ export function sprite(
   year = 2020,
   move = "",
   release = 0,
+  body = {},
 ) {
   const a = appearance(seed),
     skin = a.skin,
@@ -139,17 +139,47 @@ export function sprite(
     facing * scale * (0.9 + a.build * 0.04),
     scale * (0.91 + a.height * 0.03) * (motion === "defend" ? 0.94 : 1),
   );
-  if(move==="fade")c.transform(1,0,.20*release,1,0,0);
-  if(move==="hammer")c.transform(1,0,-.12*release,1,0,0);
+  if(motion==="post"||motion==="boxOut")c.transform?.(1,0,.19,.89,0,0);
+  if(motion==="sprint")c.transform?.(1,0,-.15,1,0,0);
+  const big=body.gait==="pivot"||body.gait==="power";
+  const handling=motion==="handle";
+  const low=handling && body.gait==="creator";
+  if(big)c.scale(1.1,1);
+  if(body.gather && body.move==="pull")c.transform?.(1,0,.26*body.gather,1,0,0);
+  if(handling||motion==="press"||body.gather){
+    const lean=low?.17:body.gait==="slasher"?.23:.07;
+    c.transform?.(1,0,-lean,1-(body.gather?.18*body.gather:low?.21:big?.08:.12),0,0);
+  }
+  if(move==="fade"||move==="pull")c.transform?.(1,0,(move==="fade"?.32:.17)*release,1,0,0);
+  if(move==="scoop"||move==="wind")c.transform?.(1,0,-.22*release,1,0,0);
+  if(move==="hammer")c.transform?.(1,0,-.12*release,1,0,0);
   const wide = a.build % 3,
     high = a.height % 2,
     step = pose % 2;
   box(c, -5, -3, 11, 3, "#936849");
+  const stride=motion==="sprint"?(pose%3-1)*(big?4:6):
+    motion==="press"||low?5:handling&&big?3:body.gather?(move==="snap"?-2:move==="pull"?6:3):
+    ["boxOut","screen","post"].includes(motion)?3:0;
+  if(release>.2 && ['hook','scoop','floater','fade','wind','pull'].includes(move)){
+    const knee=move==="fade"?10:7;
+    line(c,-2,-9,-6,-2,skin,3);
+    line(c,2,-9,knee,-12,skin,3);
+    line(c,knee,-12,knee+1,-6,skin,3);
+    box(c,knee,-6,5,2,dark);
+    box(c,-7,-2,5,2,dark);
+  }else if(stride){
+    for(const d of [-1,1]){
+      const foot=d*(3+stride),ankle=-2-(motion==="sprint"&&d*stride<0?3:0);
+      line(c,d*3,-9,foot,ankle,skin,3);
+      box(c,foot-1,ankle,5,2,gearColors[a.shoe%5]);
+    }
+  }else{
   box(c, -4, -9, 3, 8 - step, skin);
   box(c, 2, -9, 3, 7 + step, skin);
   if (a.leg > 2) box(c, -4, -8, 3, 2 + (a.leg % 3), gearColors[a.leg % 5]);
   box(c, -5, -2 - step, 4, 2, gearColors[a.shoe % 5]);
   box(c, 2, -3 + step, 4 + (a.shoe % 2), 2, gearColors[a.shoe % 5]);
+  }
   box(c, -4, -12, 9, 5, dark);
   box(c, -4, -8, 3, 1, "#f1dfb0");
   box(c, 2, -8, 3, 1, "#f1dfb0");
@@ -168,13 +198,27 @@ export function sprite(
     box(c,-4,-10,1,4,"#ffda87");box(c,4,-10,1,4,"#ffda87");
   }else box(c,-3,-11,6+wide,1,"#fff0c6");
   box(c, -3, -20 - high, 6, 2, skin);
-  if(move && release>.12){
+  if(body.gather>.12 && (move==="snap"||move==="pull")){
+    const snap=move==="snap";
+    line(c,-4,-18,snap?-5:-10,snap?-25:-14,skin,2);
+    line(c,4,-18,snap?7:11,snap?-24:-13,skin,3);
+  }else if(handling){
+    const d=body.hand<0?-1:1;
+    line(c,4*d,-17,9*d,-11,skin,3);
+    line(c,9*d,-11,10*d,-7,skin,2);
+    line(c,-4*d,-17,-10*d,big?-17:-12,skin,2);
+  }else if(motion==="press"||motion==="anchor"){
+    for(const d of [-1,1]){
+      line(c,4*d,-17,9*d,-19,skin,3);
+      line(c,9*d,-19,motion==="anchor"?9*d:14*d,motion==="anchor"?-29:-15,skin,2);
+    }
+  }else if(move && release>.12){
     const hand={
-      hook:[9,-23,5,-31],snap:[6,-24,8,-31],fade:[7,-23,10,-29],
+      hook:[11,-22,7,-33],wind:[12,-21,13,-32],hammerUp:[7,-22,8,-28],floater:[8,-21,11,-32],pull:[7,-24,11,-31],set:[6,-21,8,-27],snap:[6,-24,8,-31],fade:[7,-23,10,-29],
       hammer:[8,-22,10,-32],scoop:[9,-16,13,-21]
     }[move];
     const [ex,ey,wx,wy]=hand;
-    line(c,-4,-18,-9,move==="hammer"?-25:-14,skin,2);
+    line(c,-4,-18,-9,["hammer","hammerUp","set"].includes(move)?-25:-14,skin,2);
     line(c,4,-18,ex,ey,skin,2);
     line(c,ex,ey,wx,wy,skin,2);
     if(move==="snap")line(c,wx,wy,wx+4,wy+3,skin,2);
@@ -185,6 +229,20 @@ export function sprite(
     line(c, -7, -21 - high, -6, -25 - high, skin, 2);
     line(c, 4 + wide, -18 - high, 7, -23 - high, skin, 2);
     line(c, 7, -23 - high, motion === "dunk" ? 10 : 7, -28 - high, skin, 2);
+  } else if (motion==="contest") {
+    line(c,-4,-17,-10,-14,skin,3);
+    line(c,4,-18,8,-23,skin,3);
+    line(c,8,-23,10,-31,skin,3);
+    box(c,8,-32,4,3,skin);
+  } else if (motion==="boxOut") {
+    for(const d of [-1,1]){
+      line(c,d*4,-17,d*10,-15,skin,3);
+      line(c,d*10,-15,d*12,-12,skin,2);
+    }
+  } else if (motion==="post"){
+    line(c,-4,-17,-9,-15,skin,3);
+    line(c,-9,-15,-8,-19,skin,2);
+    line(c,4,-17,8,-12+step*2,skin,3);
   } else if (motion === "screen") {
     line(c,-5,-18,-5,-13,skin,2);
     line(c,5,-18,5,-13,skin,2);
@@ -540,13 +598,16 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
   c.imageSmoothingEnabled = false;
   const event = match?.last;
   const reduced = options.reducedMotion ?? globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  const zoom=broadcastZoom+(options.replay && !reduced ? .16*smooth((progress-.36)/.42) : 0);
+  // Use a steady wider lens on a narrow phone. Preserve the player's
+  // apparent height even when the sideline and the elbow are far apart.
+  const lens=live?Math.min(broadcastZoom,Math.max(1,width/292)):broadcastZoom;
+  const zoom=lens+(options.replay && !reduced ? .16*smooth((progress-.36)/.42) : 0);
   const shotWidth=width/zoom,shotHeight=viewHeight/zoom;
   const previous = match?.events?.at(-2);
   // A few still poses keep the ball and the clock in sync with reduced motion.
   const pose = reduced ? reducedCourtProgress(event,progress) : progress;
   const frame = event ? courtFrame(event, pose,
-    previous?.quarter === event.quarter ? previous : undefined) : demoFrame;
+    previous?.quarter === event.quarter ? previous : undefined,match?.sides) : demoFrame;
   const side = event?.side === 1 ? 1 : 0;
   const switchedEnds = (event?.quarter ?? match?.quarter) >= 3;
   if(options.sideline?.kind==="timeout"){
@@ -583,6 +644,14 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
   camera.time = time;
   // Let the camera lag behind play without losing the ball during a fast outlet.
   camera.x = Math.max(ballPoint[0]-shotWidth+20, Math.min(ballPoint[0]-20,camera.x));
+  // Keep the rim inside the frame once both it and the ball fit. On a
+  // long outlet the handler takes priority until the frontcourt is reached.
+  if(live && event && distance<=shotWidth-40){
+    const low=Math.max(rimX,ballPoint[0])+20-shotWidth;
+    const high=Math.min(rimX,ballPoint[0])-20;
+    camera.x=Math.max(low,Math.min(high,camera.x));
+  }
+  camera.x=Math.max(0,Math.min(arenaWidth-shotWidth,camera.x));
   const offset = Math.round(camera.x);
   const ballHeight = ballPoint[1]-frame.ball.z*200;
   const top = Math.round(Math.max(0,Math.min(viewHeight-shotHeight,ballHeight-14,52)));
@@ -629,7 +698,10 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
       camera.routeEvent=event;camera.route=[];camera.routePhase=0;
     }
     if(progress-camera.routePhase>.013){
-      const paths=frame.players.filter(p=>p.side===side && (p.role==="shooter" || p.role==="passer"));
+      const guarding=side===1 && (event.court?.instruction||event.court?.playCall);
+      const paths=frame.players.filter(p=>guarding?
+        p.side===0 && (p.role==="defender"||p.pose==="anchor"||p.pose==="press"):
+        p.side===side && (p.role==="shooter" || p.role==="passer" || p.pose==="screen"));
       camera.route.push({progress,paths});
       camera.routePhase=progress;
     }
@@ -643,18 +715,21 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
         if(Math.hypot(a[0]-b[0],a[1]-b[1])>40)continue;
         c.globalAlpha=.85*(i/camera.route.length);
         line(c,...a,...b,"#243c42",3);
-        line(c,...a,...b,p.role==="passer"?"#91fff4":"#ffec86",1);
+        line(c,...a,...b,p.side!==side||p.role==="passer"?"#91fff4":"#ffec86",1);
       }
     }
     c.globalAlpha=1;
-  }
-  const items = frame.players.map(p=>({depth:p.y,p}));
+  }else camera.routeEvent=null;
+  const carrier=p=>frame.holder?.id===p.id && frame.holder.side===p.side;
+  const items = frame.players.map(p=>({depth:p.y+(carrier(p)||p.release>.1?.13:0),p}));
   for(const right of [false,true]) items.push({depth:.5,right});
   items.sort((a,b)=>a.depth-b.depth);
   for (const item of items) {
     if (!item.p) { basket(c,item.right,item.right===((side===0)!==switchedEnds)?pull:0,event?.clock===0 && progress>=1); continue; }
-    const p=item.p,[x,y]=project(worldX(p.x),p.y),size=1.17*(.84 + p.y*.27);
+    const p=item.p,[x,y]=project(worldX(p.x),p.y);
     const athlete=match?.sides?.[p.side]?.find(v=>v.id===p.id);
+    const stature=Math.max(.94,Math.min(1.09,1+((athlete?.height||198)-198)*.0038));
+    const size=1.17*(.84+p.y*.27)*stature*Math.sqrt(broadcastZoom/lens);
     const seed=athlete?.identityId ?? p.id;
     const action=p.role==="shooter" && ["shot","freeThrow"].includes(frame.phase);
     const motion=action ? event?.shotType==="dunk" ? "dunk" : "shoot" :
@@ -662,24 +737,28 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
       p.role==="rebounder" && frame.phase==="rebound" ? "rebound" :
       p.pose ?? (p.side!==side ? "defend" : "idle");
     ellipse(c,x+2,y,7,2,"#ac845f");
-    if (frame.holder?.id===p.id && frame.holder.side===p.side) {
-      ellipse(c,x,y+1,8,2,"#ffe3a2",true);
+    if (carrier(p)) {
+      ellipse(c,x,y+1,10,3,"#443128",true);
+      ellipse(c,x,y+1,9,3,"#ffdf6d",true);
+    } else if(p.pose==="contest" || p.pose==="boxOut"){
+      line(c,x-7,y+2,x+7,y+2,"#204156",3);
+      line(c,x-6,y+2,x+6,y+2,"#b2fff2",1);
     } else if(p.pose==="screen"){
       line(c,x-8,y+1,x-5,y+3,"#28443e",4);
       line(c,x+5,y+3,x+8,y+1,"#28443e",4);
       line(c,x-8,y+1,x-5,y+3,"#d4eddf",2);
       line(c,x+5,y+3,x+8,y+1,"#d4eddf",2);
     }
-    const lift=reduced ? 0 : p.lift || (action && frame.phase==="shot" ? Math.sin(progress*Math.PI)*5 : 0);
-    const move=action && frame.phase==="shot"?signature(athlete,event.shotType):"";
-    const release=move?(reduced?1:Math.sin(Math.PI*unit((progress-.68)/.32))):0;
+    const lift=reduced?0:p.lift??0;
+    const move=p.move;
+    const tempo={creator:27,shooter:23,slasher:25,power:18,pivot:15}[p.gait]??21;
     sprite(c,x,y-lift,seed,colors[p.side],
-      !reduced && event && motion!=="screen" ? Math.floor(progress*(motion==="sprint"?21:8))%3 : 0,size,motion,(p.side===0?1:-1)*(switchedEnds?-1:1),athlete?.year,move,release);
+      !reduced && event && motion!=="screen" ? Math.floor(progress*(motion==="sprint"?tempo:8))%3 : 0,size,motion,(p.side===0?1:-1)*(switchedEnds?-1:1),athlete?.year,move,p.release,p);
   }
   const owner=frame.holder && frame.players.find(p=>p.id===frame.holder.id && p.side===frame.holder.side);
   if(owner){
     const [x,feet]=project(worldX(owner.x),owner.y);
-    const y=feet-34*1.17*(.84+owner.y*.27);
+    const y=feet-36*1.17*(.84+owner.y*.27)*Math.sqrt(broadcastZoom/lens);
     poly(c,[[x-4,y-4],[x+4,y-4],[x,y+2]],"#413125");
     poly(c,[[x-2,y-3],[x+2,y-3],[x,y]],"#ffe77d");
   }
@@ -696,6 +775,18 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
     }
     camera.flight={event,phase:frame.phase,progress,time,x:bx,y:by};
   }else camera.flight=null;
+  // Rim pulse starts at the recorded make, including the correct and-one
+  // subphase. Keep the ball and the net visible through the center.
+  if(reaction?.big && pull>0 && frame.impact!=="dunk"){
+    const rimY=project(worldX(side?.047:.953),.5)[1]-32;
+    for(const d of [-1,1]){
+      for(const dy of [-1,0,1]){
+        const start=10+pull*4,end=start+3+5*pull;
+        line(c,rimX+d*start,rimY+dy*start*.72,rimX+d*end,rimY+dy*end*.72,"#49292a",4);
+        line(c,rimX+d*start,rimY+dy*start*.72,rimX+d*end,rimY+dy*end*.72,dy?"#ffd357":"#fffad0",2);
+      }
+    }
+  }
   if(frame.impact){
     const color=frame.impact==="block" || frame.impact==="steal" ? "#bafff8" : "#ffed9a";
     const reach=frame.impact==="dunk" ? 13 : 10;

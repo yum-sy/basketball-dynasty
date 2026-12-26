@@ -81,12 +81,12 @@ function play(team,seed,policy,annual){
         const ledger={...s,coins:0};grant(ledger);t.actualGrants+=ledger.coins;
       }
       if(s.games>15)t.nearSeasonEnd+=minted;
-      if(s.event)s=command(s,"event",{choice:"pass"});
+      if(s.event&&s.phase!=="ended")s=command(s,"event",{choice:"pass"});
     }
     t.closingTop5+=top5(s);t.closingCoins+=s.coins;t.remainingCoins.push(s.coins);t.closingCash+=s.money;
     t.closingPayroll+=sum(s.roster,p=>p.salary);if(s.money<0)t.negativeCash++;
     if(y+1<annual.length){
-      while(s.phase==="playoffs"){s=command(s,"skip");if(s.event)s=command(s,"event",{choice:"pass"});}
+      while(s.phase==="playoffs"){s=command(s,"skip");if(s.event&&s.phase!=="ended")s=command(s,"event",{choice:"pass"});}
       if(s.phase!=="offseason")break;
       s=command(s,"nextSeason");
       if(s.phase==="ended")break;

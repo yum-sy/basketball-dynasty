@@ -143,3 +143,15 @@ export function investmentPlan(s){
   return {key,after,projected,home,games:fixtures.length,injuries,prospects,returnThisYear,
     breakEven:Math.ceil(costs.stadium/economy.ticketFacility),maxed:!available.length};
 }
+
+// Project only commitments, not hypothetical renewals, future retirements or signings.
+// Repeater status depends on salary actually booked in the current regular season.
+export function futureCommitments(s,roster=s.roster){
+  const payroll=roster.reduce((n,p)=>n+p.salary,0);
+  const owed=roster.filter(p=>p.years>1||p.contractStartSeason===s.season+1);
+  const salary=owed.reduce((n,p)=>n+p.salary,0);
+  const booked=-(s.finance?.salary??0)+(s.phase==='regular'?(29-s.games)*payroll/29:0);
+  const taxStreak=booked>rules.cap?(s.taxStreak??0)+1:0;
+  const tax=currentTax({taxStreak},salary);
+  return {salary,tax,places:owed.length,cost:Math.max(salary,economy.minimumPayroll)+tax};
+}

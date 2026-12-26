@@ -1,3 +1,5 @@
+import {runRule,freshDuo,isRevenge,rivalTeam} from './run-rules.js';
+import {runGoals} from './tower-goals.js';
 import {draftOptions,scouting,franchiseSeries,scoutCost} from './run-plan.js';
 import {branchOf,specialty,branchEligible} from './identity-branches.js';
 import {identities,identityFit,pathPreview} from './identity.js';
@@ -14,8 +16,32 @@ export function runStrip(s,{rosterText:t,btn}){
   const title=draft.length?(current?t('강화 또는 전환','Evolve or switch'):t('팀 철학 선택','Choose identity')):
     current?localized(branch??current,t)+' '+(s.identity.level===2?'Ⅱ':'Ⅰ')+' · '+identityFit(s,current.id)+'%':s.phase==='tower'?t('팀 철학 미선택','No team identity'):t('5경기 후 팀 철학 선택','Identity after game 5');
   const scout=s.scoutedGame===s.history.length;
-  return '<section class="runStrip">'+btn('identityDesk',title+' ›',draft.length?'draftReady':'')+
-    btn('scoutDesk',scout?t('분석 보기','Report'):t('상대 분석 ◆','Scout ◆')+scoutCost(s),'','')+'</section>';
+  const rule=runRule(s),duo=freshDuo(s),revenge=isRevenge(s);
+  const label=revenge?t('설욕전','Revenge'):duo?t('듀오','Duo')+' '+duo.count:
+    s.phase==='tower'?t('듀오 ','Duos ')+(s.duos?.length??0):t('규칙 ◆2','Rule ◆2');
+  return '<section class="runStrip'+(rule?' withRule':'')+'">'+btn('identityDesk',title,draft.length?'draftReady':'')+
+    (rule?btn('runNotes',label,revenge||duo?'runNotice':'ruleIcon'):'')+
+    btn('scoutDesk',scout?t('분석 보기','Report'):t('분석 ◆','Scout ◆')+scoutCost(s),'','')+'</section>';
+}
+
+export function runNotes(s,{rosterText:t,h,localize,teamLabel}){
+  const rule=runRule(s);
+  if(!rule)return '';
+  const name=n=>h(localize(n));
+  const rival=rivalTeam(s)??s.rivalBeaten;
+  const last=s.seasons.at(-1)?.lastDuel;
+  const duo=freshDuo(s);
+  const pairs=[...(s.duos??[])].sort((a,b)=>Number(b.key===duo?.key)-Number(a.key===duo?.key)||b.record-a.record);
+  const route=rival&&(s.phase==='regular'||s.rivalBeaten)?'<section><b>'+t('설욕전 · ','Revenge · ')+name(teamLabel(rival))+
+    (last?.score?' '+last.score.join('–'):'')+'</b><p>'+(s.rivalBeaten?t('✓ 설욕 성공','✓ Avenged'):
+    t('지난 타워에서 진 구단입니다. 정규 시즌 첫 승리 시 ◆+1','They ended your last climb. Earn ◆+1 for your first regular-season win against them.'))+'</p></section>':'';
+  return '<div class="runNotes">'+(s.phase==='regular'?'<section><b>'+localized(rule,t)+' · '+t('이번 도전','This run')+
+    '</b><p>'+runGoals(s,t)+'</p><small>'+t('두 목표는 각각 ◆2 · 최대 보유 6','Each of these goals pays ◆2 · Hold up to 6')+'</small></section>':'')+
+    route+'<section><b>'+t('패스 듀오','Passing duos')+(duo?' · '+t('다음 분석 ◆1','Scout ◆1'):'')+'</b><p>'+
+    t('정규 시즌 한 경기에서 한 선수가 같은 동료에게 도움 3개 이상을 기록하면 다음 경기 상대 분석이 ◆1입니다. 최다 조합 한 쌍만 기록합니다.',
+      'Set up the same teammate for three baskets in a regular-season game to scout the next opponent for ◆1. Only the top pair is recorded.')+'</p>'+
+    pairs.map(d=>'<article><b>'+name(d.passer)+' → '+name(d.scorer)+'</b><small>'+
+      (d.key===duo?.key?t('지난 경기 도움 '+duo.count+' · ','Last game '+duo.count+' AST · '):'')+t('최다 '+d.record+' · '+d.games+'경기','Best '+d.record+' · '+d.games+' games')+'</small></article>').join('')+'</section></div>';
 }
 export function identityDesk(s,{rosterText:t,btn,h,localize},selected){
   const draft=draftOptions(s), current=byId(s.identity?.id);
@@ -62,7 +88,8 @@ export function routeDesk(s,{h,btn,teamLabel,seasonLabel,localize,rosterText:t})
     const fresh=pool.filter(x=>!owned.has(x.player.identityId));
     const best=(fresh.length?fresh:pool).sort((a,b)=>score(b.player)-score(a.player))[0];
     const p=best.player;
-    return '<article><small>'+h(seasonLabel(year))+'</small><b>'+h(localize(teamLabel(team)))+
+    const revenge=s.phase==='regular'&&team===rivalTeam(s);
+    return '<article><small>'+(revenge?t('설욕 ◆1 · ','Revenge ◆1 · '):'')+h(seasonLabel(year))+'</small><b>'+h(localize(teamLabel(team)))+
       '</b><span>'+t('주력 8인 ','Top eight ')+rotationStrength({team,year}).toFixed(1)+'</span><strong>'+
       h(localize(p.name))+'</strong><span>'+h(p.pos)+' · '+t('종합 ','OVR ')+p.ovr+'</span><small>'+
       (style?localized(style,t)+' '+Math.round(score(p))+' · ':'')+(best.probability*100).toFixed(1)+'%</small>'+
@@ -74,6 +101,7 @@ export function routeDesk(s,{h,btn,teamLabel,seasonLabel,localize,rosterText:t})
 }
 export function seasonRace(s,t){
   const order=ranking(s),rank=order.indexOf(s.team)+1;
+  if(isRevenge(s))return t('지난 타워 설욕전 · 승리 시 ◆+1','Last tower rival · Win for ◆+1');
   if(s.games<5)return t('개막 · 첫 5경기로 팀 파악','Opening stretch · learn your roster');
   const series=franchiseSeries(s);
   if(series){
@@ -107,7 +135,9 @@ export function seasonRace(s,t){
 // Actual box scores, not estimates of points caused by a modifier.
 export function identityLine(s,t){
   const style=byId(s.identity?.id),m=s.lastMatch;
-  if(!style || !m?.box?.[0] || !m.starters?.[0])return '';
+  const duo=freshDuo(s);
+  const notice=duo?t('듀오 '+duo.count+'도움','Duo '+duo.count+' AST'):'';
+  if(!style || !m?.box?.[0] || !m.starters?.[0])return notice;
   const rows=Object.values(m.box[0]);
   const sum=(key,list=rows)=>list.reduce((v,p)=>v+p[key],0);
   const metric={
@@ -128,7 +158,7 @@ export function identityLine(s,t){
     hub:()=>t('최다 도움 ','Top AST ')+Math.max(...rows.map(r=>r.ast)),
     gun:()=>t('벤치 3점 ','Bench 3PM ')+sum('threeMade',rows.filter(r=>!m.starters[0].includes(r.id)))
   };
-  return localized(path??style,t)+' · '+(pathMetric[path?.key]??metric[style.id])();
+  return (notice?notice+' · ':'')+localized(path??style,t)+' · '+(pathMetric[path?.key]??metric[style.id])();
 }
 export function styleScout(s,card,t){
   const style=byId(s.identity?.id);

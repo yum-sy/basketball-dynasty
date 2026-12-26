@@ -9,10 +9,11 @@ export function challengeLine(s,{rosterText:t,btn,link}){
   if(s.mode!=='legendary'||s.phase!=='regular')return '';
   const g=gameGoal(s), count=s.stamps??0;
   const hint=t(g.hintKo,g.hintEn)+' ›';
+  const gain=Math.min(g.stamps??1,6-count);
   const prep=spotlight(s)?btn('spotlight',g.spotlight?t('도전 중 ↺','Active ↺'):t('★ 도전','★ Challenge'),'compact spotlightBtn'):['bench','oreb','reb'].includes(g.key)?btn('rotationPlan',hint,'compact'):link('tactics',hint);
   const message=g.spotlight?t('후보 추가 또는 보상 교체','Extra pick or reroll'):count>=6?t('가챠 후보 추가 ◆4','Extra candidate ◆4'):t('보상 교체 ◆3 · 타워 이월','Reroll ◆3 · Carries to tower');
   return `<div class="towerGoal gameObjective"><section>
-    <b>${g.spotlight?t('승리 + ','Win + '):t('목표 · ','Goal · ')}${t(g.ko,g.en)} ${number(g,g.target)}${count<6?' ◆+1':''}</b>
+    <b>${g.spotlight?t('승리 + ','Win + '):t('목표 · ','Goal · ')}${t(g.ko,g.en)} ${number(g,g.target)}${gain>0?' ◆+'+gain:''}</b>
     <small>${message} · ${count}/6</small>
   </section>${prep}</div>`;
 }
@@ -25,7 +26,7 @@ export function liveGoal(s,m,{rosterText:t}){
 
 export function rewardGoal(s,r,{rosterText:t,btn}){
   const g=r.goal;
-  const status=g?(g.spotlight?(g.hit?'★ ✓ ':'★ × '):g.hit?'✓ ':'')+tally(g,t)+(g.earned?' ◆+1':''):
+  const status=g?(g.spotlight?(g.hit?'★ ✓ ':'★ × '):g.hit?'✓ ':'')+tally(g,t)+(g.revenge?' ⚑':'')+(g.earned?' ◆+'+(g.gain??1):''):
     r.tower?t('타워 '+(r.floor??s.floor)+'층','Tower '+(r.floor??s.floor)+'F'):'';
   const count=s.stamps??0;
   const action=count>=refreshCost(r) && r.canRefresh && !r.refreshed?
