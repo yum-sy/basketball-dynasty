@@ -160,7 +160,7 @@ function offensePoint(play,i,shooter,shot,free,t,handler,screener) {
 // The recorded defender must still be the one contesting the shot. Assign
 // the two defenders backwards from that outcome, then let them exchange
 // marks at contact. Keep other defenders on their own matchups.
-function coverage({scheme,attack,defense,handler,screener,guard,shooter,t,cover,pick,closeOut}){
+function coverage({scheme,attack,defense,handler,screener,guard,shooter,t,cover,pick,closeOut,action}){
   const helper=(guard+1)%defense.length;
   const ball=attack[handler],target=attack[shooter];
   const handoff=interval(t,pick?.51:.36,pick?.65:.54);
@@ -177,22 +177,37 @@ function coverage({scheme,attack,defense,handler,screener,guard,shooter,t,cover,
     // Two high guards and three low anchors, or a three-man fan in front
     // of two rim protectors. Shift as a unit before the receiver catches.
     const front=scheme==='3-2 Zone'?3:2;
-    const shift=(tracking[1]-.5)*.27;
+    const shift=(tracking[1]-.5)*.42;
+    // The front line sinks with penetration. Keep the far wing a beat
+    // behind a kick-out so the weak-side opening survives the pass.
+    const sink=interval(ball[0],.72,.89)*(1-interval(t,.42,.62));
     for(let i=0;i<defense.length;i++){
       if(closeOut&&i<front)continue;
       const zone=zones[scheme][i];
       const upper=i<front;
-      point(i,near(zone,upper?-.025:0,shift*(upper?1:.48)),window);
+      const strong=zone[1]<.5 ? -1 : 1;
+      const slide=upper?shift:shift*.6;
+      const lane=zone[1]===.5?0:strong*sink;
+      point(i,near(zone,upper?-.033+.079*sink:-.014*sink,slide-lane*(upper?.085:.13)),window);
       if(t>=.28 && t<.535)cover[i]=upper?'press':'anchor';
     }
     return guard;
   }
   if(!pick){
     if(exchange){
-      const partner=handler===shooter?(handler+1)%attack.length:shooter;
-      const cross=interval(t,.30,.49);
-      point(on,near(blend(attack[partner],ball,cross),.042,.04),window);
-      point(big,near(blend(ball,attack[partner],cross),.036,-.07),window);
+      // A solo drive has no pass to follow. The low defender steps up
+      // to pick up the ball while the beaten guard peels back to the elbow.
+      const receiving=handler!==shooter;
+      const lane=ball[1]<.5?1:-1;
+      const partner=receiving?target:near(ball,.128,lane*.23);
+      const cross=interval(t,.292,.484);
+      const step=blend(near(partner,.044,lane*.052),near(ball,.041,-lane*.045),cross);
+      const peel=blend(near(ball,.036,lane*.053),near(partner,.024,-lane*.033),cross);
+      // Bow around opposite shoulders instead of sliding through each other.
+      const arc=4*cross*(1-cross);
+      point(on,near(step,.039*arc,0),window);
+      point(big,near(peel,-.036*arc,0),window);
+      if(window>.43){cover[on]=cross>.5?'press':'anchor';cover[big]=cross>.5?'anchor':'press';}
       return on;
     }
     if(press||double){
@@ -206,34 +221,41 @@ function coverage({scheme,attack,defense,handler,screener,guard,shooter,t,cover,
       return double?big:on;
     }
     if(drop){
-      point(big,[.896,.5],window);
+      point(big,blend([.803,.57],[.907,.49],interval(t,.255,.471)),window);
       if(window>.51)cover[big]='anchor';
     }
     return drop?big:-1;
   }
-  const turn=interval(t,.39,.518);
+  const turn=interval(t,.345,.506);
   const picked=[.739,.451];
   const trail=near(ball,.043,-.047);
-  const recover=near(attack[screener],.043,.101);
+  const recover=near(attack[screener],.041,.123);
+  const follow=interval(t,.16,.32)*(1-interval(t,.56,.672));
   if(double){
     point(on,near(ball,.039,-.06),window);
     point(big,near(ball,-.037,.092),window);
     if(window>.51)cover[on]=cover[big]='press';
   }else if(exchange){
-    point(big,blend(picked,recover,turn),window);
-    point(on,blend([.814,.54],trail,turn),window);
-    if(turn>.3&&window>.45)cover[on]='press';
+    // Track the original ball defender into contact, then trail the roll.
+    // The high big takes a longer path above the pick to seal the drive.
+    const approach=blend(near(ball,.042,-.066),picked,interval(t,.272,.375));
+    const show=blend([.804,.576],trail,turn);
+    point(big,blend(approach,recover,turn),follow);
+    point(on,near(show,.04*4*turn*(1-turn),0),follow);
+    if(follow>.45){cover[on]=turn>.4?'press':'anchor';cover[big]=turn>.4?'anchor':'press';}
   }else{
     const chase=blend(picked,near(ball,-.031,.071),interval(t,.49,.605));
     point(on,chase,window);
-    point(big,drop?[.891,.564]:press?[.811,.168]:[.809,.605],window);
+    // A retreat leaves daylight above the foul line, especially on a pop.
+    const retreat=blend([.799,.585],[.909,.52],interval(t,.267,.489));
+    point(big,drop?retreat:press?[.811,.168]:[.809,.605],drop&&action==='pop'?follow:window);
     if(window>.51 && drop)cover[big]='anchor';
   }
   return exchange?on:big;
 }
 
-function defensePoint(play,i,guard,shooter,attack,t,free) {
-  const mark = attack[i % attack.length], ball = attack[shooter];
+function defensePoint(play,i,guard,shooter,attack,t,free,matchup) {
+  const mark = attack[matchup ?? i % attack.length], ball = attack[shooter];
   let spot = near(mark,.043,-.028);
   if(zones[play]) spot = blend(zones[play][i],ball,.12);
   if(play === 'Full Court Press') spot = near(mark,.028,-.045);
@@ -424,7 +446,17 @@ export function courtFrame(event = {}, progress = 0, previousEvent = null, sides
       }
     }
   }
-  const defense = away.map((_,i)=>defensePoint(event.court?.defense,i,guard,shooter,attack,t,free));
+  // Keep the exchanged marks after the catch. A return to roster-index
+  // pairings would drag the helper across the floor at shot release.
+  const marks=[];
+  if(!free && event.court?.defense==='Switch Defense'){
+    marks[guard]=shooter;
+    marks[(guard+1)%away.length]=passer>=0?passer:pick?screener:(shooter+1)%home.length;
+    const rest=home.map((_,i)=>i).filter(i=>!marks.includes(i));
+    let next=0;
+    for(let i=0;i<away.length;i++)if(marks[i]==null)marks[i]=rest[next++%rest.length];
+  }
+  const defense = away.map((_,i)=>defensePoint(event.court?.defense,i,guard,shooter,attack,t,free,marks[i]));
   if (!free && event.court?.closeOut && event.court.defense === '3-2 Zone') {
     // The three perimeter defenders fan out to their own lanes as the set forms.
     // Keep the two back-line players at the rim until the shot is contested.
@@ -544,7 +576,7 @@ export function courtFrame(event = {}, progress = 0, previousEvent = null, sides
   const scheme=event.court?.defense;
   const customDefense=rivalPress || (side && ['press','towers'].includes(styled));
   const response=free||customDefense||!scheme?-1:coverage({
-    scheme,attack,defense,handler:handlerIndex,screener,guard,shooter,t,cover,pick,closeOut:event.court?.closeOut
+    scheme,attack,defense,handler:handlerIndex,screener,guard,shooter,t,cover,pick,closeOut:event.court?.closeOut,action
   });
   // Recovery should not mask an active hand after a defensive rotation.
   if(action && !customDefense && !pick && response!==-1){
@@ -895,7 +927,9 @@ export function courtFrame(event = {}, progress = 0, previousEvent = null, sides
     }
     return {id,side:playerSide,x,y,role,pose,lift,gait,
       screenPartner:!group && i===screener && pick,
-      responding:!!group && i===response && t>=.28 && t<=.57,
+      responding:!!group && response!==-1 && t>=.245 && t<=.608 &&
+        (i===response || (scheme==='Switch Defense'||scheme==='Double Team') &&
+          (i===guard || i===(guard+1)%away.length)),
       move:finish?(free?'set':move):'',release,gather,
       shooting:finish,land,follow,pass,catch:receive,
       poke:group && i===guard && strip?interval(t,.58,.66)*(1-interval(t,.66,.755)):0,

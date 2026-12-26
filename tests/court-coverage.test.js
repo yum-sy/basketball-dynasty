@@ -48,3 +48,17 @@ test('drop keeps the helper low, switch sends him to the handler and double clos
     assert.equal(defense.filter(p=>p.pose==='anchor').length,5-front);
   }
 });
+
+test('both sides of a switch stay readable and the helper keeps the passer through the pop',()=>{
+  const event={...play('Switch Defense'),shotType:'threePoint',defenderId:'h'};
+  const actors=frame(event,.46).players.filter(p=>p.responding);
+  assert.deepEqual(actors.map(p=>p.id),['h','i']);
+  assert(at(event,.32,'h').y<at(event,.32,'i').y);
+  assert(at(event,.51,'h').y>at(event,.51,'i').y);
+  const passer=at(event,.69,'b'),helper=at(event,.69,'i');
+  assert(Math.hypot(passer.x-helper.x,passer.y-helper.y)<.1);
+  const drop={...event,court:{...event.court,defense:'Drop Coverage'}};
+  assert(at(drop,.48,'h').x-at(drop,.32,'h').x>.072);
+  assert(at(drop,.56,'h').x-at(drop,.56,'a').x>.16);
+  assert.deepEqual(frame(event,.56).ball,frame(drop,.56).ball);
+});

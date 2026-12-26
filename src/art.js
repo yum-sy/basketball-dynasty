@@ -693,7 +693,7 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
   // Use a steeper view on tall phones. Only extend the parquet, keeping
   // people, ball and rim square and the stands at their original height.
   const width = canvas.dataset?.arena==="match" && canvas.clientWidth && !wide
-    ? Math.max(254,naturalWidth) : naturalWidth;
+    ? Math.max(options.lensMode==="zoom"?254:282,naturalWidth) : naturalWidth;
   const height = Math.round(viewHeight*width/naturalWidth);
   const depth = (height-80)/(viewHeight-80);
   const floorPoint = (x,y)=>project(x,y,depth);
@@ -809,6 +809,25 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
       camera.x+=(framed-camera.x)*pairWeight;
     }
   }
+  // Keep the help side in shot as the set develops. A single frame
+  // must show who left a mark and which receiver is now unguarded.
+  if(live && !wide && event && options.lensMode!=="zoom" && !reduced){
+    const hold=smooth((playTime-.21)/.16)*(1-smooth((playTime-.56)/.13));
+    if(hold){
+      let min=ballPoint[0],max=min;
+      for(const p of frame.players){
+        if(p.side!==side && !p.responding)continue;
+        const x=floorPoint(worldX(p.x),p.y)[0];
+        min=Math.min(min,x);max=Math.max(max,x);
+      }
+      const room=shotWidth-(max-min);
+      if(room>0){
+        const pad=Math.min(17,room/2);
+        const framed=Math.max(max+pad-shotWidth,Math.min(min-pad,camera.x));
+        camera.x+=(framed-camera.x)*hold*smooth(room/20);
+      }
+    }
+  }
   camera.x=Math.max(0,Math.min(arenaWidth-shotWidth,camera.x));
   const offset = Math.round(camera.x);
   const ballHeight = ballPoint[1]-frame.ball.z*200;
@@ -866,11 +885,11 @@ export function arena(canvas, match = null, progress = 1, options = {}) {
     }
     if(progress-camera.routePhase>.013){
       // Amber is always the attack, teal the actual defensive response.
-      // At most one helper and the two principals. Never predict a pass.
+      // Both defenders leave tracks during exchanges and traps.
       const helper=frame.players.find(p=>p.side!==side && p.responding);
       const paths=frame.players.filter(p=>p.side===side?
         p.role==="shooter" || p.role==="passer" || p===partner || p.pose==="screen":
-        p===helper || (!helper && p.role==="defender" && (called || partner)));
+        p.responding || (!helper && p.role==="defender" && (called || partner)));
       camera.route.push({progress,paths});
       camera.routePhase=progress;
     }
