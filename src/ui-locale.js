@@ -37,7 +37,7 @@ export const uiMessages = {
   "빠른 진행": "Fast",
   "하이라이트": "Highlights",
   "클러치 관전": "Clutch",
-  "여러 포제션을 건너뛰며 점수 흐름을 봅니다. 지시한 플레이는 자세히 봅니다.":"Skip ahead through possessions. Watch your coaching calls play out.",
+  "첫 공격·주요 장면·작전 지시와 접전의 마지막 1분을 자세히 봅니다.":"See the opening possessions, big plays, your calls and the final minute of close games.",
   "덩크·블록·역전과 선수 기록 달성 순간을 앞뒤 플레이와 함께 봅니다.":"Watch dunks, blocks, lead changes and player milestones with the plays around them.",
   "클러치 포제션":"Clutch possession",
   "직전 플레이":"Build-up",

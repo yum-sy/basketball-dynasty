@@ -5,8 +5,8 @@
 .live-match .instruction-receipt[data-tone=good],.callLog article[data-tone=good]{border-color:#6ee4b7}
 .live-match .instruction-receipt[data-tone=bad],.callLog article[data-tone=bad]{border-color:#ff896a}
 .callLog{display:grid;gap:5px}.callLog b{display:block;color:#ffd684;margin-block:5px}.callLog small{color:#a8ded0}
-.live-match.focused :is(.match-tactics,.metrics,.match-sheets>button:not([data-act=focusCourt]),.goalLive){display:none}
-.live-match.focused .match-sheets{grid-template-columns:1fr!important}
+.live-match.focused :is(.match-tactics,[data-act=matchCoaching],.goalLive){display:none}
+.in-game main .game-page .live-match.focused .match-sheets{grid-template-columns:repeat(3,minmax(0,1fr))}
 .live-match .match-controls button,.live-match .match-sheets button{word-break:keep-all}
 #modal:has(.call-choices) .call-choices button{padding:4px 6px;min-height:43px}
 #modal:has(.call-choices) .call-choices strong{font-size:clamp(12px,3.8vw,16px);word-break:keep-all}
@@ -24,8 +24,6 @@
  .in-game main .game-page .live-match :is(.match-sheets,.match-controls){gap:3px}
  .in-game main .game-page .live-match .match-sheets button{min-height:33px;font-size:12px;padding:2px}
  .in-game main .game-page .live-match .call{min-height:31px;margin:0;padding:3px 6px;line-height:1.25;align-content:center}
- .in-game main .game-page .live-match.focused .metrics{display:none}
- .in-game main .game-page .live-match.focused .match-sheets{display:block;position:relative;grid-area:court;place-self:start end;margin:4px;z-index:2}
  .live-match.focused .match-sheets [data-act=focusCourt]{color:#fff6de;background:#133a47;box-shadow:none}
  .in-game main .game-page .live-match .match-tactics .field{font-size:11px;line-height:1.2}
  .in-game main .game-page .live-match .match-tactics select{min-height:33px;height:33px}
@@ -48,7 +46,6 @@
  .in-game main .game-page .live-match .court-instruction{grid-area:court;place-self:start start;max-width:100%;z-index:1;background:#0c2129ed;margin:2px}
  .in-game main .game-page .live-match .match-floor:has(.court-instruction) .goalLive{display:none}
  .in-game main .game-page .live-match .court-instruction .instruction-receipt{background:transparent;min-height:27px}
- .in-game main .game-page .live-match.focused .court-instruction{max-width:75%}
  .in-game main .game-page .live-match .call{height:37px;line-height:1.23;overflow:auto}
  .in-game main .game-page .live-match .match-sheets button{font-size:clamp(11px,3.4vw,14px)}
 }
@@ -83,4 +80,44 @@
 @media(max-width:360px){
  .optionDesk .settingRow:has([data-pref=watch]) span{font-size:11px;padding-inline:0;white-space:nowrap}
  .callLog article b{font-size:12px}
+}
+/* Long cities and three-digit scores must not resize the camera mid-play. */
+.live-match .score>div>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;max-width:100%}
+.live-match .score>div::before,.live-match .score b{flex:none}
+.live-match .score [data-court-count]{white-space:nowrap;font-size:10px}
+.live-match .score>div:nth-child(2){flex-wrap:wrap;justify-content:center;align-items:center}
+.live-match .score [data-court-count]:not([hidden]){display:block;width:100%}
+@media(orientation:portrait) and (max-width:900px){
+ .in-game main .game-page .live-match .score{grid-template-columns:minmax(0,1fr) 104px minmax(0,1fr);gap:3px}
+ .in-game main .game-page .live-match .score>div:nth-child(2){padding:1px 2px;row-gap:0}
+ .in-game main .game-page .live-match.focused .match-sheets button{min-height:36px}
+}
+@media(orientation:portrait) and (max-width:485px){
+ .in-game main .game-page .live-match .score>div:not(:nth-child(2)){display:grid;grid-template-columns:9px minmax(0,auto);gap:0 3px;line-height:1.1;font-size:11px}
+ .in-game main .game-page .live-match .score b{grid-column:1/-1;font-size:21px}
+ .in-game main .game-page .live-match .score>div:nth-child(2){font-size:15px}
+}
+@media(orientation:landscape) and (max-height:510px){
+ .in-game main .game-page .live-match{grid-template-columns:minmax(0,1fr) clamp(234px,36vw,310px);grid-template-areas:"score score" "court tactics" "court controls" "court sheets" "court metrics" "call call"}
+ .in-game main .game-page .live-match .court-instruction{grid-area:court;place-self:start;z-index:1;background:#0c2129ed;padding:1px;font-size:11px}
+ .in-game main .game-page .live-match .instruction-receipt{font-size:11px;padding:2px 4px;min-height:25px}
+ .in-game main .game-page .live-match .match-floor:has(.court-instruction) .goalLive{display:none}
+ .in-game main .game-page .live-match .call{height:32px;padding:1px 6px;font-size:12px;line-height:1.2;overflow:auto}
+ .in-game main .game-page .live-match .match-tactics label{font-size:0}
+ .in-game main .game-page .live-match .match-tactics :is(select,button){font-size:11px;height:32px;min-height:32px;padding:0 2px}
+ .in-game main .game-page .live-match .match-controls:has(>button:nth-child(4):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
+ .in-game main .game-page .live-match:not(.focused) .match-sheets{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .in-game main .game-page .live-match :is(.match-sheets,.match-controls) button{font-size:11px;line-height:1.15;min-height:30px;padding:0 1px}
+ .in-game main .game-page .live-match .metrics{display:flex;flex-wrap:nowrap}
+ .in-game main .game-page .live-match .metrics .metric{flex:1 1 auto;display:flex;align-items:center;justify-content:center;white-space:nowrap;gap:3px}
+ .in-game main .game-page .live-match .metrics .metric:first-child{display:none}
+ .in-game main .game-page .live-match .metric b{font-size:11px}
+ .in-game main .game-page .live-match .metric small{font-size:10px}
+}
+@media(orientation:landscape) and (min-height:511px),(orientation:portrait) and (min-width:901px){
+ .in-game main .game-page .live-match .score{grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;padding:4px}
+ .in-game main .game-page .live-match .score>div:not(:nth-child(2)){display:grid;grid-template-columns:9px minmax(0,auto);align-items:center;justify-content:center;gap:0 3px;line-height:1.15;font-size:clamp(12px,1.25vw,15px)}
+ .in-game main .game-page .live-match .score b{grid-column:1/-1;white-space:nowrap;font-size:clamp(29px,3vw,39px)}
+ .in-game main .game-page .live-match .score>div:nth-child(2){grid-column:1/-1;grid-row:2;display:flex;gap:6px;padding:2px;line-height:1.2}
+ .in-game main .game-page .live-match .score [data-court-count]{width:auto}
 }

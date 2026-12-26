@@ -33,3 +33,25 @@ export function unanswered(events,index,side){
 export function responseRun(points,scored){
   return points>=8 && Math.floor(points/4)>Math.floor((points-scored)/4);
 }
+
+// Work backwards only to the last reply. Don't infer why a shot went in.
+export function runReport(events,index){
+  const quarter=events[index]?.quarter;
+  let points=0, turnovers=0, boards=0, threes=0, paint=0, free=0;
+  for(let i=index;i>=0;i--){
+    const e=events[i];
+    if(e.quarter!==quarter || (e.side===0 && e.points>0))break;
+    if(e.side===0){
+      if(['steal','offFoul','turnover','clock'].includes(e.type))turnovers++;
+      continue;
+    }
+    points+=e.points;
+    if(e.reboundSide===1 && e.rebounderId)boards++;
+    if(e.type==='free')free+=e.court?.freeThrows?.filter(Boolean).length??0;
+    if(e.type==='make'||e.court?.andOne){
+      if(e.shotType==='threePoint')threes++;
+      else if(['post','inside','layup','dunk'].includes(e.shotType))paint++;
+    }
+  }
+  return {points,turnovers,boards,threes,paint,free};
+}

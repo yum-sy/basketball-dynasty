@@ -22,7 +22,7 @@ export function challengeLine(s,{rosterText:t,btn,link}){
 export function liveGoal(s,m,{rosterText:t}){
   if(!m||s.mode!=='legendary'||s.phase!=='regular')return '';
   const g=gameGoal(s,m);
-  return '<span class="goalLive'+(g.hit?' onPace':'')+'">'+tally(g,t)+'</span>';
+  return '<span class="goalLive'+(g.hit?' onPace':'')+'">'+t(g.ko,g.en)+' '+number(g,g.value)+' · '+t('목표 ','Goal ')+number(g,g.target)+'</span>';
 }
 
 export function rewardGoal(s,r,{rosterText:t,btn}){

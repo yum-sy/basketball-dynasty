@@ -72,3 +72,42 @@ test("timeout walks to a fixed bench, holds the huddle, and a sideline call leav
     if(original)globalThis.document=original;else delete globalThis.document;
   }
 });
+
+test("a taller focus court preserves the horizontal play and scales only the floor",()=>{
+  const original=globalThis.document;
+  globalThis.document={createElement:mockCanvas};
+  try{
+    const canvas=mockCanvas(), drawings=[];
+    canvas.dataset={arena:"match"};
+    canvas.clientWidth=372;
+    canvas.getContext("2d").drawImage=(_source,...args)=>drawings.push(args);
+    const render=h=>{
+      drawings.length=0;
+      canvas.clientHeight=h;
+      arena(canvas,null,1,{time:0,camera:{},reducedMotion:true});
+      assert(Math.abs(canvas.width/canvas.height-canvas.clientWidth/h)<.005);
+      return drawings.map(([x,,width,,,,,height])=>({x,width,height}));
+    };
+    const [stands,floor]=render(510);
+    const [focusedStands,focusedFloor]=render(616);
+    assert.deepEqual(focusedStands,stands);
+    assert.equal(focusedFloor.width,floor.width);
+    assert(focusedFloor.width>=220);
+    assert(focusedFloor.height>floor.height);
+    assert.equal(focusedStands.height+focusedFloor.height,canvas.height);
+    // A long wing three needs the shooter and the rim on opposite edges.
+    for(const side of [0,1]){
+      const last={type:"make",quarter:1,side,playerId:"shooter",points:3,shotType:"threePoint"};
+      arena(canvas,{last},1,{time:0,camera:{},reducedMotion:true});
+      const [offset]=drawings.at(-1);
+      for(const pos of [472+.18*(726+.65*124),472+.453*788]){
+        const x=(side?944-pos:pos)-offset;
+        assert(x>=15 && x<=canvas.width-15);
+      }
+    }
+    assert.equal(render(230).length,1);
+    assert.equal(canvas.height,220);
+  }finally{
+    if(original)globalThis.document=original;else delete globalThis.document;
+  }
+});

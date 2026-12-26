@@ -1,3 +1,4 @@
+import {signature} from './showcase.js';
 import {benchRisk} from './call-report.js';
 import {unanswered,responseRun} from './bench-signal.js';
 import {command,rules} from "./game.js";
@@ -5,7 +6,7 @@ import {shotArrivalPhase} from "./choreography.js";
 
 export const watchLabels={FAST:"빠른 진행",SMART:"하이라이트",CLUTCH:"클러치 관전"};
 export const watchDescriptions={
-  FAST:"여러 포제션을 건너뛰며 점수 흐름을 봅니다. 지시한 플레이는 자세히 봅니다.",
+  FAST:"첫 공격·주요 장면·작전 지시와 접전의 마지막 1분을 자세히 봅니다.",
   SMART:"덩크·블록·역전과 선수 기록 달성 순간을 앞뒤 플레이와 함께 봅니다.",
   CLUTCH:"1~3쿼터 마지막 30초, 4쿼터·연장 마지막 1분은 전 포제션 중계. 10점 차 이내 접전은 각각 1분·2분부터 봅니다."
 };
@@ -92,29 +93,59 @@ export function highlightIndex(events){
 }
 function matchAfter(state){return state.match??state.lastMatch;}
 
+// Select from the play log, never a second random stream or a hidden counter.
+// The first two possessions may belong to the same team after an offensive board.
+function fastFeature(match,span,focusId){
+  if(!match.events.some(e=>e.side!==match.events[0].side))return 0;
+  const showcase=e=>e.side===0 && (e.type==="make" || e.court?.andOne) &&
+    (e.playerId===focusId || signature(match.sides[0].find(p=>p.id===e.playerId),e.shotType));
+  // Feature a mid-period sequence from each quarter after the opening two minutes.
+  const sequence=e=>{
+    if(e.quarter!==match.quarter || e.clock>rules.quarter-120 || e.quarter>4)return false;
+    return e.type==="steal" || e.type==="block" || e.shotType==="dunk" && (e.type==="make" || e.court?.andOne);
+  };
+  const closeFinish=e=>e.quarter>=4 && e.clock<=60 &&
+    (Math.abs(e.score[e.side]-e.score[1-e.side]-e.points)<=6 || Math.abs(e.score[0]-e.score[1])<=6);
+  const closing=match.events.some(e=>e.quarter===match.quarter && closeFinish(e));
+  const seenStar=match.events.some(showcase);
+  const seenSequence=match.events.some(sequence);
+  return span.findIndex(e=>closing || closeFinish(e) ||
+    !seenStar && showcase(e) || !seenSequence && sequence(e) ||
+    e.highlights?.some(item=>Object.hasOwn(recordRanks,item.kind)));
+}
+
 // Look ahead without writing or consuming the real game's random state. Only the
 // displayed boundary is committed, allowing a coach to change the next play.
 export function planClip(before,mode,through=0,manual=false,reviewSides=[],stopAtClutchBench=false,stopAtRisk=false){
   const match=before.match;
   const prior=match.events.length;
-  const continuous=manual || mode==="SMART" && prior<through ||
+  const continuous=manual || mode!=="CLUTCH" && prior<through ||
     mode==="CLUTCH" && (isClutch(match) || superClutch(match,match.events));
-  const pendingSides=[...new Set([...reviewSides,...[0,1].filter(side=>match.playCalls?.[side])])];
-  const lookahead=continuous || pendingSides.length?(mode==="SMART"?2:1):mode==="FAST"?5:12;
+  const pendingSides=[0,1].filter(side=>reviewSides.includes(side) || match.playCalls?.[side] ||
+    match.reviewPlans?.[side] || match.instructions?.[side]);
+  const periodStart=mode==="CLUTCH" && match.last?.quarter!==match.quarter && match.clock>120;
+  const lookahead=continuous || pendingSides.length || periodStart ? (mode==="SMART"?2:1)
+    : mode==="FAST"?6:mode==="SMART"?22:12;
   let next=command(before,"step",{count:lookahead});
   const events=matchAfter(next).events.slice(prior);
   // A resumed game can be decided at the dead ball before another play occurs.
   if(!events.length && matchAfter(next).forfeitSide!=null)return {before,next,event:null,count:0};
   // Never elide a quarter-ending or game-ending play.
-  const opposingRun=(e,i)=>mode!=='SMART' && e.side===1 && e.points>0 &&
-    responseRun(unanswered(matchAfter(next).events,prior+i,1),e.points);
-  const boundary=events.findIndex((e,i)=>stopAtRisk && benchRisk(matchAfter(next).events,prior+i) || opposingRun(e,i) || e.clock===0 || e.exits?.length || e.injuries?.length || stopAtClutchBench && clutchBenchWindow(e) || e.court?.prepMoment || e.highlights?.some(isTrialAttempt));
+  const scoringRun=(e,i)=>mode!=="SMART" && (e.side===1 || mode==="FAST") && e.points>0 &&
+    responseRun(unanswered(matchAfter(next).events,prior+i,e.side),e.points);
+  const boundary=events.findIndex((e,i)=>stopAtRisk && benchRisk(matchAfter(next).events,prior+i) || scoringRun(e,i) || e.clock===0 || e.exits?.length || e.injuries?.length || stopAtClutchBench && clutchBenchWindow(e) || e.court?.prepMoment || e.highlights?.some(isTrialAttempt));
   const span=boundary<0?events:events.slice(0,boundary+1);
-  let count=continuous || pendingSides.length?1:span.length, detailed=continuous || pendingSides.includes(span[0].side);
+  let count=continuous || pendingSides.length?1:span.length, detailed=continuous || periodStart || pendingSides.includes(span[0].side);
   let beat="";
   if(mode==="CLUTCH" && continuous)beat="클러치 포제션";
   if(mode==="SMART" && prior<through)beat=prior+1===through?"후속 플레이":"승부처";
-  if(!continuous && mode==="SMART"){
+  if(!continuous && mode==="FAST"){
+    const pick=fastFeature(match,span,before.tactics.focusId);
+    if(pick>=0){
+      count=pick+1;
+      detailed=true;
+    }
+  }else if(!continuous && mode==="SMART"){
     const featured=pendingSides.length?(isHighlight(span[0],span[1])?0:-1):highlightIndex(span);
     if(featured>=0){
       count=Math.max(1,featured);
@@ -132,8 +163,8 @@ export function planClip(before,mode,through=0,manual=false,reviewSides=[],stopA
     kind:{boards:"prepBoards",matchup:"prepMatchup",security:"prepSecurity",spacing:"prepSpacing",inside:"prepInside",spark:"prepSpark"}[prep],side:0,playerId:match.prep.playerId,name:match.prep.playerName
   }:null);
   if(benchFeature)detailed=true;
-  const feature=mode==="SMART" && detailed && beat!=="직전 플레이"
-    ? highlightDetails(span[count-1],span[count])[0] : null;
+  const feature=mode!=="CLUTCH" && detailed && beat!=="직전 플레이"
+    ? highlightDetails(span[count-1],mode==="SMART"?span[count]:null)[0] : null;
   const highlight=feature && Object.hasOwn(recordRanks,feature.kind) ? feature : (benchFeature??feature??null);
   const previousHighlight=mode==="SMART" && beat==="후속 플레이" && match.last?.quarter===span[0].quarter
     ? highlightDetails(match.last,span[0])[0]??null : null;
@@ -146,9 +177,15 @@ export function planClip(before,mode,through=0,manual=false,reviewSides=[],stopA
   const elapsed=Math.max(0,startClock-event.clock);
   const clockStop=event.type==="free"?(event.court?.andOne?0.54:0.68):1;
   const clockStart=afterMadeBasket(event,previous) ? .19*(event.court?.andOne ? .60 : 1):0;
-  const timeline=playTimeline(event,previous,elapsed,detailed);
+  // Keep the finish legible. Shorten the setup and response around a highlight
+  // without speeding up the flight, manual possessions, calls or records.
+  const context=mode==="SMART" && !manual && !pendingSides.length && !benchFeature &&
+    (beat==="직전 플레이" || beat==="후속 플레이" && !highlight);
+  const timeline=playTimeline(event,previous,elapsed,detailed,context);
   const duration=timeline.at(-1).ms;
-  if(highlight && Object.hasOwn(recordRanks,highlight.kind))through=Math.max(through,prior+count+1);
+  // Show the actual counterattack, even if the coach intervenes or it misses.
+  if(mode==="FAST" && detailed && event.type==="steal")through=prior+count+1;
+  if(mode==="SMART" && highlight && Object.hasOwn(recordRanks,highlight.kind))through=Math.max(through,prior+count+1);
   if(event.clock===0 || stopAtClutchBench && clutchBenchWindow(event))through=Math.min(through,prior+count);
   if(event.clock===0)beat="쿼터 종료 공격";
   if(count>1 && !beat)beat="압축 중계";
@@ -161,14 +198,14 @@ function afterMadeBasket(event,previous){
 }
 // Each knot is an existing courtFrame pose. Allocate wall time to the movement
 // between those poses; a 21-second set must not produce a 4.6-second shot arc.
-export function playTimeline(event,previous,gameSeconds,detailed){
+export function playTimeline(event,previous,gameSeconds,detailed,context=false){
   const knots=[{phase:0,ms:0}];
   const inbound=afterMadeBasket(event,previous);
   const crossing=previous?.quarter!==event.quarter || previous?.side!==event.side;
   const pace=Math.max(0,Math.min(1,gameSeconds/24));
   const fastBreak=event.court?.offense==="Run and Gun" ||
     (previous?.type==="steal" && previous.quarter===event.quarter && previous.side!==event.side);
-  const approachScale=detailed?1:.30, actionScale=detailed?1:.64;
+  const approachScale=context ? .40 : detailed?1:.30, actionScale=detailed?1:.64;
   const andOne=!!event.court?.andOne;
   const free=event.type==="free";
   const fieldEnd=andOne ? .60 : 1;

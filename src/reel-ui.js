@@ -1,4 +1,4 @@
-import {callReport} from './call-report.js';
+import {callReport,callSource,boostLabel} from './call-report.js';
 import {finishingMove} from './showcase.js';
 import {tacticLabels} from './ko.js';
 import {arena,portrait} from './art.js';
@@ -11,7 +11,7 @@ import './reel.css';
 const text=(ko,en)=>getLanguage()==='en'?en:ko;
 const names={
   horn:['버저와 동시에','At the horn'],lead:['리드 탈환','Takes the lead'],tie:['동점','All square'],
-  plan:['작전 적중','Play pays off'],stop:['수비 지시 성공','Stop on command'],
+  plan:['작전 득점','Set play scores'],stop:['수비 성공','Defensive stop'],
   break:['스틸 후 득점','Steal to score'],second:['두 번째 기회','Second chance'],
   hot:['득점 폭발','On fire'],block:['블록','Blocked'],steal:['스틸','Steal'],dunk:['슬램 덩크','Slam dunk']
 };
@@ -49,7 +49,7 @@ export function openReel(match,{court={},floor=0,modal,h,periodLabel,clockLabel,
     if(tactic){
       const e=events[index];
       const side=e.side===0?text('공격','Offense'):text('수비','Defense');
-      const label=side+' · '+localize(tacticLabels[tactic]??tactic);
+      const label=side+' · '+callSource(e,text)+' · '+localize(tacticLabels[tactic]??tactic);
       return '<button type="button" data-seek="'+n+'"><small>'+periodLabel(e.quarter)+' '+clockLabel(e.clock)+'</small><span>'+h(label)+'<small></small></span><b>▶</b></button>';
     }
     const e=events[index],hero=category==="winner"?{id:e.playerId,side:e.side}:beat??details[0];
@@ -108,7 +108,7 @@ export function openReel(match,{court={},floor=0,modal,h,periodLabel,clockLabel,
       const receipt=row.querySelector('span small');
       if(!receipt.textContent){
         const {path,result}=callReport(clip.event,match.sides,text);
-        receipt.textContent=[path,result].filter(Boolean).join(' → ');
+        receipt.textContent=[path,result].filter(Boolean).join(' → ')+' · '+boostLabel(clip.event,text);
         row.querySelector('b').textContent=clip.event.score.join('–');
       }
     }

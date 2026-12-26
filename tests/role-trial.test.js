@@ -48,7 +48,7 @@ test('three played games produce actual box scores, shared minutes and a reusabl
 });
 
 test('a missed trial shot plays in detail across all modes and preserves the skipped score',()=>{
-  const {id,state}=trialFixture(82); // Seed 82 yields a missed trial three with the new post entries.
+  const {id,state}=trialFixture(80); // Missed trial three against the current coverage.
   const s=takeReward(command(state,'skip'));
   const start=command(s,'startMatch'), expected=command(start,'skip').lastMatch;
   const mid=command(start,'step',{count:45});

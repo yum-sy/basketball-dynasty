@@ -1,0 +1,4 @@
+.live-match .instruction-receipt span { color:#add6d4; white-space:nowrap }
+.live-match .instruction-receipt b { margin-inline-end:0 }
+.callLog article small { text-wrap:pretty; margin-top:3px }
+.callLog article small:first-child { margin-top:0 }

@@ -126,6 +126,7 @@ const messages = {
   '계약 기간은 1~4시즌입니다.':'Contracts must run for one to four seasons.',
   '계약을 보장할 운영 자금이 부족합니다.':'The club has insufficient funds to guarantee this contract.',
   '강화할 수 없습니다.':'This player cannot be upgraded.',
+  '교체 가능한 선수가 없습니다.':'No substitute available.',
   '교체할 기존 선수가 없습니다.':'There is no signed player to replace.',
   '레전더리 시즌에서만 교환할 수 있습니다.':'Player exchanges are available in Legendary Season.',
   '선택을 확인하세요.':'Choose a valid option.',

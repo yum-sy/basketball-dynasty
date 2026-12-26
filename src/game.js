@@ -25,7 +25,7 @@ import {settleOpponent} from "./opponent-load.js";
 import {seasonOpponent,advanceBracket,assemble,beginPlayoffs,finishRound,generated,grant,openingLegendRoster,poolFor,ranking,recruitFranchiseAlumnus,seedLeague,setOpponent,snapshot} from './league.js';
 import {rotationSlots,rosterAssignments,autoAssignments,setRosterPlan} from './roster-plan.js';
 import {coachPlan} from './ai.js';
-import {wonMatch,openMatch,possession,prepareInstruction,updateInstruction} from './match.js';
+import {canRest,wonMatch,openMatch,possession,prepareInstruction,updateInstruction} from './match.js';
 import {clamp,luxuryTax,positions,random,rules,salaryFor,initialContractYears,shuffle} from './rules.js';
 export {luxuryTax,salaryFor,initialContractYears,rules,ranking};
 const check=(condition,message)=>{if(!condition)throw new Error(message);};
@@ -672,7 +672,7 @@ export function command(state,type,o={}){
   if(aiRosters)s.aiRosters=type==='nextSeason'?structuredClone(aiRosters):{...aiRosters};
   if(type==='inherit'){check(!s.reward&&!s.pending.length,'이전 경기 또는 영입 결과를 먼저 처리하세요.');return inherit(s,o.id);}
   check(s.phase!=='ended'||(s.mode==='legendary' && ((type==='reward'&&s.reward)||(type==='sign'&&s.pending.length))),'이 도전은 종료되었습니다.');
-  if(s.match)check(['step','skip','tactics','lineup','autoLineup','assignRole','rotation','rotationStrategy','matchup','timeout','callPlay'].includes(type),'경기 종료 후 이용하세요.');
+  if(s.match)check(['step','skip','tactics','lineup','autoLineup','assignRole','rotation','rotationStrategy','matchup','timeout','callPlay','restFouls'].includes(type),'경기 종료 후 이용하세요.');
   switch(type){
     case 'prepareMatch':selectMatchPrep(s,o.selected);break;
     case 'roleTrial':manageRoleTrial(s,o);break;
@@ -694,6 +694,12 @@ export function command(state,type,o={}){
       const count=type==='skip'?Infinity:(o.count??1);check(count===Infinity||Number.isInteger(count)&&count>0,'진행 수를 확인하세요.');
       for(let i=0;i<count&&!s.match.done;i++)possession(s,s.match);
       if(s.match.done)settle(s);
+      break;
+    }
+    case 'restFouls':{
+      check(s.match && canRest(s.match,o.id),'교체 가능한 선수가 없습니다.');
+      (s.match.foulRest??=[]).push({id:o.id,seconds:120});
+      s.match.dead=true;
       break;
     }
     case 'callPlay':{

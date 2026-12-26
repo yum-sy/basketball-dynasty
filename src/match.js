@@ -44,9 +44,15 @@ function planKey(tactics,side){
     [tactics.defense,Object.entries(tactics.matchups??{}).sort(([a],[b])=>a.localeCompare(b))]);
 }
 export function updateInstruction(match,side,previous,next){
-  if(!match || match.instructions?.[side]===2)return;
+  if(!match)return;
   const before=planKey(previous,side),after=planKey(next,side);
   if(before===after)return;
+  // Film the first possession after an edit even when a repeat earns no
+  // bonus. Undoing edits before play resumes cancels this marker.
+  match.reviewPlans??=[null,null];
+  const review=match.reviewPlans[side]??before;
+  match.reviewPlans[side]=review===after?null:review;
+  if(match.instructions?.[side]===2)return;
   if(match.instructions?.[side]===1 && !match.instructionOrigins?.[side])return;
   match.instructionOrigins??=[null,null];
   const origin=match.instructionOrigins[side]??before;
@@ -162,6 +168,7 @@ export function openMatch(s, opponents) {
   return {
     ...(depth > 0 ? {preparation} : {}),
     ...(s.rotationStrategy?{rotationStrategy:s.rotationStrategy}:{}),
+    tacticalSpacing:true,
     possessions: [0, 0],
     quarter: 1,
     clock: rules.quarter,
@@ -185,10 +192,24 @@ export function openMatch(s, opponents) {
     phase: s.phase,
   };
 }
+// A short bench spell is a match decision, never a permanent minutes edit.
+export function canRest(m,id){
+  return m.active[0].includes(id) && m.box[0][id]?.pf===5 &&
+    m.sides[0].some(p=>!m.active[0].includes(p.id) && !m.foulRest?.some(r=>r.id===p.id) && !p.temporary && available(p) && m.box[0][p.id].pf<6);
+}
 function rotation(m, k) {
   const rows = m.box[k],
     side = m.sides[k];
   const eligible = side.filter((p) => !p.temporary && available(p) && rows[p.id].pf < 6);
+  if(k===0 && m.foulRest){
+    // When the bench is exhausted an available player must return.
+    m.foulRest=m.foulRest.filter(rest=>{
+      const i=eligible.findIndex(p=>p.id===rest.id);
+      if(i<0 || eligible.length<=5)return false;
+      eligible.splice(i,1);
+      return true;
+    });
+  }
   const pool = eligible.filter(p => p.minutes !== 0);
   if (pool.length < 5) pool.push(...eligible.filter(p => p.minutes === 0).slice(0,5-pool.length));
   // Every eligible player stays on court when there is no bench.
@@ -352,6 +373,8 @@ export function possession(s, m) {
   if(m.continuedBoost && m.continuedBoost[k]!==scheme)m.continuedBoost[k]=null;
   const changedSet=call && call!==(k===0?baseTactics.offense:baseDefense) && call!==m.continuedBoost?.[k];
   if(call)m.playCalls[k]=null;
+  const schemeChange=m.reviewPlans?.[k] && !call && !benchOffense;
+  if(m.reviewPlans)m.reviewPlans[k]=null;
   let instruction = 0;
   const style=s.identity?identityPlay(s,m,active[0],k,scheme):null;
   const p = scorer(s, atk, tactics.offense, tactics.focusId,style);
@@ -376,6 +399,18 @@ export function possession(s, m) {
     ),
   );
   m.clock -= elapsed;
+  if(m.foulRest){
+    for(const rest of m.foulRest)rest.seconds-=elapsed;
+    m.foulRest=m.foulRest.filter(r=>r.seconds>0);
+    if(!m.foulRest.length)delete m.foulRest;
+  }
+  // Keep the previous possession model for matches already in progress.
+  const spacingRules=m.tacticalSpacing;
+  const rush=tactics.offense==='Run and Gun';
+  const press=defense==='Full Court Press';
+  const trap=defense==='Double Team';
+  const motion=tactics.offense==='Motion Offense';
+  const zone=defense==='2-3 Zone' ? .07 : defense==='3-2 Zone' ? -.06 : 0;
   for (let i = 0; i < 2; i++) for (const id of m.active[i]) m.box[i][id].seconds += elapsed;
   for (let i = 0; i < 2; i++)
     for (const player of m.sides[i]) {
@@ -384,7 +419,8 @@ export function possession(s, m) {
           ? stamina.drain - (skill(player, 'stamina') - 65) * stamina.rating
           : -stamina.rest;
       const extra=on && i===0 && style?.drain && (!style.crew || style.crew.includes(player)) ? style.drain : 0;
-      player.fatigue = clamp(player.fatigue + rate * (1+extra) * elapsed, 0, 100);
+      const load=on && spacingRules ? (i===k && rush ? .13 : i===d && press ? .22 : 0) : 0;
+      player.fatigue = clamp(player.fatigue + rate * (1+extra+load) * elapsed, 0, 100);
     }
   let fit;
   let shotType = null,
@@ -398,8 +434,7 @@ export function possession(s, m) {
     remainingClock = 24,
     point = 0,
     event = 'miss';
-  const roll = random(s),
-    press = defense === 'Full Court Press';
+  const roll = random(s);
   if (elapsed === m.shotClock && random(s) < turnovers.clock) {
     b.tov++;
     event = 'clock';
@@ -407,7 +442,8 @@ export function possession(s, m) {
   } else if (
     roll <
     turnovers.base + (style?.turnover??0) +
-      (press ? turnovers.press : 0) -
+      (press ? turnovers.press : 0) +
+      (spacingRules ? (rush ? .009 : 0)+(trap?clamp(.014-(skill(p,'passing')-65)*.0006,0,.03):0) : 0) -
       (skill(p, 'ballHandling') - 65) * turnovers.handling
   ) {
     b.tov++;
@@ -433,7 +469,7 @@ export function possession(s, m) {
     const backCut=hardCloseout ? clamp((skill(p,'offBallMovement')-55)*.006,0,.24) : 0;
     const insidePrep=tactics!==calledTactics && m.prep?.plan==='inside' && m.prep.playerId===p.id;
     const outside = clamp(
-      selection.three + (style?.outside??0) +
+      selection.three + (style?.outside??0) + (spacingRules?zone:0) +
         tendency(p, 'threePoint', selection.shooterNeutral) * selection.preference +
         (tactics.offense === 'Five Out' ? selection.fiveOut : 0) +
         (classicPost ? -selection.post : post?.outside??0) +
@@ -449,7 +485,8 @@ export function possession(s, m) {
       random(s) <
         (tactics.offense === 'Pick and Roll' ? selection.roll : selection.rim) +
           tendency(p, 'driving') * selection.drive + (style?.rimChance??0) + (post?.rim??0) +
-          backCut + (insidePrep ? .22 : 0);
+          backCut + (insidePrep ? .22 : 0) +
+          (spacingRules ? (motion && skill(p,'offBallMovement') >= 75 ? .09 : 0) + (rush ? .05 : 0) - zone : 0);
     shotType = three
       ? 'threePoint'
       : !rim
@@ -469,7 +506,7 @@ export function possession(s, m) {
     const fouled =
       random(s) <
       (three ? fouls.outside : fouls.inside) +
-        (post && rim && !post.passer ? .045 : 0) +
+        (post && rim && !post.passer ? .045 : spacingRules && classicPost && rim ? .035 : 0) +
         (press ? fouls.press : 0) +
         tendency(guard, 'defensiveAggression') * fouls.aggression;
     const shooting = fouled && random(s) < fouls.shooting;
@@ -698,7 +735,9 @@ export function possession(s, m) {
       ...(k===0 && event==='offFoul' && b.pf===5 ? {fifthFoul:p.name} :
         d===0 && (event==='foul'||event==='free') && g.pf===5 ? {fifthFoul:guard.name} : {}),
       ...(fit ? {fit:fit.key} : {}),
+      ...(m.instructions?.[k]?{pendingBoost:m.instructions[k]}:{}),
       ...(call ? {playCall:call} : {}),
+      ...(schemeChange ? {schemeChange:true} : {}),
       ...(benchOffense ? {benchOffense} : {}), ...(instruction ? {instruction} : {}),
       ...(tactics!==calledTactics ? {prepFocus:tactics.focusId} : {}),
       ...(d===1 && s.aiTactics.closeOut && defense==='3-2 Zone'?{closeOut:true}:{}) },

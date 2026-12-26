@@ -14,11 +14,39 @@ const reads={
  flare:['외곽 이동','Flare'],pullUp:['풀업','Pull-up'],stepBack:['스텝백','Step-back'],
  breakWing:['속공 → 외곽','Break → Wing'],breakRim:['속공 → 골밑','Break → Rim']
 };
+// The coach calls a single possession. Preparation is spent separately on
+// the next shot, possibly under the base or bench scheme.
+export function reviewedPlay(e){
+  return !!(e.court?.playCall||e.court?.schemeChange||e.court?.instruction);
+}
+export function callSource(e,t){
+  if(e.court?.playCall)return t('직접 지시','Your call');
+  if(e.court?.benchOffense)return t('벤치','Bench');
+  if(e.court?.schemeChange)return t('전술 변경','New scheme');
+  return t('팀 기본','Team');
+}
+export function boostLabel(e,t){
+  const c=e.court;
+  if(c?.pendingBoost===2)return t('작전타임 효과 → 다음 슛','Timeout boost → next shot');
+  if(c?.pendingBoost===1)return t('작전 효과 대기','Boost pending');
+  if(c?.instruction===2)return t('작전타임 효과 적용','Timeout boost used');
+  if(c?.instruction===1)return t('작전 효과 적용','Call boost used');
+  return t('추가 효과 없음','No extra boost');
+}
+export function recentInstruction(events,quarter){
+  const recent=events.slice(-4).reverse().filter(e=>e.quarter===quarter);
+  return recent.find(e=>e.court?.playCall||e.court?.schemeChange)??recent.slice(0,2).find(e=>e.court?.instruction);
+}
+export function shotLabel(e,t){
+  const pair=shots[e.shotType];
+  return pair && !['steal','turnover','clock','offFoul','foul'].includes(e.type) &&
+    (e.type!=='free'||e.court?.andOne||e.court?.instruction)?t(...pair):'';
+}
 export function callReport(e,sides,t){
   const def=e.side===1;
   const route=movementRead(e,sides);
   const label=pair=>pair?t(...pair):'';
-  const shot=label(shots[e.shotType]);
+  const shot=shotLabel(e,t);
   const path=def?shot:label(reads[route])||shot;
   const score=e.points>0;
   const second=e.reboundSide===e.side&&!!e.rebounderId;
@@ -31,7 +59,7 @@ export function callReport(e,sides,t){
   if(e.type==='free')result=(e.court?.andOne?t('앤드원','And-one'):t('자유투','FT'))+' '+result;
   if(lost)result=e.type==='clock'?t('공격 시간 초과','Shot clock'):e.type==='steal'?(def?t('스틸','Steal'):t('공 뺏김','Stripped')):e.type==='offFoul'?t('공격 반칙','Off. foul'):t('턴오버','Turnover');
   if(second)result+=t(' · 공격 리바운드',' · OREB');
-  return {tone,path:lost||e.type==='foul'?'':path,result};
+  return {tone,path:lost||e.type==='foul'||(e.type==='free'&&!shot)?'':path,result};
 }
 export function benchRisk(events,index){
   const e=events[index];

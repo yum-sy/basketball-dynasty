@@ -1,3 +1,4 @@
+import {signature} from "../src/showcase.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createGame,command} from "../src/game.js";
@@ -29,7 +30,7 @@ test("Highlights retain the setup, decisive play and follow-through in sequence"
   let s=started(),through=0,context=0;
   for(let i=0;i<40&&s.match;i++){
     const prev=eventsOf(s).length,c=planClip(s,"SMART",through);
-    const preview=eventsOf(command(s,"step",{count:12})).slice(prev);
+    const preview=eventsOf(command(s,"step",{count:22})).slice(prev);
     if(prev<through){assert.equal(c.count,1);}
     else{
       const feature=highlightIndex(preview.slice(0,preview.some(e=>e.clock===0)?preview.findIndex(e=>e.clock===0)+1:preview.length));
@@ -219,5 +220,87 @@ test("a dead-ball forfeit ends every watch mode without inventing a play",()=>{
     assert.equal(clip.event,null);
     assert.equal(clip.next.lastMatch.events.length,0);
     assert.equal(clip.next.lastMatch.forfeitSide,0);
+  }
+});
+
+test("Fast watch stays at tip until both teams attack, even after an offensive board",()=>{
+  let s=command(createGame("legendary","BOS",6),"startMatch");
+  const events=command(s,"step",{count:12}).match.events;
+  const firstAnswer=events.findIndex(e=>e.side!==events[0].side);
+  assert.equal(events[0].type,"offReb");
+  assert(firstAnswer>1);
+  for(let i=0;i<=firstAnswer;i++){
+    const c=planClip(s,"FAST");
+    assert(c.detailed);
+    assert.equal(c.count,1);
+    assert.deepEqual(c.event,events[i]);
+    s=c.next;
+  }
+});
+
+test("Default broadcast preserves signature finishes, linked steals, records and quarter action",()=>{
+  const s0=started();
+  let s=s0,through=0;
+  const shown=new Map();
+  while(s.match){
+    const c=planClip(s,"FAST",through);
+    shown.set(c.index-1,c);
+    through=c.through;s=c.next;
+  }
+  const events=s.lastMatch.events;
+  for(const [i,e] of events.entries()){
+    if(e.highlights?.length) assert(shown.get(i)?.detailed);
+  }
+  for(const q of [1,2,3,4]){
+    const i=events.findIndex(e=>e.quarter===q && e.clock<=600 &&
+      (e.type==="block" || e.type==="steal" ||
+        e.shotType==="dunk" && (e.type==="make"||e.court?.andOne)));
+    if(i<0)continue;
+    assert(shown.get(i)?.detailed);
+    if(events[i].type==="steal")assert(shown.get(i+1)?.detailed);
+  }
+  const first=events.findIndex(e=>e.side===0 && (e.type==="make" || e.court?.andOne) &&
+    (s0.tactics.focusId===e.playerId || signature(s0.match.sides[0].find(p=>p.id===e.playerId),e.shotType)));
+  assert(first>=0 && shown.get(first)?.detailed);
+  assert.deepEqual(s.lastMatch,command(s0,"skip").lastMatch);
+});
+
+test("Fast watch keeps every play in a close last minute, even after resuming or falling behind",()=>{
+  for(const q of [4,5]){
+    let s=fromClock(q,73,[91,91]),inWindow=false;
+    while(s.match?.quarter===q){
+      const c=planClip(s,"FAST",0,false,[],!inWindow);
+      if(c.event.clock<=60){
+        assert(c.detailed);
+        assert.equal(c.count,1);
+        if(!inWindow)assert(c.startClock>60);
+        inWindow=true;
+      }
+      s=c.next;
+    }
+    assert(inWindow);
+  }
+});
+
+test("Highlight setup trims the approach but keeps the actual shot at broadcast pace",()=>{
+  const e={type:"make",side:1,quarter:2,shotType:"threePoint"};
+  const previous={quarter:2,type:"make",side:0};
+  const full={timeline:playTimeline(e,previous,17,true)};
+  const build={timeline:playTimeline(e,previous,17,true,true)};
+  assert(timeAt(build,.68)<timeAt(full,.68)/2);
+  assert.equal(Math.round(timeAt(build,.9)-timeAt(build,.68)),760);
+});
+
+test("After reopening, persistent scheme reviews and pending boosts still show the next matching play",()=>{
+  const s=command(started(),"step",{count:27});
+  for(const field of ["reviewPlans","instructions"]){
+    const saved=structuredClone(s);
+    saved.match[field]=[null,null];
+    saved.match[field][saved.match.ball]=field==="reviewPlans"?"previous plan":2;
+    for(const mode of ["FAST","CLUTCH","SMART"]){
+      const c=planClip(saved,mode);
+      assert.equal(c.count,1);
+      assert(c.detailed);
+    }
   }
 });

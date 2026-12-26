@@ -95,3 +95,12 @@
   image-rendering:pixelated;
   background:var(--navy);
 }
+
+.scheme-base{display:inline-block;margin-inline-start:4px;vertical-align:middle;padding:2px 3px;background:#9feac7;color:#122636;font-size:10px;line-height:1}
+.risk-read{border-left:4px solid var(--orange);padding:6px 10px;background:#101c2d;color:#fff}
+.risk-read small{color:#ffd479}
+.risk-read h3,.risk-read p{margin:4px 0;word-break:keep-all}
+.risk-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+.risk-actions button{min-height:44px}
+.risk-actions button:first-child:nth-last-child(3){grid-column:1/-1}
+#dialogbody .risk-read p{color:#d6f5ef;font-size:14px;line-height:1.45}

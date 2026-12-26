@@ -1,3 +1,4 @@
+import {reviewedPlay} from './call-report.js';
 import {unanswered,responseRun} from './bench-signal.js';
 import {highlightDetails,playTimeline} from './watch-playback.js';
 import {rules} from './rules.js';
@@ -9,7 +10,7 @@ export function storyBeat(events,index){
   const k=e.side,margin=e.score[k]-e.score[1-k],before=margin-e.points;
   const stopped=['steal','block'].includes(e.type);
   const side=stopped?1-k:k;
-  const coached=e.court?.instruction || e.court?.playCall;
+  const coached=reviewedPlay(e);
   const record=e.highlights?.find(v=>['careerMilestone','tripleDouble','doubleDouble'].includes(v.kind));
   if(record)return {kind:'record',side:record.side,id:record.playerId,record};
   const run=unanswered(events,index,k);
@@ -26,7 +27,7 @@ export function storyBeat(events,index){
   if(e.points && e.type==='make' && !e.clock && before<=0 && margin>=0)kind='horn';
   else if(e.points && before<=0 && margin>0 && e.quarter>=4 && e.clock<=120)kind='lead';
   else if(e.points && margin===0 && e.quarter>=4 && e.clock<=120)kind='tie';
-  else if(coached && (k===0?e.points:!e.points && (stopped || e.type==='miss')))kind=k?'stop':'plan';
+  else if(coached && (k===0?e.points:!e.points && e.reboundSide!==k && (stopped || e.type==='miss')))kind=k?'stop':'plan';
   else if(e.points && linked && prior.type==='steal' && prior.side!==k)kind='break';
   else if(e.points && linked && prior.type==='offReb' && prior.side===k)kind='second';
   else if(responseRun(run,e.points))kind='run';
@@ -74,7 +75,7 @@ export function buildReel(events,forfeit=false){
 export function calledPlays(events){
   return events.flatMap((event,index)=>{
     const c=event.court;
-    if(!c?.active || !(c.playCall||c.instruction))return [];
+    if(!c?.active || !reviewedPlay(event))return [];
     const tactic=c.playCall??(event.side===0?c.offense:c.defense);
     return tactic?[{index,start:index,tactic}]:[];
   });
