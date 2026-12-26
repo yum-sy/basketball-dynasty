@@ -37,7 +37,7 @@ export function openingClass(state){
     next=command(next,'sign',{index,action,releaseId:release?.id});
     decisions.push({pick,action,release});
   }
-  return {decisions,next:command(next,'autoLineup',{mode:'balanced'})};
+  return {decisions,next:next.openingAutoFit?next:command(next,'autoLineup',{mode:'balanced'})};
 }
 
 // The sign commands pair a cut with an arrival to enforce the roster limit.

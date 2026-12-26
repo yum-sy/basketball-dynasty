@@ -82,7 +82,7 @@ function initializeGame(mode,team,seed,difficulty,serial,carry,previous){
   const s={version:1,mode,team,season:2020,rng:seed>>>0,serial,phase:'regular',roster:[],match:null,lastMatch:null,
     history:[],seasons:[],records:{},seasonRecords:{},hallOfFame:[],retired:[],achievements:[],news:[],event:null,reward:null,pending:[],
     floor:0,trainingDay:0,tactics:{offense:'Pick and Roll',defense:'Man to Man'},aiTactics:{offense:'Motion Offense',defense:'Man to Man'}};
-  if(mode==='career')Object.assign(s,{difficulty,coins:rules.openingCoins,money:rules.openingMoney,facility:1,staff:1,
+  if(mode==='career')Object.assign(s,{difficulty,openingAutoFit:true,coins:rules.openingCoins,money:rules.openingMoney,facility:1,staff:1,
     buildings:{stadium:1,training:1,medical:1},coaches:{head:1,offense:1,defense:1},fans:35,crisisDay:null,positiveDays:0,day:0});
   else s.roster=openingLegendRoster(s,carry,previous);
   if(mode==='legendary'){
@@ -105,6 +105,7 @@ function startMatch(s){
   check(s.roster.length>=5,'경기를 시작하려면 선수가 5명 이상 필요합니다.');
   check(s.roster.filter(available).length>=5,'출전 가능한 선수가 5명 이상 필요합니다.');
   delete s.alternate;
+  delete s.openingAutoFit;
   rememberClubIssueAtTipoff(s);
   if(s.phase==='playoffs')setOpponent(s);
   const team=s.opponent;
@@ -925,7 +926,12 @@ export function command(state,type,o={}){
     case 'nextSeason':newSeason(s);break;
     default:throw new Error('지원하지 않는 감독 명령입니다.');
   }
-  if(s.rotationPlan && ['release','sign','emergency','nextSeason','event'].includes(type))setRosterPlan(s,rosterAssignments(s));
+  // Opening recruits can displace earlier picks until the coach takes control.
+  // Legacy saves have no flag, so their existing order is left alone.
+  if(['lineup','assignRole','autoLineup'].includes(type))delete s.openingAutoFit;
+  if(s.openingAutoFit && (type==='release'||type==='emergency'||(type==='sign' && o.action!=='pass')))
+    setRosterPlan(s,autoAssignments(s,'balanced'));
+  else if(s.rotationPlan && ['release','sign','emergency','nextSeason','event'].includes(type))setRosterPlan(s,rosterAssignments(s));
   if(s.match && ['rotationStrategy','rotation','autoLineup','assignRole','lineup'].includes(type))
     applyRotationStrategy(s,s.match.sides[0]);
   reviewClubMilestones(state,s);

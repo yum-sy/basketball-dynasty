@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {autoAssignments,rosterAssignments,rotationSlots} from '../src/roster-plan.js';
 import {importSave,exportSave} from '../src/storage.js';
 import {createGame,command} from '../src/game.js';
+import {players} from '../src/data.js';
 
 const player=(id,pos,ovr,attributes={})=>({id,pos,ovr,attributes});
 test('Automatic starting fives use OVR, positional balance or the current playbook',()=>{
@@ -80,4 +81,29 @@ test('a healthy reserve replaces a zero-minute starter, including at tipoff',()=
   assert.equal(finished.box[0][id].seconds,0);
   s.roster=s.roster.slice(0,5);
   assert(command(s,'step').match.active[0].includes(id));
+});
+
+test('opening recruits earn their positions even when the strongest player arrives twelfth',()=>{
+  let s=createGame('career','LAC',275);
+  for(const pos of ['C','C','PF','PF','SF','SG','PG','PF','C','SF','SG'])s=command(s,'emergency',{pos});
+  s=importSave(exportSave(s));
+  const guard=players.find(p=>p.pos==='PG' && p.ovr>=80);
+  s=command({...s,pending:[guard]},'sign');
+  assert.equal(s.rotationPlan['starter-PG'],guard.id);
+  assert.deepEqual(s.roster.slice(0,5).map(p=>p.pos),['PG','SG','SF','PF','C']);
+  assert.deepEqual(s.rotationPlan,autoAssignments(s,'balanced'));
+  const live=command(s,'step');
+  assert.equal(live.openingAutoFit,undefined);
+  assert.deepEqual(live.match.active[0],s.roster.slice(0,5).map(p=>p.id));
+});
+
+test('an explicit opening role or saved order survives subsequent recruitment',()=>{
+  let s=createGame('career','BOS',166);
+  for(let i=0;i<6;i++)s=command(s,'emergency');
+  const center=s.rotationPlan['starter-C'];
+  let manual=command(s,'assignRole',{slot:'starter-PG',id:center});
+  manual=command(importSave(exportSave(manual)),'emergency',{pos:'PG'});
+  assert.equal(manual.rotationPlan['starter-PG'],center);
+  const ordered=command(s,'lineup',{ids:[center]});
+  assert.equal(command(ordered,'emergency').roster[0].id,center);
 });
