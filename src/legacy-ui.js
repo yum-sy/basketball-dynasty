@@ -35,7 +35,7 @@ export function previousRun(s,ctx){
   const note=!rematch && carry?ctx.h(ctx.localize(carry.name))+t(carry.retired?' 은퇴':' 계승',carry.retired?' retired':' returns'):'';
   return '<aside class="legacyFlash"><b>'+heading+' · '+last.floor+'F</b> '+duelLine(duel,ctx)+
     (line||note?'<small>'+[line,note].filter(Boolean).join(' · ')+'</small>':'')+
-    (s.games===0?t('5경기 후 팀 철학 후보 3+1','3+1 styles after game 5'):'')+'</aside>';
+    (s.games===0?t('5경기 후 철학 3개 + 지난 타워 복기 1개','Game 5 · 3 styles + 1 from tower film'):'')+'</aside>';
 }
 export function legacyRewardNote(s,ctx){
   if(s.mode!=='legendary'||s.phase!=='ended'||!s.reward)return '';

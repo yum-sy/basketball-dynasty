@@ -5,7 +5,7 @@ export const choices={
   watch:['FAST','SMART','CLUTCH'], speed:[1,1.5,2,3], stop:['clutch','risk','off'],
   camera:['broadcast','zoom','wide'], names:['key','all','none'],
   routes:['calls','all','off'], highlights:['full','short','off'],
-  intro:['always','once','skip'], reveal:['full','quick','instant'],
+  intro:['once','always','skip'], reveal:['full','quick','instant'],
   density:['normal','compact','large'], haptics:['on','off'], duck:['on','off']
 };
 const globalKeys=new Set(['confirmSkip','intro','reveal','density','haptics','duck']);

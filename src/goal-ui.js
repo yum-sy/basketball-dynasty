@@ -12,7 +12,7 @@ export function challengeLine(s,{rosterText:t,btn,link}){
   const hint=t(g.hintKo,g.hintEn)+' ›';
   const gain=Math.min(g.stamps??1,6-count);
   const prep=spotlight(s)?btn('spotlight',g.spotlight?t('도전 중 ↺','Active ↺'):t('★ 도전','★ Challenge'),'compact spotlightBtn'):['bench','oreb','reb'].includes(g.key)?btn('rotationPlan',hint,'compact'):link('tactics',hint);
-  const message=g.spotlight?t('후보 추가 또는 보상 교체','Extra pick or reroll'):count>=6?t('가챠 후보 추가 ◆4','Extra candidate ◆4'):t('보상 교체 ◆3 · 타워 이월','Reroll ◆3 · Carries to tower');
+  const message=s.games<5&&!count&&!g.spotlight?t('달성하면 보상 교체에 쓸 ◆ 획득','Earn ◆ to reroll rewards'):g.spotlight?t('후보 추가 또는 보상 교체','Extra pick or reroll'):count>=6?t('가챠 후보 추가 ◆4','Extra candidate ◆4'):t('보상 교체 ◆3 · 타워 이월','Reroll ◆3 · Carries to tower');
   return `<div class="towerGoal gameObjective"><section>
     <b>${g.spotlight?t('승리 + ','Win + '):t('목표 · ','Goal · ')}${t(g.ko,g.en)} ${number(g,g.target)}${gain>0?' ◆+'+gain:''}</b>
     <small>${message} · ${count}/6</small>

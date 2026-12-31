@@ -37,3 +37,6 @@
 .formReport>button.compact,.formReport>button.compact small{display:block;word-break:keep-all}
 .office .betweenGames h2:has(.formJump){display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:3px;padding-block:1px}
 .office .betweenGames button.formJump{background:transparent;box-shadow:none;border:none;color:#ffda87;font-size:13px;min-height:29px;padding:2px 4px}
+.runGuide,.moreGoals>summary,.career-final details>summary{min-width:0;background:#102d34;color:#fff0ce}
+.runGuide>summary,.moreGoals>summary,.career-final details>summary{padding:9px 8px;color:#ffda87;cursor:pointer;line-height:1.35}
+.runGuide[open]>summary{border-bottom:1px solid #41645e}

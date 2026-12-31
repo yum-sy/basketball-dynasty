@@ -24,7 +24,7 @@ export function careerDesk(s,{h,rosterText:t,btn,localize,tacticLabels},archive=
       (archive?'':'<small>'+h(label)+'</small><small>'+t(...plan.detail)+'</small>')+'</span>'+click+'</div>';
   }).join('');
   const footer=archive?t('선택 후 경기만 철학별로 집계 · 일치율은 실제 공수 전술 기준','Only games with a chosen style are grouped. Usage counts matching plays.'):
-    t('시즌이 바뀌어도 유지 · 경기별 전술 수정 가능','Persists · Tactics stay editable');
+    t('전술을 바꿔도 철학은 유지됩니다. ★ 복귀로 원래 전술을 적용하세요.','Changing tactics keeps your style. Restore ★ reapplies its tactics.');
   return '<details class="coachCareer"><summary>'+title+'</summary><b>'+heading+'</b>'+cards+
     '<small>'+footer+'</small>'+(!archive&&selected?btn('coachStyle',t('철학 해제 · 현재 전술 유지','Clear style · keep tactics'),'compact','data-choice="clear"'):'')+'</details>';
 }

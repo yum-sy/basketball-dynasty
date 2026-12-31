@@ -2,7 +2,7 @@ import {choices,pref} from './preferences.js';
 import './preferences.css';
 
 const labels={
-  intro:[['오프닝','Opening'],['항상','Always'],['최초만','Once'],['생략','Skip']],
+  intro:[['오프닝','Opening'],['최초만','Once'],['항상','Always'],['생략','Skip']],
   reveal:[['캡슐 연출','Capsule'],['전체','Full'],['짧게','Short'],['즉시','Instant']],
   density:[['메뉴 크기','Menu size'],['기본','Default'],['작게','Small'],['크게','Large']],
   haptics:[['진동','Haptics'],['켜기','On'],['끄기','Off']],

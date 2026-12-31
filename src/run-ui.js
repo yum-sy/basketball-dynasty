@@ -83,7 +83,7 @@ export function identityDesk(s,ctx,selected){
   const stat={bench:['벤치 득점','Bench PTS'],threeMade:['3점','3PM'],reb:['리바운드','REB'],
     ast:['도움','AST'],tov:['실책','TO'],fta:['자유투 시도','FTA'],forfeit:['몰수','Forfeit']}[lesson?.key];
   const film=stat?t(...stat)+' → '+localized(byId(lesson.style),t):t('후보 하나 추가','Extra style');
-  const intro=extra?t('타워 복기 · ','Tower film · ')+film:draft.length?(current?t('마지막 선택 · 진화 또는 전환','Final pick · Evolve or switch'):
+  const intro=extra?t('지난 타워에서 추가된 후보 · ','Extra pick from last tower · ')+film:draft.length?(current?t('마지막 선택 · 진화 또는 전환','Final pick · Evolve or switch'):
     t('첫 선택 · 41경기 후 진화 또는 전환','Pick one · Evolve or switch after 41')):
     current?(s.identity.decided?t('이번 도전의 팀 철학','Locked for this run'):t('41경기 후 강화 또는 전환','Evolve or switch after game 41')):
     s.phase==='tower'?t('다음 도전에서 선택할 수 있습니다.','Available on your next run.'):lesson?t('지난 타워 복기 · 5경기 후 후보 3+1','Tower film · 3+1 styles after game 5'):t('5경기를 치르면 이 중 세 가지가 제시됩니다.','Three of these styles will be offered after game 5.');

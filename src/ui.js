@@ -906,6 +906,7 @@ function benchPreview(){
   if(!isCareer() || state.match || state.roster.filter(available).length<5)return "";
   const {bench,cover}=benchCoverage(state);
   const count=rosterText("출전 가능 벤치 "+bench.length+"명","Available bench: "+bench.length);
+  if(bench.length>=7)return '<div class="benchPreview"><strong>'+h(count)+'</strong>'+btn("benchCoverage",rosterText("교체 명단","Backups"),"compact")+'</div>';
   const names=[...new Set(cover.map(c=>c.backup).filter(Boolean))].map(coverageLabel);
   const replacement=names.length ? names.slice(0,2).join(" · ")+(names.length>2?" +"+(names.length-2):"") : coverageLabel(null);
   return '<div class="benchPreview"><strong>'+h(count)+'</strong>'+
@@ -1114,10 +1115,13 @@ function betweenGames(jump=""){
     const text=pending?localize(r.name)+" · "+promiseText(r.promise)+" ›":relationshipTitle(r);
     labels.push(btn(pending?"promiseRotation":"relationshipDesk",h(text),"compact"));
   }
+  const meeting=r?labels.pop():"";
+  const priority=issue&&!issue.response?issueDeskButton(issue):meeting;
+  const secondary=(priority!==meeting?meeting:"")+(issue&&issue.response?issueDeskButton(issue):"");
   const context=info?btn("matchBrief",h(info)+' <span aria-hidden="true">›</span>',"prep-details",
     `aria-haspopup="dialog" aria-label="${h(rosterText("상대 분석 · ","Opponent report · ")+info)}"`):"";
   const receipt=lastIssue?`<details class="club-issue-receipt"><summary>${rosterText("결과","Outcome")} · ${h(issueText(lastIssue.title))}</summary><small>${h(clubIssueOutcome(lastIssue))}</small></details>`:"";
-  return `${filmLink(state,rosterText,h,true)}<section class="office-notes betweenGames"><h2>${title}${rival}${jump}</h2>${context}${labels.length?`<div class="actions">${labels.join("")}</div>`:""}${issue?issueDeskButton(issue):""}${result?`<small>${h(result)}</small>`:""}${receipt}</section>`;
+  return `<section class="office-notes betweenGames">${priority}<h2>${title}${rival}${jump}</h2>${context}${labels.length?`<div class="actions">${labels.join("")}</div>`:""}${secondary}${result?`<small>${h(result)}</small>`:""}${receipt}</section>${filmLink(state,rosterText,h,true)}`;
 }
 function showMatchBrief(){
   const b=matchBrief(state);
@@ -1295,7 +1299,7 @@ function towerGate(){
     <strong>${rosterText(rank+'위 → '+floor+'층 시작','#'+rank+' → Floor '+floor)}</strong>
     <p>${rosterText((floor===1?'건너뛴 층 없음':(floor-1)+'개 층 건너뜀')+' · 정복까지 '+(16-floor)+'승',(floor-1)+' skipped · '+(16-floor)+' wins to clear')}</p>
     <aside>${bands}</aside>
-    <p>${rosterText('7일 휴식 완료. 이제 매 층이 단판입니다. 한 번 지면 도전이 끝납니다.','After 7 days off, every floor is a single game. One loss ends your run.')}</p>
+    <p>${rosterText('7일 휴식 완료 · 단판 탈락 시 다음 도전에 1명 계승 가능','7 days off · One loss ends the run. Carry one player into your next run.')}</p>
     <b>${floor}F · ${state.opponentYear} ${h(teamLabel(state.opponent))}</b>
     ${btn("enterTower",rosterText("타워 입장 →","Enter tower →"),"primary")}
   </article></section>`;
@@ -1308,7 +1312,13 @@ function towerBadges(s){
   const seals=[3,6,9,12,15].map(n=>'<i class="'+(n<first?'missed':n<s.floor?'cleared':n<s.floor+3?'next':'')+'">'+n+'</i>').join('');
   return '<b class="towerSeals">'+seals+'</b>'+rosterText('정복까지 '+(16-s.floor)+'승 · ◆'+(s.stamps??0),(16-s.floor)+' wins left · ◆'+(s.stamps??0));
 }
-function roadToTower(){
+function runOverview(){
+  const tools=runStrip(state,runCtx())+previousRun(state,runCtx());
+  if(state.phase!=="regular" || state.games>=5)return tools+roadToTower();
+  return challengeLine(state,runCtx())+'<details class="runGuide"><summary>'+
+    rosterText("도전 정보 · 분석과 팀 철학","Run info · Scouting & styles")+'</summary>'+tools+roadToTower(false)+'</details>';
+}
+function roadToTower(showGoal=true){
   const floor=state.phase==="tower"?state.floor:0;
   const beforeRest=3-(floor-1)%3;
   const goal=floor===15?rosterText("결승 · 승리하면 타워 정복","Final · Win to clear"):
@@ -1322,7 +1332,7 @@ function roadToTower(){
     state.games?rosterText('현재 '+rank+'위 → 타워 '+predicted+'층 예상','#'+rank+' → Projected start '+predicted+'F'):rosterText('정규 시즌 1위 → 타워 4층 시작','Finish first → Start on 4F');
   const cells=Array.from({length:15},(_,i)=>'<i class="'+(i+1===floor?'here':i<skipped?'bypass':i<floor?'past':'')+'"></i>').join("");
   const chapter=!floor&&state.alternate?btn("routeDesk",rosterText("대진 선택 · ","Matchup · ")+h(localize(teamLabel(state.opponent)))+" / "+h(localize(teamLabel(state.alternate.team)))+" ›","routeBtn"):floor?'<small class="runChapter">'+towerBadges(state)+'</small>':('<small class="runChapter">'+seasonRace(state,rosterText)+'</small>');
-  return '<div class="towerTrack'+(floor?'':' regularTrack')+'">'+chapter+challengeLine(state,runCtx())+'<b>'+rosterText("정규 시즌","Season")+' '+state.games+'/82</b><span><i style="width:'+Math.min(100,state.games/82*100)+'%"></i></span><b>'+rosterText("타워","Tower")+' '+floor+'/15</b><div>'+cells+'</div><strong>'+route+'</strong>'+rotation+'</div>';
+  return '<div class="towerTrack'+(floor?'':' regularTrack')+'">'+chapter+(showGoal?challengeLine(state,runCtx()):"")+'<b>'+rosterText("정규 시즌","Season")+' '+state.games+'/82</b><span><i style="width:'+Math.min(100,state.games/82*100)+'%"></i></span><b>'+rosterText("타워","Tower")+' '+floor+'/15</b><div>'+cells+'</div><strong>'+route+'</strong>'+rotation+'</div>';
 }
 function openingRecruitNote(){
   const count=state.roster.length;
@@ -1405,7 +1415,7 @@ function dashboard() {
   const standings='<div class="office-stats">'+(half?film:"")+metric("전적",state.wins+"승 "+state.losses+"패")+metric("순위",state.games?ranking(state).indexOf(state.team)+1+" / 30":"—")+metric(isCareer()?"진행 경기":"부상 선수",isCareer()?state.games+" / "+cap:state.roster.filter(p=>!available(p)).length+"명")+'</div>';
   const finance=isCareer()?'<section class="office-notes"><h2>구단 현황</h2><div class="office-ledger">'+list("시즌",season)+list("운영 자금",num(state.money)+" M")+list("선수단",state.roster.length+"명")+list("부상 선수",state.roster.filter(p=>!available(p)).length+"명")+themeNote+'</div></section>':"";
   const form=isCareer()&&state.phase!=="ended"?careerForm():{};
-  return `<div class="office ${ready&&!opener?"officeReady":""} ${state.phase==="tower"?"towerOffice":""}" style="--jersey:${clubColor()}">${half?allStarOffice(half):fixtureCard}${isCareer()&&!state.match?eventPanel():""}${ready && !isCareer()?runStrip(state,runCtx())+previousRun(state,runCtx())+roadToTower():""}${ready?betweenGames(form.jump):""}${ready?clubLineup():""}${standings}${financialWarning()}${form.panel??""}${finance}</div>`;
+  return `<div class="office ${ready&&!opener?"officeReady":""} ${state.phase==="tower"?"towerOffice":""}" style="--jersey:${clubColor()}">${half?allStarOffice(half):fixtureCard}${isCareer()&&!state.match?eventPanel():""}${ready && !isCareer()?runOverview():""}${ready?betweenGames(form.jump):""}${ready?clubLineup():""}${standings}${financialWarning()}${form.panel??""}${finance}</div>`;
 
 }
 function seasonLabel(year) {
@@ -1858,7 +1868,8 @@ function careerPostgame(m){
   const closing=m.periods.at(-1);
   const recap=filmLink(state,rosterText,h)+sidelineRecap(m)|| (closing?'<div class="desk-recap"><small>'+h(periodLabel(m.periods.length)+" · "+closing.join(" – "))+'</small></div>':"");
   return '<section class="panel career-final">'+legendScore(wonMatch(m),m.opponent)+
-    recap+usage+gameMemory(state,{h,teamLabel,seasonLabel})+next+lastMatchDetails(m)+'</section>';
+    recap+gameMemory(state,{h,teamLabel,seasonLabel})+next+lastMatchDetails(m)+
+    (usage?'<details><summary>'+rosterText("전술 분석","Scheme breakdown")+'</summary>'+usage+'</details>':"")+'</section>';
 }
 function lastMatchDetails(m){
   const quarters=m.periods.map((score,i)=>list(periodLabel(i+1),score.join(" – "))).join("");
@@ -2154,7 +2165,7 @@ function rosterScreen() {
   });
   const editors=state.roster.length?`<div class="rosterEditors">${btn("autoLineupEdit",rosterText("자동 편성","Auto lineup"),"primary")}${btn("lineup",rosterText("수동 편성","Manual lineup"))}</div>`:"";
   const films=state.roster.filter(p=>seasonPairs(state,p).length).length;
-  const study=films?btn("seasonFilm",rosterText("시즌 연구 ","Film ")+films,"filmIndex"):"";
+  const study=films?btn("seasonFilm",rosterText("연구 "+films+"명","Film · "+films+(films===1?" player":" players")),"filmIndex"):"";
   const tools=state.roster.length?'<div class="rosterSort"><select aria-label="'+rosterText("정렬","Sort")+'" id="orderRoster">'+select(Object.keys(labels),rosterOrder,labels)+'</select>'+
     btn("compareRoster",rosterText("선수 비교","Compare"),"",' '+(state.roster.length>1?'':'disabled'))+study+'</div>':"";
   const resources=`<div class="rosterTools">${isCareer() && state.roster.length<12?btn("emergencyEdit","긴급 선수 영입"):""}${link("gacha","영입 센터")}${btn("archive","선수 도감")}</div>`;
@@ -2676,13 +2687,21 @@ function recordsScreen() {
 function achievementsScreen() {
   const team = milestoneTeam || state.team;
   const offers = franchiseMilestones.filter((m) => m.team === team);
-  const catalog =
-    field("프랜차이즈", "milestoneTeam", select(data.teams, team, cities)) +
-    offers
+  const progress=state.franchiseProgress;
+  const counts={
+    prospects:[progress?.developed?.[team]?.length??0,2],
+    eras:[progress?.eras?.[team]?.length??0,3],
+    dynasty:[progress?.streak?.[team]??0,3]
+  };
+  const done=m=>state.achievements.includes(m.name);
+  const tally=m=>counts[m.id.split("/")[1]];
+  const rank=m=>done(m)?-1:(tally(m)?.[0]??0);
+  offers.sort((a,b)=>rank(b)-rank(a));
+  const rows=offers
       .map(
         (m) =>
           '<div class="lineItem"><div><b>' +
-          h(m.name) +
+          h(m.name) + (!done(m)&&tally(m)?.[0]?" · "+tally(m).join("/"):"") +
           '</b><p class="small">' +
           h(m.description) +
           "</p></div><small>" +
@@ -2692,8 +2711,11 @@ function achievementsScreen() {
               : "보상 " + m.coins + "코인",
           ) +
           "</small></div>",
-      )
-      .join("");
+      );
+  const n=Math.min(3,offers.filter(m=>!done(m)).length);
+  const catalog=field("프랜차이즈","milestoneTeam",select(data.teams,team,cities))+
+    rows.slice(0,n).join("")+'<details class="moreGoals"><summary>'+
+    rosterText("나머지 도전","Other goals")+" · "+(rows.length-n)+'</summary>'+rows.slice(n).join("")+'</details>';
   return (
     panel("프랜차이즈 도전", catalog, "franchiseGoals") +
     panel(
