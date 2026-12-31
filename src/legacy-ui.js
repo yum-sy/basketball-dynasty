@@ -34,7 +34,8 @@ export function previousRun(s,ctx){
   const carry=last.inheritance;
   const note=!rematch && carry?ctx.h(ctx.localize(carry.name))+t(carry.retired?' 은퇴':' 계승',carry.retired?' retired':' returns'):'';
   return '<aside class="legacyFlash"><b>'+heading+' · '+last.floor+'F</b> '+duelLine(duel,ctx)+
-    (line||note?'<small>'+[line,note].filter(Boolean).join(' · ')+'</small>':'')+'</aside>';
+    (line||note?'<small>'+[line,note].filter(Boolean).join(' · ')+'</small>':'')+
+    (s.games===0?t('5경기 후 팀 철학 후보 3+1','3+1 styles after game 5'):'')+'</aside>';
 }
 export function legacyRewardNote(s,ctx){
   if(s.mode!=='legendary'||s.phase!=='ended'||!s.reward)return '';
@@ -73,7 +74,7 @@ export function legacyPanel(s,ctx){
   return '<section class="legacyPanel"><div class="legacyScore"><strong>'+head+'</strong> '+
     (identity?h(t(identity.ko,identity.en))+' '+s.identity.level:'')+
     (duel?'<b>'+duelLine(duel,ctx)+'</b>':'')+(story?'<small>'+story+'</small>':'')+'</div>'+
-    '<div class="legacyGuide">'+guide+'</div><div class="heirRow">'+cards+'</div>'+
+    '<div class="legacyGuide">'+t('다음 도전 팀 철학 후보 +1','Next run · One extra style option')+'<br>'+guide+'</div><div class="heirRow">'+cards+'</div>'+
     field(t('계승 선수','Carry over'), 'inheritId','<option value="">'+t('계승 없이 도전','Start without a player')+'</option>'+playerOptions())+
     '<div id="inheritNote" aria-live="polite"></div>'+
     btn('inherit',t('새 도전 시작 →','Start next run →'),'primary')+

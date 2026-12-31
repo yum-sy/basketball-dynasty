@@ -2,7 +2,7 @@ import {secondPlan,planName,answerTo} from './dynasty.js';
 import {rivalReport} from './tower-report.js';
 import {runRule,freshDuo,isRevenge,rivalTeam} from './run-rules.js';
 import {runGoals} from './tower-goals.js';
-import {draftOptions,scouting,franchiseSeries,scoutCost} from './run-plan.js';
+import {draftOptions,towerLesson,scouting,franchiseSeries,scoutCost} from './run-plan.js';
 import {branchOf,specialty,branchEligible} from './identity-branches.js';
 import {identityPlan,identityUsage} from './identity-plan.js';
 import {identities,identityFit,pathPreview} from './identity.js';
@@ -16,7 +16,7 @@ const badges={break:'»',motion:'∞',arc:'Ⅲ',towers:'Ⅱ',press:'×',bench:'�
 export function runStrip(s,{rosterText:t,btn}){
   const draft=draftOptions(s),current=byId(s.identity?.id);
   const branch=branchOf(s.identity);
-  const title=draft.length?(current?t('강화 또는 전환','Evolve or switch'):t('팀 철학 선택','Choose identity')):
+  const title=draft.length===4?t('팀 철학 3+1','Identity 3+1'):draft.length?(current?t('강화 또는 전환','Evolve or switch'):t('팀 철학 선택','Choose identity')):
     current?localized(branch??current,t)+' '+(s.identity.level===2?'Ⅱ':'Ⅰ')+' · '+identityFit(s,current.id)+'%':s.phase==='tower'?t('팀 철학 미선택','No team identity'):t('5경기 후 팀 철학 선택','Identity after game 5');
   const scout=s.scoutedGame===s.history.length;
   const rule=runRule(s),duo=freshDuo(s),revenge=isRevenge(s);
@@ -77,10 +77,15 @@ export function identityDesk(s,ctx,selected){
   const ids=draft.length?draft:current?[current.id]:identities.map(x=>x.id);
   const [picked,key]=(selected??'').split('/');
   const id=ids.includes(picked)?picked:ids[0], x=byId(id);
-  const intro=draft.length?(current?t('마지막 선택 · 진화 또는 전환','Final pick · Evolve or switch'):
+  const lesson=towerLesson(s);
+  const extra=draft.length===4;
+  const stat={bench:['벤치 득점','Bench PTS'],threeMade:['3점','3PM'],reb:['리바운드','REB'],
+    ast:['도움','AST'],tov:['실책','TO'],fta:['자유투 시도','FTA'],forfeit:['몰수','Forfeit']}[lesson?.key];
+  const film=stat?t(...stat)+' → '+localized(byId(lesson.style),t):t('후보 하나 추가','Extra style');
+  const intro=extra?t('타워 복기 · ','Tower film · ')+film:draft.length?(current?t('마지막 선택 · 진화 또는 전환','Final pick · Evolve or switch'):
     t('첫 선택 · 41경기 후 진화 또는 전환','Pick one · Evolve or switch after 41')):
     current?(s.identity.decided?t('이번 도전의 팀 철학','Locked for this run'):t('41경기 후 강화 또는 전환','Evolve or switch after game 41')):
-    s.phase==='tower'?t('다음 도전에서 선택할 수 있습니다.','Available on your next run.'):t('5경기를 치르면 이 중 세 가지가 제시됩니다.','Three of these styles will be offered after game 5.');
+    s.phase==='tower'?t('다음 도전에서 선택할 수 있습니다.','Available on your next run.'):lesson?t('지난 타워 복기 · 5경기 후 후보 3+1','Tower film · 3+1 styles after game 5'):t('5경기를 치르면 이 중 세 가지가 제시됩니다.','Three of these styles will be offered after game 5.');
   const evolve=current?.id===id && draft.length;
   const locked=branchOf(s.identity);
   const choices=evolve||locked?pathPreview(s,id):[];
@@ -92,10 +97,11 @@ export function identityDesk(s,ctx,selected){
       h(localize(selectedPath.lead.name))+' · '+t('특기 ','Skill ')+Math.round(selectedPath.rating)+
       (selectedPath.avg==null?'':' · '+labels[path.metric]+' '+selectedPath.avg.toFixed(1)+t('/경기','/G')):
       t('현재 로테이션에 필요한 인원 부족','Missing rotation players'))+'</small></section>':'';
-  return '<section class="styleDesk"><p>'+intro+'</p><div>'+ids.map(key=>{
+  return '<section class="styleDesk"><p>'+intro+'</p><div'+(extra?' class="legacyDraft"':'')+'>'+ids.map(key=>{
     const item=byId(key),fit=identityFit(s,key);
-    return btn('viewStyle','<i>'+badges[key]+'</i>'+localized(item,t)+'<b>'+fit+'%</b><meter min="0" max="100" value="'+fit+'"></meter>','',`data-id="${key}" aria-pressed="${key===id}"`);
-  }).join('')+'</div><small>'+(evolve?t('★ 추천 기준 · 특기와 시즌 기록','★ Pick by skills and stats'):t('선수단·전술 적합도 · 승률과 별도','Fit measures roster and tactics'))+'</small>'+
+    const bonus=extra && key===draft.at(-1);
+    return btn('viewStyle','<i>'+(bonus?'+':badges[key])+'</i>'+localized(item,t)+'<b>'+fit+'%</b><meter min="0" max="100" value="'+fit+'"></meter>',bonus?'legacyChoice':'',`data-id="${key}" aria-pressed="${key===id}"`);
+  }).join('')+'</div><small>'+(extra?t('4개 중 1개 · 적합도는 승률과 별도','Pick one · Fit is not win rate'):evolve?t('★ 추천 기준 · 특기와 시즌 기록','★ Pick by skills and stats'):t('선수단·전술 적합도 · 승률과 별도','Fit measures roster and tactics'))+'</small>'+
     '<h3>'+localized(x,t)+(evolve?' Ⅰ → Ⅱ':'')+'</h3><p>'+localized(x,t,'fit')+'</p><p class="perk">+ '+localized(x,t,'benefit')+'</p><p class="cost">− '+localized(x,t,'cost')+'</p>'+
     paths+planCard(s,id,draft.length,ctx)+
     (!draft.length&&current?identityEvidence(s,t):'')+

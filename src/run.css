@@ -108,3 +108,8 @@
   #dialogbody .towerMatchup .lineItem{display:grid;grid-template-columns:1fr;gap:2px}
   #dialogbody .towerMatchup b{text-align:left}
 }
+.styleDesk>div.legacyDraft{grid-template-columns:repeat(2,minmax(0,1fr))}
+.styleDesk .legacyDraft button[data-act=viewStyle]{grid-template-columns:auto 1fr auto;align-items:center;align-content:center;min-height:44px;padding:4px;font-size:13px}
+.styleDesk .legacyDraft i{font-size:15px}
+.styleDesk .legacyDraft meter{grid-column:1/-1;width:100%}
+.styleDesk .legacyDraft .legacyChoice{border-color:#ffb852}

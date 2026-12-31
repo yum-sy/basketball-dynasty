@@ -5,6 +5,18 @@ import {assemble} from './league.js';
 import {coachPlan,readCounter} from './ai.js';
 import {available} from './health.js';
 
+// One extra option, never an extra activation. The last climb supplies
+// the film. A clear must not offer fewer choices than deliberate defeat.
+const lessonStyle={
+  reb:'towers',bench:'bench',forfeit:'bench',ast:'motion',threeMade:'arc',tov:'motion',fta:'ace'
+};
+export function towerLesson(s){
+  const last=s.seasons?.at(-1);
+  if(s.mode!=='legendary'||!['towerLoss','clear'].includes(last?.result))return null;
+  const key=last.lastDuel?.contrast?.key;
+  return {key,style:lessonStyle[key]};
+}
+
 export function draftOptions(s){
   if(s.mode!=='legendary'||s.phase!=='regular'||s.games<5||s.games>=82||s.match||s.pending.length||s.reward)return [];
   const prior=s.identity;
@@ -17,7 +29,16 @@ export function draftOptions(s){
     const j=Math.floor(seed/4294967296*(i+1));
     [deck[i],deck[j]]=[deck[j],deck[i]];
   }
-  return prior?[prior.id,...deck.slice(0,2)]:deck.slice(0,3);
+  if(prior)return [prior.id,...deck.slice(0,2)];
+  const lesson=towerLesson(s);
+  const picks=deck.slice(0,3);
+  if(lesson){
+    // Guarantee a path to address the previous gap, or explore a fourth
+    // shuffled style when that path already exists or old film is missing.
+    const answer=lesson.style;
+    picks.push(deck.slice(3).includes(answer)?answer:deck[3]);
+  }
+  return picks;
 }
 export function scouting(s){
   const scratch={...s};
