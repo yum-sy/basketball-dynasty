@@ -41,3 +41,11 @@ test('a missed shot cannot be credited as a training moment and the receiver can
   const m={sides:[[p,q]],newcomers:['a'],events:[{side:0,type:'miss',playerId:'a',shotType:'threePoint',court:{}}]};
   assert.deepEqual(storyPlays(m),[]);
 });
+
+test('a duo stays in game order between a debut and a training highlight',()=>{
+  const roster=[{id:'A'},{id:'B'},{id:'C',attributes:{threePoint:84}}];
+  const basket=(playerId,assistId)=>({court:{},side:0,type:'make',shotType:'threePoint',assistId,playerId});
+  const m={sides:[roster],gains:[{id:'C',gains:{threePoint:82}}],newcomers:['A'],
+    events:[basket('A','B'),basket('A','B'),basket('C','A')]};
+  assert.deepEqual(storyPlays(m).map(r=>[r.index,r.from??r.count??'debut']),[[0,'debut'],[1,2],[2,82]]);
+});

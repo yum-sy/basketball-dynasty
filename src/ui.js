@@ -288,44 +288,51 @@ function clearPlayback(){
   tacticReview=[];
   clip=null;clipTime=0;clipThrough=0;resumeKey="";lastFrame=null;checkpointSecond=-1;
 }
+// The match checkpoint can precede the visible scoreboard by many possessions.
+// Rebuild only the bookmarked frame; previewing it must not start or commit play.
+function savedFrame(s){
+  const key=matchKey(s);
+  for(const [area,prefix] of [["sessionStorage","bd-watch-"],["localStorage","bd-resume-"]]){
+    try{
+      const stored=JSON.parse(window[area].getItem(prefix+s.mode));
+      if(stored?.key!==key||!Object.hasOwn(watchLabels,stored.mode))continue;
+      const review=[0,1].filter(side=>Array.isArray(stored.reviewSides)&&stored.reviewSides.includes(side));
+      if(stored.index===null)return {review};
+      const through=stored.previousThrough??0;
+      const saved=planClip(s,stored.mode,through,false,review,stored.stopAtBench===true,stored.stopAtRisk===true);
+      if(!saved.event||saved.index!==stored.index)continue;
+      saved.stopAtRisk=stored.stopAtRisk===true;
+      saved.stopAtBench=stored.stopAtBench===true;
+      saved.previousThrough=through;
+      let phase=stored.position;
+      if(!Number.isFinite(phase)){
+        // Older releases stored elapsed milliseconds on a linear clock.
+        const seconds=saved.startClock-saved.event.clock;
+        const oldDuration=saved.detailed && saved.mode==="CLUTCH" && saved.event.quarter>=4 && saved.event.clock<=120
+          ?Math.max(350,seconds*1000/saved.clockStop):saved.detailed?Math.max(1250,Math.min(3200,seconds*170)):saved.mode==="FAST"?500:650;
+        phase=Math.max(0,Number(stored.elapsed)||0)/oldDuration;
+      }
+      const elapsed=timeAt(saved,Math.min(1,Math.max(0,phase)));
+      saved.soundProgress=progressAt(saved,elapsed);
+      return {review,saved,elapsed,pending:stored.pending};
+    }catch{/* A stale tab must not mask a valid local bookmark. */}
+  }
+  return {review:[]};
+}
 function restorePlayback(){
   if(!state?.match || page!=="match")return;
   const key=matchKey(state);
   if(clip?.before===state || resumeKey===key)return;
   clearPlayback();resumeKey=key;
-  try{
-    // A tab can retain a cursor from a different match or an older release.
-    // Read independently so a stale or malformed tab cannot mask a valid save.
-    let stored;
-    for(const [area,prefix] of [["sessionStorage","bd-watch-"],["localStorage","bd-resume-"]]){
-      try{
-        const candidate=JSON.parse(window[area].getItem(prefix+state.mode));
-        if(candidate?.key===key && Object.hasOwn(watchLabels,candidate.mode)){
-          stored=candidate;
-          break;
-        }
-      }catch{/* Try the other storage area. */}
-    }
-    if(!stored)return;
-    tacticReview=[0,1].filter(side=>stored.reviewSides?.includes(side));
-    if(stored.index===null)return;
-    const saved=planClip(state,stored.mode,stored.previousThrough,false,reviewSides(),stored.stopAtBench===true,stored.stopAtRisk===true);
-    if(!saved.event || saved.index!==stored.index)return;
-    if(stored.pending && saved.next.match){
-      try{atBoundary(saved.next,stored.pending);saved.pending=stored.pending;}
-      catch{/* A removed playbook option must not invalidate the saved frame. */}
-    }
-    clip=saved;clip.stopAtRisk=stored.stopAtRisk===true;clip.stopAtBench=stored.stopAtBench===true;clip.previousThrough=stored.previousThrough;clipThrough=watch===clip.mode?clip.through:0;prepareCourt();
-    if(Number.isFinite(stored.position))clipTime=timeAt(clip,stored.position);
-    else{
-      // Earlier bookmarks used a linear clock and stored elapsed milliseconds.
-      const seconds=clip.startClock-clip.event.clock;
-      const oldDuration=clip.detailed && clip.mode==="CLUTCH" && clip.event.quarter>=4 && clip.event.clock<=120
-        ?Math.max(350,seconds*1000/clip.clockStop):clip.detailed?Math.max(1250,Math.min(3200,seconds*170)):clip.mode==="FAST"?500:650;
-      clipTime=timeAt(clip,Math.min(1,Math.max(0,Number(stored.elapsed)||0)/oldDuration));
-    }
-    clip.soundProgress=progressAt(clip,clipTime);
-  }catch{}
+  const {review,saved,elapsed,pending}=savedFrame(state);
+  tacticReview=review;
+  if(!saved)return;
+  if(pending && saved.next.match){
+    try{atBoundary(saved.next,pending);saved.pending=pending;}
+    catch{/* The saved play remains usable after a playbook change. */}
+  }
+  clip=saved;clipTime=elapsed;clipThrough=watch===clip.mode?clip.through:0;
+  prepareCourt();
 }
 function go(to) {
   close();
@@ -695,7 +702,11 @@ function resumeBrief(s){
   if(s.pending?.length)return rosterText("영입 결정 "+s.pending.length+"명","Recruit decisions · "+s.pending.length);
   if(s.reward)return rosterText("경기 보상 선택","Choose a reward");
   const last=s.history?.at(-1);
-  if(s.match)return localize(teamLabel(s.match.opponent))+" · "+periodLabel(s.match.quarter)+" "+clockLabel(s.match.clock)+" · "+s.match.score.join("–");
+  if(s.match){
+    const {saved}=savedFrame(s);
+    const view=saved?moment(saved,saved.soundProgress):s.match;
+    return localize(teamLabel(s.match.opponent))+" · "+periodLabel(view.quarter)+" "+clockLabel(view.clock)+" · "+view.score.join("–");
+  }
   if(s.phase==="ended")return s.mode==="career"?rosterText("커리어 결산","Career summary"):rosterText("도전 결산","Run summary");
   if(s.phase==="offseason")return rosterText("시즌 결산","Season review");
   const result=last?(last.won?rosterText("승 ","W "):rosterText("패 ","L "))+last.score.join("–")+" · ":"";
@@ -735,8 +746,11 @@ function coachTrail(){
     const count=new Map();
     for(const r of trail)if(r[key])count.set(r[key],(count.get(r[key])??0)+1);
     if(!count.size)return "";
-    const [id,n]=[...count].sort((a,b)=>b[1]-a[1])[0];
-    return '<b>'+h(localize(tacticLabels[id]??id))+rosterText(" 중심 "+n+"경기"," led "+n+" games")+'</b>';
+    const n=Math.max(...count.values());
+    const names=[...count].filter(([,games])=>games===n).map(([id])=>localize(tacticLabels[id]??id));
+    const group=key==="top"?rosterText("공격","Offense"):rosterText("수비","Defense");
+    const games=rosterText(n+"경기",n===1?"1 game":n+" games");
+    return '<b>'+group+' · '+h(names.join(" / "))+' · '+(names.length>1?rosterText("각 "+games,games+" each"):games)+'</b>';
   }).join("");
   const calls=trail.reduce((a,r)=>a+r.calls,0);
   return '<details class="coachCareer"><summary>'+rosterText("내 경기 운영 · 최근 "+trail.length+"경기","My coaching · Last "+trail.length)+'</summary>'+

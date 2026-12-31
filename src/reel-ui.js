@@ -65,10 +65,11 @@ export function openReel(match,{switches=null,court={},floor=0,modal,h,periodLab
     if(reel===stories){
       const e=events[index],row=stories[n];
       const name=id=>localize(find(match,0,id)?.name??'');
+      const tag=row.passer?text('호흡','Duo'):row.from!=null?text('성장','Growth'):text('영입','Debut');
       const label=row.passer?name(row.passer)+' → '+name(row.id):name(row.id);
-      const note=row.passer?text('도움 ','AST ')+row.count:localize(attrNames[row.key])+' '+(row.from!=null?row.from+' → '+row.to:text('영입 첫 경기','Debut'));
+      const note=row.passer?text('도움 ','AST ')+row.count:localize(attrNames[row.key])+(row.from!=null?' '+row.from+' → '+row.to:'');
       const action=localize(tacticLabels[e.court[e.side?'defense':'offense']]??'');
-      return '<button type="button" data-seek="'+n+'"><small>'+periodLabel(e.quarter)+' '+clockLabel(e.clock)+'</small><span>'+h(label)+'<small>'+h(note+' · '+action)+'</small></span><b>▶</b></button>';
+      return '<button type="button" data-seek="'+n+'"><small>'+periodLabel(e.quarter)+' '+clockLabel(e.clock)+'</small><span>'+tag+' · '+h(label)+'<small>'+h(note+' · '+action)+'</small></span><b>▶</b></button>';
     }
     if(tactic){
       const e=events[index];

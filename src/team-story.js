@@ -49,7 +49,7 @@ export function storyPlays(m){
     links.set(key,{index,start:index,id:e.playerId,passer:e.assistId,count:(links.get(key)?.count??0)+1});
   });
   const best=[...links.values()].sort((a,b)=>b.count-a.count);
-  return [...out.sort((a,b)=>Number(b.from!=null)-Number(a.from!=null)),...best.filter(p=>p.count>=2).slice(0,3)];
+  return [...out,...best.filter(p=>p.count>=2).slice(0,3)].sort((a,b)=>a.index-b.index);
 }
 export function recordBench(s,m){
   if(!m.events.length)return;
