@@ -114,6 +114,7 @@ try {
   await click("coach");
   await nav("match");
   await click("openmatch");
+  await click("focusCourt");
   await click("step");
   await page.setViewportSize({ width: 360, height: 720 });
   for (const id of ["quickOffense", "quickDefense"]) {
@@ -166,13 +167,14 @@ try {
   assert(tiles.every((tile) => tile.height >= 44));
   assert(tiles.at(-1).bottom - tiles[0].top < 360);
   const lastPlayer = rosterButtons.last();
-  const playerName = await lastPlayer.locator("strong").textContent();
+  const playerName = await lastPlayer.locator("strong").getAttribute("aria-label");
   await lastPlayer.click();
   await page.getByRole("dialog", { name: playerName, exact: true }).waitFor();
   await dismiss();
   await page.setViewportSize(startingViewport);
   await nav("match");
   await click("openmatch");
+  await click("focusCourt");
   await page.locator("#quickDefense").waitFor();
   assert.equal(await page.locator("#quickDefense, [data-act=timeout]").count(), 2);
   await click("skip");

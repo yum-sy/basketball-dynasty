@@ -68,6 +68,7 @@ import "./management-ui.css";
 import {ratingMeter,ratingLegend,inspectRating} from "./rating-meter.js";
 import {attributeCeiling} from "./training-caps.js";
 import {renderTraining,updateTraining,completedTraining} from "./training-ui.js";
+import {callIcon} from './play-icons.js';
 import {highlightDetails,highlightLabel,watchLabels,watchDescriptions,clutchBenchWindow,planClip,moment,progressAt,timeAt,matchKey} from "./watch-playback.js";
 import {getLanguage,setLanguage,localize,translateTree} from "./i18n.js";
 import { playerNameMatches } from "./game-locale.js";
@@ -246,7 +247,6 @@ $("modal").addEventListener("close",()=>{
 function close() {
   if ($("modal").open) $("modal").close();
 }
-let focusCourt=false;
 let nameCache;
 function courtOptions(live){
   if(!live||!state)return {};
@@ -731,7 +731,6 @@ function route(event) {
   close();
   stop();
   const [m, p, subpage] = location.hash.slice(1).split("/");
-  if(state?.mode!==m)focusCourt=false;
   state = saves[m] || null;
   page = state && Object.hasOwn(screens, p) ? p : "home";
   if (!isCareer() && ["club", "achievements", "training"].includes(page))
@@ -1658,8 +1657,12 @@ function openCallSheet(side,timeout=false,automatic=false){
   const latest=form.keys().next().value;
   const compare=latest?btn("compareCalls",`<strong>${rosterText("맞대결 기록","Matchup log")}</strong><small>${h(localize(tacticLabels[latest]))} · ${h(form.get(latest).at(-1))} ›</small>`,
     "compareCalls",'aria-pressed="false"'):"";
-  const call=tactic=>btn("callPlay",`<strong>${counter===tactic?"★ ":""}${h(localize(tacticLabels[tactic]))}${tactic===base?'<span class="scheme-base">'+rosterText("기본","Base")+'</span>':""}</strong><small>${h(conflict && tactic===counter?rosterText("1대1 · 무빙 파이브 약화","1v1 · Moving Five penalty"):tacticDescription(tactic))}</small>${form.has(tactic)?`<small class="formLine" hidden>${h(form.get(tactic).join(" · "))}</small>`:""}`,"",
+  const call=tactic=>{
+    const {action,icon,risk}=callIcon(tactic,rosterText);
+    const cost=conflict && tactic===counter?rosterText("무빙 파이브 약화","Moving Five penalty"):risk;
+    return btn("callPlay",`${icon}<strong>${counter===tactic?"★ ":""}${action}</strong><small>${h(localize(tacticLabels[tactic]))}${tactic===base?'<span class="scheme-base">'+rosterText("기본","Base")+'</span>':""}${cost?" · "+h(cost):""}</small>${form.has(tactic)?`<small class="formLine" hidden>${h(form.get(tactic).join(" · "))}</small>`:""}`,"",
     `data-side="${side}" data-tactic="${h(tactic)}" aria-pressed="${(clip?.pending?.calls?.[side]??m.playCalls?.[side])===tactic}"`);
+  };
   const title=automatic?rosterText("클러치 작전판","Clutch play call"):timeout?rosterText("작전타임","Timeout"):rosterText("한 포제션 지시","Call one possession");
   const huddle=timeout?`<canvas class="timeout-floor" data-arena="timeout" role="img" aria-label="${rosterText("선수들이 벤치의 감독에게 모입니다","Players gathering around their coach at the bench")}"></canvas>`:"";
   modal(title,`${huddle}<p class="small">${timeout?rosterText("1회 지시 · 공수 첫 슛까지 효과 2배","One call · 2× first shot per side"):rosterText("한 번만 적용 · 반복 지시 보너스 없음","One play only · No bonus for repeats")}</p>
@@ -1735,6 +1738,10 @@ function matchScreen() {
     );
   const currentClip=clip?.before===state?clip:null;
   const signal=readBenchSignal(m);
+  const focusCourt=pref('controls',state.mode)==='focus';
+  const layout=btn('focusCourt',focusCourt?rosterText('상세 조작 ＋','More +'):rosterText('집중 관전','Focus'),'','aria-expanded='+!focusCourt);
+  const options=btn("watchOptions",watchLabels[watch],"watch-mode");
+  const result=btn("skip", "결과 보기");
   const simple = !isCareer() && state.phase === "regular";
   const queued=currentClip?.pending;
   const waiting=[0,1].filter(i=>queued?.calls?.[i] || queued?.tactics?.[i?"defense":"offense"]);
@@ -1767,9 +1774,9 @@ function matchScreen() {
   return `<section class="live-match${focusCourt?" focused":""}" style="--home:${home};--away:${away}" data-watch-mode="${watch}" data-watch-event="${m.events.length}" data-watch-quarter="${m.quarter}" data-watch-clock="${m.clock}" data-watch-progress="1"><div class="score"><div><span>${h(teamLabel(state.team))}</span><b>${num(m.score[0])}</b></div><div><small>${periodLabel(m.quarter)}</small><strong>${clockLabel(m.clock)}</strong>${strength}</div><div><span${m.rivalStyle?' translate="no"':""}>${h(awayLabel)}</span><b>${num(m.score[1])}</b></div></div>
     <div class="match-floor">${pref("camera",state.mode)==="wide"?'<canvas width="472" height="96" class="courtOverview" aria-hidden="true"></canvas>':""}<small class="instantBadge" hidden>${rosterText("↻ 다시 보기","↻ Replay")}</small>${simple?liveGoal(state,m,runCtx()):""}<canvas data-arena="match" class="court" aria-label="포제션별 경기 상황"></canvas><div class="onAir" hidden><canvas aria-hidden="true"></canvas><div><strong></strong><span></span></div><button data-act="runCall" hidden>${rosterText("대응 작전","Counter")}</button></div>${quickTactics}${reviewCue || receipt?`<div class="court-instruction" data-side="${reviewSide??""}" role="status">${receipt}${reviewCue&&!receipt?`<b${executing?' data-stage="live"':""}>${stage}</b> ${h(reviewCue)}`:""}</div>`:""}</div>
     <div class="call" aria-live="off"><small data-watch-beat></small> <span data-watch-call>${h(exitCall(m.last) || playCaption(m.last,localize,rosterText) || (!m.events.length && towerStory(state,rosterText)) || "경기 시작을 기다립니다.")}</span></div>
-    <div class="match-controls">${btn("play", !watching ? "▶ 관전" : "Ⅱ 일시정지", "primary")}${btn("benchCall",rosterText("작전 지시","Call play")+(signal?`<small class="bench-signal">${rosterText("벤치 보고","Bench note")}</small>`:""),"sideline-call")}${simple ? "" : btn("step", rosterText("다음 공격","Next play"))}${btn("watchOptions",watchLabels[watch],"watch-mode")}${btn("skip", "결과 보기")}</div>
+    <div class="match-controls">${btn("play", !watching ? "▶ 관전" : "Ⅱ 일시정지", "primary")}${btn("benchCall",rosterText("작전 지시","Call play")+(signal?`<small class="bench-signal">${rosterText("벤치 보고","Bench note")}</small>`:""),"sideline-call")}${focusCourt?quickTimeout:(simple?"":btn("step", rosterText("다음 공격","Next play")))+options+result}</div>
     ${possessionPanel(currentClip ? {...m,ball:currentClip.event.side}:m)}
-    <div class="match-sheets">${focusCourt?quickTimeout:btn("matchStats", "박스 스코어")}${btn("matchPlayers", "라인업")}${btn("matchCoaching", "감독 전술")}${btn("focusCourt",focusCourt?rosterText("기본 화면","Normal"):rosterText("집중 관전","Focus"),"","aria-pressed="+focusCourt)}</div></section>`;
+    <div class="match-sheets">${focusCourt?options+layout+result:btn("matchStats", "박스 스코어")+btn("matchPlayers", "라인업")+btn("matchCoaching", "감독 전술")+layout}</div></section>`;
 
 }
 function boxScore(m) {
@@ -3654,7 +3661,7 @@ async function click(a) {
     if(!(await finishClip()))return;
     if(!state?.match){close();return;}
   }
-  if(act==="focusCourt"){focusCourt=!focusCourt;render();return;}
+  if(act==="focusCourt"){setPref('controls',pref('controls',state.mode)==='focus'?'full':'focus',state.mode);render();return;}
   if(act==="callDetails" && state.match){stop();render();callDetails();return;}
   if(act==="balancePreview"){autoLineupEditor("balanced");return;}
   if(act==="reviewClass"){reviewClass(a.dataset.optimize==="true");return;}

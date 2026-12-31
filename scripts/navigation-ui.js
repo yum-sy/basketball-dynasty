@@ -66,6 +66,7 @@ try{
           return document.documentElement.scrollWidth<=innerWidth+1&&nav.scrollWidth<=nav.clientWidth+1&&content.scrollWidth<=content.clientWidth+1;
         }),[lang,width,height,screen].join(" "));
       }
+      if(await page.locator(".live-match.focused").count())await page.click("[data-act=focusCourt]");
       for(const selector of ["#quickOffense","#quickDefense",'[data-act="matchStats"]']){
         const rect=await page.locator(selector).boundingBox();
         assert(rect&&rect.y>=0&&rect.y+rect.height<=height,[lang,width,height,selector].join(" "));

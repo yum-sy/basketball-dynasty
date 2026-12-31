@@ -4,6 +4,7 @@ export const choices={
   confirmSkip:['off','on'],instantReplay:['off','on'],
   watch:['FAST','SMART','CLUTCH'], speed:[1,1.5,2,3], stop:['clutch','risk','off'],
   camera:['broadcast','zoom','wide'], names:['key','all','none'],
+  controls:['focus','full'],
   routes:['calls','all','off'], highlights:['full','short','off'],
   intro:['once','always','skip'], reveal:['full','quick','instant'],
   density:['normal','compact','large'], haptics:['on','off'], duck:['on','off']

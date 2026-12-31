@@ -110,6 +110,7 @@ try{
     },mode);
     await page.goto(base+"#"+mode+"/match");await page.reload();
     if(mode==="career"){
+      await act(page,"focusCourt").click();
       await act(page,"step").click();
       await page.waitForFunction(()=>document.querySelector(".live-match")?.dataset.watchQuarter==="2");
       const stepSounds=await names(page);

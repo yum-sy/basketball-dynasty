@@ -27,6 +27,7 @@ try{
   await page.goto(server.resolvedUrls.local[0]+"#career/match");
   await page.reload();
   await board.waitFor();
+  await page.click("[data-act=focusCourt]");
   await play.click();
   await page.waitForFunction(()=>Number(document.querySelector(".live-match")?.dataset.watchProgress)>.10);
   await play.click();

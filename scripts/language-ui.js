@@ -132,6 +132,8 @@ try {
     }
     await nav("match");
     await act("openmatch");
+    await audit("focus "+mode);
+    await act("focusCourt");
     if(mode==="career") await act("step");
     else await page.locator(".score").waitFor();
     await audit("live "+mode);

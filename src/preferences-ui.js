@@ -13,6 +13,7 @@ const labels={
   stop:[['자동 정지','Pause'],['접전','Clutch'],['위기 포함','Risks too'],['끄기','Off']],
   speed:[['배속','Speed'],['1×','1×'],['1.5×','1.5×'],['2×','2×'],['3×','3×']],
   camera:[['카메라','Camera'],['중계','TV'],['확대','Zoom'],['전체','Wide']],
+  controls:[['경기 조작','Controls'],['집중','Focus'],['상세','Full']],
   names:[['선수명','Names'],['주요','Key'],['모두','All'],['숨김','Hide']],
   routes:[['동선','Paths'],['지시 시','Calls'],['항상','Always'],['숨김','Hide']],
   highlights:[['강조 효과','Effects'],['전체','Full'],['짧게','Short'],['끄기','Off']]
@@ -40,7 +41,7 @@ export function preferencesView({tab,mode,language,files,build,volume,btn,t,prof
   const wide=t('전체 코트에서는 이름을 숨깁니다.','Wide view hides names.');
   const match='<div class="settingsTabs clubs">'+['career','legendary'].map((key,i)=>btn('settingsTab',
     i?t('레전더리','Legendary'):t('커리어','Career'),'','data-tab="match" data-mode="'+key+'" aria-pressed="'+(mode===key)+'"')).join('')+'</div>'+
-    ['watch','speed','stop','camera','names','routes','highlights','instantReplay'].map(group).join('')+
+    ['controls','watch','speed','stop','camera','names','routes','highlights','instantReplay'].map(group).join('')+
     '<small class="prefNote" aria-live="polite">'+note+'</small><small class="prefWide" '+(pref('camera',mode)==='wide'?'':'hidden')+'>'+wide+'</small>';
   const sound=volume('master',t('전체','Master'))+volume('crowd',t('관중','Crowd'))+volume('court',t('코트','Court'))+
     volume('machine',t('가챠 머신','Capsule machine'))+group('duck')+

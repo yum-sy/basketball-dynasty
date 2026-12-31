@@ -213,3 +213,12 @@
  #modal:has(.call-choices) #dialogbody .actions button{min-height:33px;padding-block:2px}
  #modal:has(.call-choices) #dialogbody .call-choices small{line-height:1.15;word-break:normal}
 }
+
+.in-game main .game-page .live-match.focused :is(.match-controls,.match-sheets){
+ display:grid;grid-template-columns:repeat(3,minmax(0,1fr))
+}
+.in-game main .game-page .live-match [data-act=skip]{margin-inline-start:6px;box-shadow:inset 2px 0 #957550}
+.in-game main .game-page .live-match.focused .match-controls button{min-width:0;font-size:clamp(12px,3.4vw,16px)}
+#modal .call-choices [data-act=callPlay]{grid-template-columns:clamp(21px,6vw,32px) minmax(0,1fr);column-gap:4px;text-align:left}
+#modal .call-choices svg{width:100%;grid-row:1/span 2;align-self:center}
+#modal .call-choices .formLine{grid-column:1/-1}

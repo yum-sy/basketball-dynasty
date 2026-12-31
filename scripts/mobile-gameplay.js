@@ -59,6 +59,8 @@ try {
     await controlFits('[data-act="openmatch"]');
     await act("openmatch").click();
     await page.waitForFunction(()=>document.querySelector(".score strong")?.textContent && document.querySelector(".score strong").textContent!=="12:00");
+    await controlFits('[data-act="timeout"]');
+    await act("focusCourt").click();
     await controlFits("#quickOffense"); await controlFits("#quickDefense");
     await controlFits('[data-act="matchStats"]');
     await act("skip").click();
