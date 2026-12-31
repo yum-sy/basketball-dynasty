@@ -79,7 +79,7 @@ try{
     localStorage.setItem("bd-language","en");
   });
   await page.goto(base+"#career/home");await page.reload();
-  await button("relationshipDesk").click();await button("relationship","trust").click();
+  await page.locator(".officeInbox>summary").click();await button("relationshipDesk").click();await button("relationship","trust").click();
   await page.locator("#modal").waitFor({state:"hidden"});
   await page.reload();await button("openmatch").click();await button("skip").click();
   await page.locator('[data-act="finalStats"]').waitFor();
@@ -94,7 +94,7 @@ try{
     s.roster=assemble(s,s.team,s.season);
     await (await import("/src/storage.js")).save(command(s,"skip"));
   });
-  await page.reload();await button("relationshipDesk").click();
+  await page.reload();await page.locator(".officeInbox>summary").click();await button("relationshipDesk").click();
   assert.match(await button("relationship","trust").innerText(),/3 three-point attempts/i);
   await button("relationship","trust").click();
   await page.locator("#modal").waitFor({state:"hidden"});
@@ -121,6 +121,8 @@ try{
     },language);
     await page.reload();
     const desk=button("clubIssueDesk");
+    assert.equal(await desk.isVisible(),false);
+    await page.locator(".officeInbox>summary").click();
     await desk.click();
     const decisions=page.locator("#modal .club-issue-choice");
     assert.equal(await decisions.count(),issue.choices.length);
@@ -148,7 +150,8 @@ try{
     const prepare=page.locator(".career-next .career-prepare");
     const navigation=await prepare.boundingBox();
     assert(score && recap && navigation && score.y<recap.y && recap.y<navigation.y && navigation.y+navigation.height<=640);
-    assert.match(await prepare.getAttribute("class"),/primary/);
+    assert.doesNotMatch(await prepare.getAttribute("class"),/primary/);
+    assert.match(await button("openmatch").getAttribute("class"),/primary/);
     assert.equal(await button("openmatch").count(),1);
     assert((await page.locator(".desk-recap").first().innerText()).includes(report.detail[language]));
     await prepare.click();
@@ -181,7 +184,7 @@ try{
     }
     throw Error("Atlanta fixture did not produce a follow-up");
   });
-  await page.reload();await button("clubIssueDesk").click();
+  await page.reload();await page.locator(".officeInbox>summary").click();await button("clubIssueDesk").click();
   const thread=page.locator(".club-story-thread");
   assert.equal(await thread.evaluate(el=>el.open),false);
   assert((await thread.locator("summary").innerText()).includes(parent.title.en));

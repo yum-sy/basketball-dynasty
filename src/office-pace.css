@@ -1,0 +1,22 @@
+.officeExtras{display:flex;flex-wrap:wrap;gap:4px;align-items:start;min-width:0}
+.officeExtras .officeInbox,.officeExtras button.formJump{
+  flex:1 1 auto;min-width:0;background:#163940;color:#e2f2e9;border:2px solid #0e2831;
+  font-size:13px;box-shadow:none;line-height:1.25;text-align:left
+}
+.officeExtras .officeInbox[open]{flex-basis:100%}
+.officeInbox>summary,.officeExtras button.formJump{min-height:36px;padding:8px 6px;cursor:pointer}
+.officeInbox>summary b{float:right;margin-left:6px;color:#8ff1cb}
+.officeInbox>small{display:block;padding:4px 6px;color:#b1d3d0}
+.officeInbox>button{display:block;width:100%;min-height:36px}
+.officeInbox .careerEvent{margin:4px}
+.office .towerTrack button.routeBtn,.office .officeInbox .eventChoices .primary{
+  background:#1b4d54;color:#a9f2da;border:2px solid #427b7e;box-shadow:none
+}
+.office .towerTrack button.routeBtn:active{background:#0e3036}
+.office .betweenGames button.prep-toggle[aria-pressed=true]{color:#102d34;background:#91e8bd}
+.office .betweenGames .actions .prep-toggle{flex:2}
+.office .betweenGames button.prep-details{white-space:normal}
+@media(max-width:700px){
+  .office.officeReady .betweenGames>.actions:has([data-act=rotationPlan]){grid-template-columns:1.4fr 1fr}
+  .office .officeExtras button.formJump{font-size:12px}
+}
