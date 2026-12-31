@@ -691,7 +691,10 @@ const unreadable=new Set();
 function modeSelection() {
   const cards = ["career","legendary"].map(mode => {
     const club = saves[mode];
-    return `<button type="button" class="modeCard" data-act="choose" data-mode="${mode}"><b>${h(modeName[mode])}</b><small>${unreadable.has(mode)?rosterText("저장 확인 필요","Check save"):usedBackup(mode)?rosterText("백업으로 복원됨","Restored backup"):club ? h(teamLabel(club.team))+" · "+rosterText("이어하기","Resume") : rosterText("새 게임","New game")}</small></button>`;
+    const pitch=mode==="career"?rosterText("직접 영입하고 여러 시즌 운영","Build a club over many seasons"):rosterText("완성된 선수단으로 바로 도전","Jump in with a full roster");
+    const progress=club && (club.phase==="tower"?rosterText("타워 "+club.floor+"층","Tower F"+club.floor):
+      (mode==="career"?club.season+" · ":"")+rosterText(club.games+"경기",club.games+" played"));
+    return `<button type="button" class="modeCard" data-act="choose" data-mode="${mode}"><b>${h(modeName[mode])}</b><span>${club?h(teamLabel(club.team))+" · "+progress:pitch}</span><small>${unreadable.has(mode)?rosterText("저장 확인 필요","Check save"):usedBackup(mode)?rosterText("백업으로 복원됨","Restored backup"):club ? rosterText("이어하기","Resume") : rosterText("새 게임","New game")}</small></button>`;
   }).join("");
   return `<section class="panel modeSelection"><h1>${rosterText("모드 선택","Select mode")}</h1><div class="modeGrid">${cards}</div><div class="actions">${btn("title",rosterText("대문으로","Title screen"),"compact")}${btn("allrecords","시즌 기록 보기","compact")}</div></section>`;
 }
@@ -895,6 +898,7 @@ function rosterProgress(){
 function matchRosterNote(){
   if(!needsMatchRoster())return "";
   const ready=state.roster.filter(available).length;
+  if(openingWindow() && ready===state.roster.length)return '<small class="matchRosterNote">'+rosterProgress()+rosterText(" · "+(12-ready)+"명 더 영입"," · "+(12-ready)+" spots left")+'</small>';
   if(ready<5)return '<div class="rosterShortage"><strong class="matchRosterNote" role="alert">'+h(rosterText("출전 가능 "+ready+"/5명 · 선수 "+(5-ready)+"명 필요",ready+"/5 available · "+(5-ready)+" more needed"))+'</strong><small>'+rosterProgress()+'</small></div>';
   const missing=rules.rosterSize-state.roster.length;
   return '<small class="matchRosterNote">'+rosterProgress()+rosterText(" · "+missing+"명 더 영입 · 교대·부상 대비"," · "+missing+" spots for rotation and injury cover")+'</small>';
@@ -2887,12 +2891,12 @@ const scoutingGroups=[
   ["성장·컨디션","Development & fitness",data.attributes.slice(20)]
 ];
 const openingWindow=()=>isCareer() && state.season===2020 && !state.games && !state.match && state.phase==="regular";
-function reviewClass(){
-  const review=openingClass(state);
+function reviewClass(optimize=false){
+  const review=openingClass(state,optimize);
   if(!review)return;
   const {decisions,next}=review;
   const payroll=s=>s.roster.reduce((n,p)=>n+p.salary,0);
-  const label={replace:rosterText("시즌 교체","Version"),sign:rosterText("영입","Sign"),star:rosterText("별 강화","Star up"),pass:rosterText("포기","Pass")};
+  const label={replace:rosterText("시즌 교체","Version"),sign:rosterText("영입","Sign"),star:rosterText("★ 재료","★ material"),pass:rosterText("포기","Pass")};
   const slots=rosterAssignments(next);
   const rows=decisions.map(({pick,action})=>{
     const starter=playerSlot(slots,pick.id)?.startsWith("starter-");
@@ -2905,15 +2909,19 @@ function reviewClass(){
   const old=openingImpact(state),current=openingImpact(next);
   const coverage=rosterText("포지션 ","Positions ")+(5-old.gaps.length)+" → "+(5-current.gaps.length)+"/5"+
     (current.gaps.length?" · "+rosterText("미충원 ","Open ")+current.gaps.join(" · "):"");
-  const summary='<div class="classImpact"><b>'+rosterText("균형 ","Balanced ")+state.roster.length+' → '+next.roster.length+'/12 · '+rosterText("선발 평균 ","Starters OVR ")+(old.mean??"–")+' → '+(current.mean??"–")+'</b>'+coverage+'</div>';
+  const materials=decisions.filter(d=>d.action==="star").length;
+  const consumed=materials?'<b>'+rosterText("중복 카드 "+materials+"장 → ★ 강화 재료로 소모",materials+" duplicate(s) used for ★ progress")+'</b>':"";
+  const summary='<div class="classImpact"><b>'+rosterText("균형 ","Balanced ")+state.roster.length+' → '+next.roster.length+'/12 · '+rosterText("선발 평균 ","Starters OVR ")+(old.mean??"–")+' → '+(current.mean??"–")+'</b>'+coverage+consumed+'</div>';
   const before=lineupFit(state.roster.slice(0,5),state.tactics);
   const linkUp=next.roster.length>=5 && lineupFit(next.roster.slice(0,5),next.tactics).find(f=>!f.warning &&
     !before.some(b=>b.key===f.key && b.ids.every(id=>f.ids.includes(id))));
   const pair=linkUp?'<div class="newPair">★ '+h(fitText(linkUp))+' · '+
     h(linkUp.ids.map(id=>localize(next.roster.find(p=>p.id===id).name)).join(" + "))+'</div>':"";
-  modal(rosterText("개막 추천 편성","Opening lineup"),'<div class="classDesk">'+summary+cutList+'<div class="classScroll" tabindex="0">'+pair+'<ul>'+rows+'</ul></div>'+
+  const switchPlan=state.roster.length && (state.roster.length+state.pending.length>12 || state.pending.some(p=>state.roster.some(q=>q.identityId===p.identityId && q.ovr<p.ovr)))?
+    btn("reviewClass",optimize?rosterText("기존 선수 유지","Keep current players"):rosterText("교체 포함 비교","Preview replacements"),"compact","data-optimize="+!optimize):"";
+  modal(rosterText("개막 추천 편성","Opening lineup"),'<div class="classDesk">'+summary+switchPlan+cutList+'<div class="classScroll" tabindex="0">'+pair+'<ul>'+rows+'</ul></div>'+
     budgetPreview(payroll(next)-payroll(state),next.roster)+'<div class="classConfirm">'+btn("manualClass",rosterText("직접 선택","Pick manually"))+
-    btn("confirmClass",cuts?rosterText(cuts+"명 방출 후 적용","Release "+cuts+" & apply"):rosterText("추천안 적용","Apply plan"),"primary")+'</div></div>');
+    btn("confirmClass",cuts?rosterText(cuts+"명 방출 후 적용","Release "+cuts+" & apply"):rosterText("추천안 적용","Apply plan"),"primary","data-optimize="+optimize)+'</div></div>');
 }
 
 function pendingMachine(tray) {
@@ -2999,14 +3007,16 @@ function budgetPreview(annualChange,roster){
   const period=state.phase==='playoffs'?scoutingText('플레이오프','Playoffs'):scoutingText('정규시즌','Regular season');
   const impact=perGame>0?scoutingText('더 지출','more'):scoutingText('절약','saved');
   const underFloor=state.roster.reduce((n,p)=>n+p.salary,0)+annualChange<=economy.minimumPayroll;
-  const headline=!max?scoutingText('이번 시즌 지출 없음','No cost this season'):perGame===0?(underFloor?scoutingText('최저 연봉 적용 · 동일','No change · floor'):scoutingText('비용 동일','No change')):
+  const headline=!max?scoutingText('이번 시즌 지출 없음','No cost this season'):perGame===0?(underFloor?scoutingText('추가 지출 없음 · 하한 적용','No extra cost · floor'):scoutingText('추가 지출 없음','No added cost')):
     total+' '+impact;
   const tight=longTotal>Math.max(0,state.money);
   const payroll=state.roster.reduce((sum,p)=>sum+p.salary,0);
   const future=payroll+annualChange;
+  const charges=gamePayroll(state,future);
+  const gameTotal=scoutingText('경기당 총 ','Total/game ')+num(charges.salary+charges.minimum+charges.tax)+' M';
   const caption=max?period+' · '+scoutingText(games+'경기 남음',games+' left'):scoutingText('다음 시즌부터 정산','Pay starts next season');
   return '<div class="recruitBudget" data-impact="'+(tight?'tight':perGame<0?'saving':'standard')+'"><div><small>'+caption+'</small><strong>'+headline+'</strong></div>'+
-    '<div class="budgetGame">'+scoutingText('경기당','Per game')+' '+(perGame>0?'+':perGame<0?'−':'')+amount(perGame)+' M'+
+    '<div class="budgetGame">'+(max?gameTotal+(perGame?' ('+(perGame>0?'+':'−')+amount(perGame)+')':''):'')+
     '<button type="button" class="budgetInfo" data-act="budgetInfo" data-change="'+annualChange+'" data-future="'+h(JSON.stringify(booked))+'">'+scoutingText('내년 연봉 ','Next payroll ')+num(booked.salary)+' M ›</button></div>'+
     (tight?'<b class="budgetAlert">'+scoutingText('추가 지출이 보유 자금을 넘을 수 있음','Added cost may exceed cash on hand')+'</b>':'')+
     (future>rules.cap?'<small class="budgetTax">'+scoutingText('사치세 포함','Luxury tax included')+'</small>':'')+'</div>';
@@ -3260,10 +3270,15 @@ function gachaScreen() {
   } catch (e) {
     invalid = e.message;
   }
+  const recommended=openingWindow() && machine==="general"?Math.min(10,12-state.roster.length,Math.floor(state.coins/cost)):0;
+  const fill=recommended>1 && recommended<10 && recommended===12-state.roster.length;
+  const featured=fill || recommended===10?recommended:1;
+  const draws=[...new Set([featured,1,10])].map(n=>btn("draw",rosterText(n+"회 · "+cost*n+"코인",n+"× · "+cost*n+" coins"),
+    n===featured?"primary":"",'data-count="'+n+'" '+(state.coins<n*cost || (n===10 && invalid)?"disabled":""))).join("");
   return panel(
     "캡슐 영입 센터",
     (state.games===0 && state.phase==="regular" && !state.match ? '<div class="actions">'+(needsMatchRoster()?matchRosterNote():rosterProgress()+tipoffButton(rosterText("첫 경기 시작","Play opening game"),"primary",'data-autoplay="true"'))+'</div>' : "")+
-    (openingWindow() && state.roster.length<12 && machine==="general" && state.coins>=cost*10?'<div class="draftGuide">'+rosterText("10회 추첨 → 추천 편성 · 빈자리 "+(12-state.roster.length)+"개","Draft 10 and preview a lineup · "+(12-state.roster.length)+" open spots")+'</div>':"")+
+    (recommended?'<div class="draftGuide">'+rosterText(featured+"회 추첨 → 추천 편성 · 중복 가능","Draw "+featured+" → Auto draft · Duplicates possible")+'</div>':"")+
     `<div class="machineWrap"><div class="machine"><canvas data-machine aria-label="레트로 캡슐 머신"></canvas></div><div>${field(
       "머신 선택",
       "machine",
@@ -3274,7 +3289,7 @@ function gachaScreen() {
         machine,
         machineLabels,
       ),
-    )}${machine === "franchise" ? field("프랜차이즈", "machineTeam", select(data.teams, machineTeam, cities)) : ""}${machine !== "general" ? `<details ${filters.length && !scoutingBreak ? "open" : ""}><summary>${scoutingBreak && filters.length ? h(rosterText("확률 강화 · ","Boosted odds · ")+filters.map(id=>localize(data.filterCatalog.find(f=>f.id===id).label)).join(" · ")) : "확률 강화 필터 · "+filters.length+"개 선택"}</summary><p class="small">${rosterText("일치하는 조건마다 가중치 ×","Weight per matching condition ×")}${num(gachaBalance.filterMultiplier)}</p><div class="chips">${data.filterCatalog.map((f) => `<label><input type="checkbox" data-filter="${h(f.id)}" ${filters.includes(f.id) ? "checked" : ""}> ${h(f.label)} +${f.cost}</label>`).join("")}</div></details>` : ""}<div class="actions space">${btn("draw", `1회 · ${cost}코인`, "primary", `data-count="1" ${state.coins < cost ? "disabled" : ""}`)}${btn("draw", `10회 · ${cost * 10}코인`, "", `data-count="10" ${state.coins < cost * 10 || invalid ? "disabled" : ""}`)}${btn("prob", "실제 확률 보기")}</div><p class="small space">${invalid ? h("10회 불가 · " + invalid) : "10회 영입 시 9번째 루키, 10번째 전성기 버전 보장"}</p></div></div>`,
+    )}${machine === "franchise" ? field("프랜차이즈", "machineTeam", select(data.teams, machineTeam, cities)) : ""}${machine !== "general" ? `<details ${filters.length && !scoutingBreak ? "open" : ""}><summary>${scoutingBreak && filters.length ? h(rosterText("확률 강화 · ","Boosted odds · ")+filters.map(id=>localize(data.filterCatalog.find(f=>f.id===id).label)).join(" · ")) : "확률 강화 필터 · "+filters.length+"개 선택"}</summary><p class="small">${rosterText("일치하는 조건마다 가중치 ×","Weight per matching condition ×")}${num(gachaBalance.filterMultiplier)}</p><div class="chips">${data.filterCatalog.map((f) => `<label><input type="checkbox" data-filter="${h(f.id)}" ${filters.includes(f.id) ? "checked" : ""}> ${h(f.label)} +${f.cost}</label>`).join("")}</div></details>` : ""}<div class="actions space">${draws}${btn("prob", "실제 확률 보기")}</div><p class="small space">${invalid ? h("10회 불가 · " + invalid) : "10회 영입 시 9번째 루키, 10번째 전성기 버전 보장"}</p></div></div>`,
   );
 }
 function oddsReport(opts) {
@@ -3642,10 +3657,10 @@ async function click(a) {
   if(act==="focusCourt"){focusCourt=!focusCourt;render();return;}
   if(act==="callDetails" && state.match){stop();render();callDetails();return;}
   if(act==="balancePreview"){autoLineupEditor("balanced");return;}
-  if(act==="reviewClass"){reviewClass();return;}
+  if(act==="reviewClass"){reviewClass(a.dataset.optimize==="true");return;}
   if(act==="manualClass"){close();return;}
   if(act==="confirmClass"){
-    const review=openingClass(state);
+    const review=openingClass(state,a.dataset.optimize==="true");
     if(review && await apply("sign",{},false,review.next)){
       close();
       try{localStorage.removeItem(capsuleKey());}catch{}

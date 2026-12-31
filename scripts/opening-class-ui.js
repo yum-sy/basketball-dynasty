@@ -7,8 +7,8 @@ let browser;
 try{
   await server.listen();
   browser=await chromium.launch(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{});
-  for(const lang of ['ko','en']){
-    const page=await browser.newPage({viewport:{width:360,height:640},reducedMotion:'reduce'});
+  for(const [width,height] of [[320,568],[360,640],[740,360],[1280,800]])for(const lang of ['ko','en']){
+    const page=await browser.newPage({viewport:{width,height},reducedMotion:'reduce'});
     const act=name=>page.locator('[data-act="'+name+'"]').first().click({timeout:6000});
     const errors=[];
     page.on('pageerror',e=>errors.push(e.message));
@@ -29,10 +29,10 @@ try{
     await act('choose');await act('continue');
     await page.locator('.fixture .recruitBeforeTipoff').click();
     for(let round=1;round<=2;round++){
-      await page.locator('[data-act=draw][data-count="10"]').click();
+      const button=page.locator("[data-act=draw].primary");assert.equal(await button.getAttribute("data-count"),round===1?"10":"2");await button.click();
       await act('reviewClass');
       const rows=page.locator('.classDesk li');
-      assert.equal(await rows.count(),10);
+      assert.equal(await rows.count(),round===1?10:2);
       if(lang==='en')assert.doesNotMatch(await page.locator('.classDesk').innerText(),/[가-힣]/);
       const plan=await rows.allTextContents();
       await act('manualClass');await page.reload();await act('reviewClass');
@@ -69,7 +69,7 @@ try{
     await act('choose');await act('continue');
     await page.locator('.fixture').waitFor();
     assert.deepEqual(errors,[]);
-    console.log(lang,'opening draft, cancel/reload, position filter, tipoff and backup passed');
+    console.log(width,height,lang,'opening draft, cancel/reload, position filter, tipoff and backup passed');
     await page.close();
   }
 }finally{await browser?.close();await server.close();}

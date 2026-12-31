@@ -7,7 +7,7 @@ import {trainingRestriction} from '../src/training.js';
 import {attributeCeiling} from '../src/training-caps.js';
 function opened(seed){
   let s=createGame('career','ATL',seed);
-  for(let i=0;i<2;i++)s=openingClass(command(s,'draw',{machine:'general',count:10})).next;
+  for(let i=0;i<2;i++)s=openingClass(command(s,'draw',{machine:'general',count:10}),true).next;
   return command(s,'skip');
 }
 test('office proposal respects current roles and requires explicit acceptance to change the starting five',()=>{

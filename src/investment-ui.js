@@ -5,9 +5,9 @@ import './investment.css';
 export function investmentEffect(s,key,t){
   const labels={
     stadium:t('홈 입장료','Home gate')+' +'+economy.ticketFacility+' M',
-    training:t('훈련 성장 강화','Better development'),
-    medical:t('부상 회복 단축','Faster recovery'),
-    head:t('훈련 효율 향상','Training boost'),
+    training:t('훈련 성공과 전술 숙련에 도움','Helps drills and tactic mastery'),
+    medical:t('경기 후 피로·부상 회복 촉진','Faster fatigue and injury recovery'),
+    head:t('훈련 성공과 전술 숙련에 도움','Helps drills and tactic mastery'),
     offense:t('우리 팀 슛 향상','Better shooting'),
     defense:t('상대 슛 억제','Shot defense')
   };

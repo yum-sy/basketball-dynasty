@@ -244,10 +244,12 @@ export function recruitmentOptions(s,o={}){
 function drawPlayers(s,o){
   career(s);check(!s.pending.length,'남은 영입 결과를 처리하세요.');
   const count=o.count??1;
-  check([1,10].includes(count),'1회 또는 10회를 선택하세요.');
   const opts=recruitmentOptions(s,o);
-  const cost=drawCost(opts,count);check(s.coins>=cost,'코인이 부족합니다.');
-  const result=draw(opts,count,()=>random(s));
+  const fill=Number.isInteger(count)&&count>1&&count<10&&count===12-s.roster.length&&
+    s.phase==='regular'&&s.season===2020&&!s.games&&!s.match&&opts.machine==='general'&&!opts.filters.length;
+  check(fill||[1,10].includes(count),'1회 또는 10회를 선택하세요.');
+  const cost=fill?drawCost(opts)*count:drawCost(opts,count);check(s.coins>=cost,'코인이 부족합니다.');
+  const result=fill?Array.from({length:count},()=>draw(opts,1,()=>random(s))[0]):draw(opts,count,()=>random(s));
   check(result.length===count,'유효한 선수가 부족합니다.');
   const report=o.officeRecommendation && allStarBreakReport(s);
   const target=report && halfSeasonTarget(report);

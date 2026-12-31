@@ -36,7 +36,7 @@ try {
       await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
       await controlFits(".recruitBeforeTipoff");
       assert.equal(await act("openmatch").count(),0);
-      assert.match(await page.locator(".matchRosterNote").innerText(),/0\/5/);
+      assert.match(await page.locator(".matchRosterNote").innerText(),/0\/12/);
     }
     await page.locator(".recruitBeforeTipoff").click();
     await page.locator('[data-act="draw"][data-count="1"]').click();
@@ -44,7 +44,7 @@ try {
     await page.locator('nav a[href$="/home"]').click();
     for(let signed=1;signed<5;signed++){
       assert.equal(await act("openmatch").count(),0);
-      assert((await page.locator(".matchRosterNote").innerText()).includes(signed+"/5"));
+      assert((await page.locator(".matchRosterNote").innerText()).includes(signed+"/12"));
       await page.locator('nav a[href$="/roster"]').click();
       await act("emergencyEdit").click();await act("emergency").click();
       await page.locator('nav a[href$="/home"]').click();
