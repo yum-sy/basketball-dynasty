@@ -17,7 +17,7 @@ import {stars,orderedRoster,toggleStar,rosterMetrics,getPresets,savePreset} from
 import './coach-board.css';
 import './office-focus.css';
 import {filmLink,filmContent} from './film-room-ui.js';
-import {rewardFit} from './office-insights.js';
+import {growthPick} from './reward-scout.js';
 import {routeCall,tacticsBoard,trophyRoom} from './coach-board.js';
 import {venueFloor} from './showcase.js';
 import {ceremony,clubHall,liftCup} from './showcase-ui.js';
@@ -76,7 +76,7 @@ import {
   tacticLabels,
 } from "./ko.js";
 import {
-  createGame, matchupTotals, practiceForecast, individualForecast, rewardTraining, rewardOffers, rewardGrowthTargets, rewardExchangeTargets, exchangeStrengths, exchangePreview,
+  createGame, matchupTotals, practiceForecast, individualForecast, rewardTraining, rewardOffers, rewardExchangeTargets, exchangeStrengths, exchangePreview,
   command,
   ranking,
   salaryFor,
@@ -1478,6 +1478,8 @@ function individualReport(id){
   const forecast=individualForecast(state,id);
   if(!forecast)return "";
   const {before,after,gains}=forecast;
+  const {player,gain}=growthPick(state,projectedFive());
+  if(gain && player.id===id)gains.sort((a,b)=>Number(b.key===gain.key)-Number(a.key===gain.key));
   const lines=gains.slice(0,4).map(row=>localize(attrNames[row.key]??row.key)+" "+row.from+"→"+row.to);
   if(gains.length>4)lines.push(rosterText("외 "+(gains.length-4)+"개","+"+(gains.length-4)+" more"));
   return '<b>OVR '+before+' → '+after+'</b><br>'+h(lines.join(" · ")||rosterText("성장치 누적 · 즉시 변화 없음","Progress only · no immediate gains"));
@@ -1522,16 +1524,17 @@ function rewardPanel() {
     rookieDraw:["루키 캡슐","Rookie capsule","루키 선수 1명","One rookie player"],
     teamPractice:["합동 훈련","Team practice",practice,practice],
     heal:["선수 치료","Treat player","부상 선수 1명 완쾌","Heal one injured player"],
-    tactics:["전술 강화","Boost tactics",state.phase==="ended"?"새 도전 첫 경기 강화":"다음 경기 전술 강화",state.phase==="ended"?"Boost your next run’s opener":"Boost your next game"]
+    tactics:["전술 강화","Boost tactics",state.phase==="ended"?"새 도전 첫 경기 팀 야투 정확도 ↑":"다음 경기 팀 야투 정확도 ↑",state.phase==="ended"?"Next run opener · team shooting ↑":"Next game · team shooting ↑"]
   };
   const cards=[card("draw",bonusPick(r)?rosterText("가챠 · 2명 중 1명","Pick 1 of 2"):rosterText("선수 가챠","Recruit draw"),drawScope),...offers.map(choice=>{
     if(choice==="recover")return card(choice,rosterText("팀 회복","Team recovery"),recoveryOffer());
     if(choice==="growth"){
-      const targets=rewardGrowthTargets(state,r);
-      const eligible=targets.length;
-      const fit=rewardFit(state,choice,targets);
-      const synergy=fit?rosterText(" · ★ 철학 "," · ★ Style ")+localize(attrNames[fit]??fit):"";
-      return card(choice,rosterText("개인 훈련","Player training"),eligible?trainingOffer(r)+rosterText(" · "+eligible+"명 중 1명"," · 1 of "+eligible)+synergy:rosterText("모두 성장 한계 도달","All players at ceiling"),!eligible);
+      const {targets,player,gain,aligned}=growthPick(state,projectedFive());
+      const name=player?courtNames([state.roster],localize)(player.name):"";
+      const suggestion=gain?" · "+rosterText(aligned?"★ 철학 ":"추천 ",aligned?"★ Style ":"Try ")+name+" "+
+        localize(attrNames[gain.key]??gain.key)+" "+gain.from+"→"+gain.to:"";
+      return card(choice,rosterText("개인 훈련","Player training"),targets.length?
+        trainingOffer(r)+suggestion:rosterText("모두 성장 한계 도달","All players at ceiling"),!targets.length);
     }
     const [ko,en,detail,translation]=supports[choice];
     return card(choice,rosterText(ko,en),rosterText(detail,translation),choice==="heal"&&!state.roster.some(p=>p.injury>0));
@@ -4126,7 +4129,7 @@ async function click(a) {
   }
   if (act === "rewardSetup" && state.reward) {
     const growth = choice === "growth";
-    const eligible=growth?rewardGrowthTargets(state):state.roster.filter(p=>p.injury>0);
+    const eligible=growth?growthPick(state,projectedFive()).targets:state.roster.filter(p=>p.injury>0);
     modal(growth?"선수 강화":"선수 치료",field(growth?"성장 대상":"치료 대상","rewardId",playerOptions(eligible)) +
       (growth?'<p>'+h(trainingOffer(state.reward))+'</p><p id="individualGains" aria-live="polite">'+individualReport(eligible[0]?.id)+'</p>':"") +
       btn("reward",growth?"선수 강화":"선수 치료","primary",'data-choice="'+choice+'"'));
