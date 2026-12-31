@@ -5,17 +5,17 @@ export function requests(state,issue,meeting){
   if(state.event)rows.push(["event",state.event.kind]);
   if(issue&&!issue.response)rows.push(["issue",issue.kind,issue.identityId]);
   if(meeting&&!meeting.response)rows.push(["meeting",meeting.kind,meeting.identityId]);
-  return rows.map(row=>JSON.stringify(row));
+  return rows.map(row=>row.join("/"));
 }
-export function rememberOffice(state,rows){
-  try{localStorage.setItem(key,JSON.stringify({team:state.team,season:state.season,game:state.history.length,rows}));}catch{}
+export function rememberOffice(state,rows,storage=globalThis){
+  try{storage.localStorage.setItem(key,JSON.stringify({team:state.team,season:state.season,game:state.history.length,rows}));}catch{}
 }
-export function freshCount(state,rows){
-  if(state.history.length===0)return rows.length;
+export function newRequests(state,rows,storage=globalThis){
+  if(state.history.length===0)return rows;
   try{
-    const last=JSON.parse(localStorage.getItem(key));
+    const last=JSON.parse(storage.localStorage.getItem(key));
     if(last?.team===state.team && last.season===state.season && last.game===state.history.length-1)
-      return rows.filter(row=>!last.rows.includes(row)).length;
+      return rows.filter(row=>!last.rows.includes(row));
   }catch{}
-  return rows.length;
+  return rows;
 }

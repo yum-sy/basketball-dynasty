@@ -1,11 +1,11 @@
-.officeExtras{display:flex;flex-wrap:wrap;gap:4px;align-items:start;min-width:0}
+.officeExtras{display:flex;flex-wrap:wrap;gap:4px;align-items:center;min-width:0}
 .officeExtras .officeInbox,.officeExtras button.formJump{
   flex:1 1 auto;min-width:0;background:#163940;color:#e2f2e9;border:2px solid #0e2831;
   font-size:13px;box-shadow:none;line-height:1.25;text-align:left
 }
 .officeExtras .officeInbox[open]{flex-basis:100%}
 .officeInbox>summary,.officeExtras button.formJump{min-height:36px;padding:8px 6px;cursor:pointer}
-.officeInbox>summary b{float:right;margin-left:6px;color:#8ff1cb}
+.officeInbox>summary b{display:inline-block;margin-left:6px;color:#8ff1cb}
 .officeInbox>small{display:block;padding:4px 6px;color:#b1d3d0}
 .officeInbox>button{display:block;width:100%;min-height:36px}
 .officeInbox .careerEvent{margin:4px}
@@ -20,3 +20,6 @@
   .office.officeReady .betweenGames>.actions:has([data-act=rotationPlan]){grid-template-columns:1.4fr 1fr}
   .office .officeExtras button.formJump{font-size:12px}
 }
+.officeExtras .officeInbox:not([open]){flex:1 1 108px}
+.office .officeExtras button.formJump{flex:1.5 1 174px;min-height:40px;text-align:center}
+.officeExtras .officeInbox>summary{min-height:36px;font-size:12px;line-height:20px}

@@ -20,7 +20,7 @@ import {stars,orderedRoster,toggleStar,rosterMetrics,getPresets,savePreset} from
 import './coach-board.css';
 import './office-focus.css';
 import './office-pace.css';
-import {requests,rememberOffice,freshCount} from './office-inbox.js';
+import {requests,rememberOffice,newRequests} from './office-inbox.js';
 import {filmLink,filmContent} from './film-room-ui.js';
 import {pairPanel} from './season-pair-ui.js';
 import {seasonPairs} from './season-pair.js';
@@ -931,7 +931,7 @@ function careerForm() {
   const summary=stat.gap<0?stat.label+" "+rosterText("상대 대비 ","vs opponent ")+(stat.diff>0?"+":"")+stat.diff.toFixed(1):
     rosterText("리바운드·턴오버·도움에서 열세 없음","No deficit in rebounds, turnovers or assists");
   const action=formAction(stat.k,stat.gap);
-  const jump=action?btn("jumpToForm",rosterText("최근 "+samples.length+"경기 · ","Last "+samples.length+" · ")+h(stat.label)+rosterText(" 보강 ›"," ›"),"compact formJump",'aria-controls="teamForm"'):"";
+  const jump=action?btn("jumpToForm",rosterText("최근 "+samples.length+"경기 · ","Last "+samples.length+" · ")+h(stat.label)+rosterText(" 보강"," ›"),"compact formJump",'aria-controls="teamForm"'):"";
   const panel=`<section id="teamForm" class="office-notes formReport"><h2>${title}</h2><p>${h(summary)}</p>${action}<div class="actions">${link("gacha",rosterText("선수 영입","Recruit"))}${btn("lineup",rosterText("라인업 편성","Edit lineup"))}</div></section>`;
   return {jump,panel};
 }
@@ -1190,10 +1190,11 @@ function betweenGames(jump=""){
   }
   const meeting=r?labels.pop():"";
   const rows=isCareer()?requests(state,issue,r):[];
-  const fresh=freshCount(state,rows);
+  const fresh=newRequests(state,rows).length;
   const pending=(issue&&!issue.response?issueDeskButton(issue):"")+(r&&!r.response?meeting:"")+(isCareer()?eventPanel():"");
-  const notice=fresh?rosterText("새 요청 "+fresh,"New "+fresh):rosterText("보류 중","On hold");
-  const inbox=pending?`<details class="officeInbox"><summary>${rosterText("감독실 안건","Club inbox")} · ${rows.length}<b>${notice}</b></summary>
+  const notice=fresh?rosterText("신규 "+fresh,"New "+fresh):rosterText("보류 "+rows.length,"Held "+rows.length);
+  const heading=rosterText("안건함","Inbox");
+  const inbox=pending?`<details class="officeInbox"><summary>${heading}<b>${notice}</b></summary>
     <small>${rosterText("면담과 경기 관련 안건은 다음 경기 후 달라질 수 있습니다.","Meetings and game requests may change after tip-off.")}</small>${pending}</details>`:"";
   const confirmed=(r?.response?meeting:"")+(issue?.response?issueDeskButton(issue):"");
   const context=info?btn("matchBrief",h(info)+' <span aria-hidden="true">›</span>',"prep-details",
@@ -1983,12 +1984,12 @@ function careerPostgame(m){
   if(active){
     const issue=getClubIssue(state),meeting=getRelationship(state);
     const half=allStarBreakReport(state);
-    const desk=half;
+    const desk=Boolean(half);
     const rows=requests(state,issue,meeting);
-    const fresh=freshCount(state,rows);
+    const fresh=newRequests(state,rows);
     const prepare='<a class="button career-prepare'+(desk?' primary':'')+'" href="#career/home">'+(half?rosterText("올스타 휴식기","All-Star break"):rosterText("다음 경기 준비","Prepare next game"))+'</a>';
     const tip=tipoffButton(rosterText("바로 경기 시작","Tip off now"),desk?"":"primary",'data-autoplay="true"');
-    const agenda=fresh?(issue&&!issue.response?rosterText("새 구단 안건","New club issue"):rosterText("새 요청 "+fresh,"New requests "+fresh)):"";
+    const agenda=fresh.length?(fresh.some(row=>row.startsWith("issue/"))?rosterText("새 구단 안건","New club issue"):rosterText("새 요청 "+fresh.length,"New requests "+fresh.length)):"";
     const nextLabel=rosterText("다음 상대","Next opponent")+" · "+localize(teamLabel(state.opponent))+(agenda?" · "+agenda:"");
     next='<div class="career-next"><small>'+h(nextLabel)+'</small><div class="actions">'+
       (desk?prepare+tip:tip+prepare)+'</div>'+matchRosterNote()+benchPreview()+'</div>';
