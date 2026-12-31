@@ -1,0 +1,8 @@
+.coachCareer{background:#133b43;color:#fff1cf;border-left:4px solid #ffbd64;margin-bottom:5px;font-size:13px;line-height:1.25}
+.coachCareer summary{padding:7px;font-size:15px;cursor:pointer}
+.coachCareer>b,.coachCareer>small{display:block;padding:4px 7px;color:#ffcf84}
+.coachCareer .coachLine{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px;padding:5px 7px;border-top:1px solid #48706e;overflow-wrap:anywhere}
+.coachCareer .coachLine b{color:#8ef3cb}
+.coachCareer small{display:block;font-size:12px;line-height:1.3}
+.coachCareer .coachLine button{min-height:43px;min-width:62px;font-size:14px;padding:3px}
+.coachCareer>button{margin:3px 7px 7px}
