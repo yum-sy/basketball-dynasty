@@ -32,7 +32,7 @@ try{
       await act('runCall');
       await page.locator('.call-choices').waitFor();
       assert.match(await page.locator('#dialogbody').innerText(),/8점/);
-      await page.locator('.call-choices button').filter({hasText:'★'}).click();
+      await page.locator('.call-choices button[data-tip=true]').click();
     }
     await act('skip');
     await page.locator('.live-match').waitFor({state:'detached'});

@@ -69,7 +69,7 @@ import "./management-ui.css";
 import {ratingMeter,ratingLegend,inspectRating} from "./rating-meter.js";
 import {attributeCeiling} from "./training-caps.js";
 import {renderTraining,updateTraining,completedTraining} from "./training-ui.js";
-import {callFit,spaceRead} from './call-context.js';
+import {callAdvice,spaceRead} from './call-context.js';
 import {callIcon} from './play-icons.js';
 import {highlightDetails,highlightLabel,watchLabels,watchDescriptions,clutchBenchWindow,planClip,moment,progressAt,timeAt,matchKey} from "./watch-playback.js";
 import {getLanguage,setLanguage,localize,translateTree} from "./i18n.js";
@@ -1681,8 +1681,11 @@ function openCallSheet(side,timeout=false,automatic=false){
   const report=runReport(m.events,m.events.length-1);
   const onRun=m.events.at(-1)?.quarter===m.quarter && report.points>=8;
   const pivot=side===1?plan:null;
-  const counter=pivot?answerTo(pivot):side===1 && onRun && report.threes>=2 ? "3-2 Zone" :
+  const primary=pivot?answerTo(pivot):side===1 && onRun && report.threes>=2 ? "3-2 Zone" :
     side===1 && onRun && report.paint>=3 ? "2-3 Zone" : readCounter(side,scheme);
+  const advice=callAdvice(m,side,scheme,primary,state.identity?.id==="motion",rosterText);
+  const {fit,tactic:counter,symbol,label,level}=advice;
+  const goal=liveGoal(state,m,runCtx());
   const note=onRun? [rosterText(report.points+"점 연속 실점",report.points+"–0 run"),runEvidence(report,2)].filter(Boolean).join(" · "):signal?.[getLanguage()];
   // A matchup tip can conflict with the chosen philosophy. Make that cost explicit.
   const conflict=side===0 && state.identity?.id==="motion" && counter==="Isolation";
@@ -1690,24 +1693,25 @@ function openCallSheet(side,timeout=false,automatic=false){
   const latest=form.keys().next().value;
   const compare=latest?btn("compareCalls",`<strong>${rosterText("맞대결 기록","Matchup log")}</strong><small>${h(localize(tacticLabels[latest]))} · ${h(form.get(latest).at(-1))} ›</small>`,
     "compareCalls",'aria-pressed="false"'):"";
-  const fit=callFit(m,counter,rosterText);
+
   const short=courtNames(m.sides,localize);
-  const fitTip=fit?short(fit.us.name)+" · "+fit.skill+(fit.edge>0?"▲":fit.edge<0?"▼":"≈"):"";
-  const compareStat=p=>short(p.name)+" "+localize(attrNames[p.key])+" "+p.value;
+  const shortSkills={perimeterDefense:'Perimeter D',interiorDefense:'Inside D',offBallMovement:'Off-ball',ballHandling:'Handle',postScoring:'Post',insideScoring:'Inside'};
+  const compareStat=p=>'<span>'+h(short(p.name))+' <b>'+h(getLanguage()==='en'&&shortSkills[p.key]||localize(attrNames[p.key]))+' '+p.value+'</b></span>';
   const seen=m.events.findLast(e=>e.side===side&&e.shotType&&e.court?.defense&&e.type!=="free");
   const lastGap=spaceRead(seen,m.sides,rosterText);
   const recent=lastGap?rosterText("직전 슛 ","Last shot ")+oppositionRead(seen,rosterText)+" · "+lastGap:"";
   const call=tactic=>{
     const {action,icon,risk}=callIcon(tactic,rosterText);
     const cost=conflict && tactic===counter?rosterText("무빙 파이브 약화","Moving Five penalty"):risk;
-    return btn("callPlay",`${icon}<strong>${counter===tactic?"★ ":""}${action}</strong><small>${h(localize(tacticLabels[tactic]))}${tactic===base?'<span class="scheme-base">'+rosterText("기본","Base")+'</span>':""}${cost?" · "+h(cost):""}</small>${form.has(tactic)?`<small class="formLine" hidden>${h(form.get(tactic).join(" · "))}</small>`:""}`,"",
-    `data-tip="${counter===tactic}" data-caution="${counter===tactic&&fit?.edge<0}" data-side="${side}" data-tactic="${h(tactic)}" aria-pressed="${(clip?.pending?.calls?.[side]??m.playCalls?.[side])===tactic}"`);
+    return btn("callPlay",`${icon}<strong>${counter===tactic?symbol+" ":""}${action}</strong><small>${h(localize(tacticLabels[tactic]))}${tactic===base?'<span class="scheme-base">'+rosterText("기본","Base")+'</span>':""}${cost?" · "+h(cost):""}</small>${form.has(tactic)?`<small class="formLine" hidden>${h(form.get(tactic).join(" · "))}</small>`:""}`,"",
+    `data-tip="${counter===tactic}" data-grade="${counter===tactic?level:""}" data-side="${side}" data-tactic="${h(tactic)}" aria-pressed="${(clip?.pending?.calls?.[side]??m.playCalls?.[side])===tactic}"`);
   };
   const title=automatic?rosterText("클러치 작전판","Clutch play call"):timeout?rosterText("작전타임","Timeout"):rosterText("한 포제션 지시","Call one possession");
   const huddle=timeout?`<canvas class="timeout-floor" data-arena="timeout" role="img" aria-label="${rosterText("선수들이 벤치의 감독에게 모입니다","Players gathering around their coach at the bench")}"></canvas>`:"";
   modal(title,`${huddle}<p class="small">${timeout?rosterText("1회 지시 · 공수 첫 슛까지 효과 2배","One call · 2× first shot per side"):rosterText("한 번만 적용 · 반복 지시 보너스 없음","One play only · No bonus for repeats")}</p>
-    ${counter?`<div class="filmRead">${rosterText("상대","Rival")} · ${h(pivot?planName(pivot,rosterText):localize(tacticLabels[scheme]))}<b>${fit?.edge<0?rosterText("주의","Risk"):"★"} ${h(fitTip||rosterText("상성","Counter"))}</b></div>`:""}
-    ${fit?`<details class="callFit"><summary>${h(recent||rosterText("코트 위 강점 비교","Compare floor leaders"))}</summary><small>${h(rosterText("출전 중 최고치 · ","Best on floor · ")+compareStat(fit.us)+" / "+compareStat(fit.them))}</small></details>`:""}
+    ${counter?`<div class="filmRead" data-grade="${level}"><span>${rosterText("상대","Rival")} · ${h(pivot?planName(pivot,rosterText):localize(tacticLabels[scheme]))}</span><b>${symbol} ${label} · ${h(localize(tacticLabels[counter]))}</b></div>`:""}
+    ${goal?'<div class="callGoal">'+goal+'</div>':""}
+    ${fit?`<details class="callFit"><summary>${h(recent||(m.active?.[0]?.length?rosterText("출전 선수 최고치 비교","Compare floor leaders"):rosterText("선발 최고치 비교","Compare starters")))}</summary><div>${compareStat(fit.us)}${compareStat(fit.them)}</div></details>`:""}
     ${note?`<p class="bench-signal">${h(note)}</p>`:""}<div class="actions">${sideButton(0)}${sideButton(1)}</div><div class="call-choices">${plays.map(call).join("")}${compare}</div>
     ${timeout || automatic?btn("resumeCourt",rosterText("기존 전술로 재개","Keep tactics & resume")):""}`);
 }

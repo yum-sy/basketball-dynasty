@@ -4,6 +4,15 @@
 .callLog article small:first-child { margin-top:0 }
 .callFit{font-size:12px;padding:3px 5px;background:#163742;color:#f9e7c2}
 .callFit summary{cursor:pointer;line-height:1.45}
-.callFit small{font-size:12px;color:#98e7c7}
-#modal .call-choices button[data-tip=true][data-caution=true]{border-color:#9b4737;box-shadow:inset 0 0 0 2px #ed8a69}
-#modal .filmRead b{word-break:keep-all}
+.callFit>div{display:grid;grid-template-columns:1fr 1fr;gap:4px;color:#98e7c7;font-size:12px}
+.callFit>div span{min-width:0;overflow-wrap:anywhere;line-height:1.2}
+.callFit>div span+span{color:#ffd8bd;text-align:right}
+#modal .callFit b{display:block;white-space:nowrap;font-size:12px}
+#modal .call-choices button[data-grade=risk]{border-color:#9b4737;box-shadow:inset 0 0 0 2px #ed8a69}
+#modal .call-choices button[data-grade=fit]{border-color:#216856;box-shadow:inset 0 0 0 2px #74ceaa}
+#modal #dialogbody .filmRead{display:flex;flex-wrap:wrap;word-break:keep-all;line-height:1.25;padding:3px 5px}
+#modal #dialogbody .filmRead b{padding:0}
+#modal .filmRead[data-grade=fit] b{color:#98edbd}
+#modal .filmRead[data-grade=risk] b{color:#ffb38c}
+.callGoal{background:#163742;color:#f6daa1;padding:2px 5px;font-size:12px;line-height:1.2}
+.callGoal .onPace{color:#98edbd}

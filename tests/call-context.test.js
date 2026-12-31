@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {callFit,spaceRead} from '../src/call-context.js';
+import {callFit,spaceRead,callAdvice} from '../src/call-context.js';
 import {createGame,command} from '../src/game.js';
 
 const t=(_,en)=>en;
@@ -22,4 +22,19 @@ test('shot pressure reads only recorded geometry, including no label for free th
   assert.equal(spaceRead(event,m.sides,t),spaceRead({...event,points:0,type:'miss'},m.sides,t));
   assert.equal(spaceRead({...event,type:'free'},m.sides,t),'');
   assert.equal(spaceRead({},m.sides,t),'');
+});
+test('a single call grade includes available personnel and preserves explicit defensive reads',()=>{
+  const me={driving:65,postScoring:84,interiorDefense:64};
+  const opp={perimeterDefense:79,interiorDefense:73,insideScoring:84};
+  const m={sides:[[{id:1,attributes:me}],[{id:2,attributes:opp}]],active:[[1],[2]],box:[{},{}]};
+  const read=()=>callAdvice(m,0,'Switch Defense','Isolation',false,t);
+  assert.equal(read().tactic,'Post Up');
+  assert.equal(read().symbol,'★');
+  me.postScoring=65;
+  assert.equal(read().symbol,'△');
+  me.postScoring=57;
+  assert.equal(read().symbol,'!');
+  const answer=callAdvice(m,1,'Post Up','2-3 Zone',false,t);
+  assert.equal(answer.tactic,'2-3 Zone');
+  assert.equal(answer.level,'risk');
 });

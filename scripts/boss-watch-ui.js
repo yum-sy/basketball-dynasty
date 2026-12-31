@@ -140,7 +140,9 @@ async function watch(){
       const hint=await page.locator('.filmRead').innerText();
       assert(hint.includes(call.split(' · ')[0].split(apple?'Rival switch':'상대 전환').at(-1).trim()),hint);
       const target=page.locator('[data-act=callPlay][data-tactic="'+answerTo(id)+'"]');
-      assert((await target.innerText()).includes('★'));
+      assert.equal(await target.getAttribute('data-tip'),'true');
+      const symbol={fit:'★',risk:'!',stretch:'△'}[await target.getAttribute('data-grade')];
+      assert(symbol && hint.includes(symbol) && (await target.innerText()).includes(symbol));
       if(dir)await page.screenshot({path:dir+'/'+label+'-defense.png'});
       await page.keyboard.press('Escape');
       await page.click('[data-act=skip]');

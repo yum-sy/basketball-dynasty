@@ -209,6 +209,7 @@ export function canRest(m,id){
   return m.active[0].includes(id) && m.box[0][id]?.pf===5 &&
     m.sides[0].some(p=>!m.active[0].includes(p.id) && !m.foulRest?.some(r=>r.id===p.id) && !p.temporary && available(p) && m.box[0][p.id].pf<6);
 }
+export function openingFive(m,k){return rotation({...m},k);}
 function rotation(m, k) {
   const rows = m.box[k],
     side = m.sides[k];

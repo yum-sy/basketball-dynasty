@@ -1,3 +1,5 @@
+import {openingFive} from './match.js';
+import {matchBalance} from '../data/match-balance.js';
 import {courtFrame} from './choreography.js';
 import {available} from './health.js';
 
@@ -23,7 +25,7 @@ export function callFit(m,tactic,t){
   const keys=checks[tactic];
   if(!keys)return null;
   const [us,them]=m.sides.map((side,k)=>{
-    const ids=m.active?.[k]?.length?m.active[k]:m.starters?.[k];
+    const ids=m.active?.[k]?.length?m.active[k]:m.starters?.[k]??(!m.events?.length?openingFive(m,k):[]);
     return side.filter(p=>ids?.includes(p.id)&&available(p)&&!(m.box[k][p.id]?.pf>=6))
       .map(p=>({name:p.name,key:keys[k],value:(p.currentAttributes??p.attributes)?.[keys[k]]}))
       .filter(p=>Number.isFinite(p.value)).sort((a,b)=>b.value-a.value)[0];
@@ -52,4 +54,26 @@ export function spaceRead(e,sides,t){
   if(after-before>.022)return t('공간 확보','Separation');
   if(after<.05)return t('밀착 수비','Guarded');
   return '';
+}
+
+// A favorable play on paper still needs the people to execute it. Never
+// displace an explicit boss answer or a defensive response to a scoring run.
+export function callAdvice(m,side,scheme,primary,motion,t){
+  const rank=tactic=>{
+    const fit=callFit(m,tactic,t);
+    const clash=motion&&tactic==='Isolation';
+    const grade=!fit?0:fit.edge<0&&fit.us.value+12<=fit.them.value?-2:fit.edge;
+    return {tactic,fit,grade:clash?Math.min(-1,grade):grade};
+  };
+  let pick=rank(primary);
+  if(side===0&&primary){
+    for(const [id,matchups] of Object.entries(matchBalance.matchups)){
+      if(!(matchups[scheme]>0))continue;
+      const candidate=rank(id);
+      if(candidate.grade>pick.grade)pick=candidate;
+    }
+  }
+  const level=pick.grade===-2?'risk':pick.grade===-1?'stretch':'fit';
+  const [symbol,label]=level==='risk'?['!',t('주의','Risk')]:level==='stretch'?['△',t('도전','Stretch')]:['★',t('추천','Pick')];
+  return {...pick,level,symbol,label};
 }
