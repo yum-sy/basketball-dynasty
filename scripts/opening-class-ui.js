@@ -30,6 +30,15 @@ try{
     await page.locator('.fixture .recruitBeforeTipoff').click();
     for(let round=1;round<=2;round++){
       const button=page.locator("[data-act=draw].primary");assert.equal(await button.getAttribute("data-count"),round===1?"10":"2");await button.click();
+      const batch=page.locator('.recruitDesk [data-act=reviewClass].primary');
+      await batch.waitFor();
+      assert.match(await batch.innerText(),round===1?/10/:/2/);
+      assert(await batch.evaluate(el=>{
+        const box=el.getBoundingClientRect(),tray=el.closest('.recruitDesk');
+        return box.bottom<=innerHeight && box.right<=innerWidth &&
+          box.width>tray.querySelector('[data-act=revealAll]').getBoundingClientRect().width &&
+          getComputedStyle(el).backgroundColor!==getComputedStyle(tray.querySelector('.scoutActions button')).backgroundColor;
+      }),"The batch preview should be the distinct, visible primary action");
       await act('reviewClass');
       const rows=page.locator('.classDesk li');
       assert.equal(await rows.count(),round===1?10:2);

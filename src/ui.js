@@ -3080,15 +3080,16 @@ function pendingMachine(tray) {
         ) +
         "</span>"
       : "";
-  const remaining = scoutingText("남은 영입 결정", "Decisions left");
+  const openingBatch=openingWindow() && tray.size>1;
+  const remaining=openingBatch
+    ? scoutingText("캡슐별 직접 선택 ↓","Pick a capsule ↓")
+    : scoutingText("남은 영입 결정", "Decisions left")+" <b>"+pending()+"</b>";
   return (
     '<div class="trayHead"><h2>' +
     (isCareer()?rosterProgress():scoutingText("영입 캡슐", "Recruitment capsules")) +
     "</h2><span>" +
     remaining +
-    " <b>" +
-    pending() +
-    "</b></span></div>" +
+    "</span></div>" +
     '<div class="recruitTray" role="group" aria-label="' +
     scoutingText("캡슐 선택", "Choose capsule") +
     '">' +
@@ -3096,7 +3097,7 @@ function pendingMachine(tray) {
     "</div>" +
     (tray.size > 1
       ? '<div class="trayFoot">' +
-        (openingWindow()?btn("reviewClass",rosterText("추천 편성","Auto draft"),"compact primary"):guarantees) +
+        (openingBatch?btn("reviewClass",rosterText(pending()+"장 추천 편성 ›","Auto lineup · "+pending()+" ›"),"draftBatch primary"):guarantees) +
         btn(
           "revealAll",
           scoutingText("전체 즉시 공개", "Reveal all"),
@@ -3410,7 +3411,7 @@ function gachaScreen() {
   return panel(
     "캡슐 영입 센터",
     (state.games===0 && state.phase==="regular" && !state.match ? '<div class="actions">'+(needsMatchRoster()?matchRosterNote():rosterProgress()+tipoffButton(rosterText("첫 경기 시작","Play opening game"),"primary",'data-autoplay="true"'))+'</div>' : "")+
-    (recommended?'<div class="draftGuide">'+rosterText("빈자리 "+vacancies+" · "+featured+"회 → 추천 편성 · 중복 가능",vacancies+" open · Draw "+featured+" → Auto draft · Duplicates possible")+'</div>':"")+
+    (recommended?'<div class="draftGuide">'+(featured>1?rosterText("추첨 후 추천 편성 · 중복 가능","Preview a lineup · Duplicates possible"):rosterText("중복 가능","Duplicates possible"))+'</div>':"")+
     `<div class="machineWrap"><div class="machine"><canvas data-machine aria-label="레트로 캡슐 머신"></canvas></div><div>${field(
       "머신 선택",
       "machine",
