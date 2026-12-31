@@ -77,3 +77,13 @@ export function callAdvice(m,side,scheme,primary,motion,t){
   const [symbol,label]=level==='risk'?['!',t('주의','Risk')]:level==='stretch'?['△',t('도전','Stretch')]:['★',t('추천','Pick')];
   return {...pick,level,symbol,label};
 }
+
+// A substitute is an option for later shifts, never part of the live grade.
+export function reserveOption(m,fit){
+  if(!fit||fit.edge>=0||!m.active?.[0]?.length)return null;
+  const {key,value}=fit.us;
+  const pool=m.sides[0].filter(p=>!m.active[0].includes(p.id)&&available(p)&&
+    p.minutes!==0 && (m.box[0][p.id]?.pf??0)<6 && !m.foulRest?.some(r=>r.id===p.id));
+  return pool.map(p=>({name:p.name,key,value:(p.currentAttributes??p.attributes)?.[key]}))
+    .filter(r=>r.value>=value+6).sort((a,b)=>b.value-a.value)[0];
+}

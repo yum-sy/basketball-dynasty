@@ -34,7 +34,7 @@ import {identityPlan} from './identity-plan.js';
 import {runNotes,routeDesk,towerBook,runStrip,identityDesk,scoutDesk,seasonRace,identityLine,identityEvidence,styleScout} from './run-ui.js';
 import {legacyPanel,legacyRewardNote,previousRun} from './legacy-ui.js';
 import {challengeLine,liveGoal,rewardGoal,recruitHint} from './goal-ui.js';
-import {bonusPick,spotlight,entryBands,entryFloor} from './tower-goals.js';
+import {gameGoal,bonusPick,spotlight,entryBands,entryFloor} from './tower-goals.js';
 import './tower-gate.css';
 import {openReel,paintBeat} from "./reel-ui.js";
 import {storyBeat} from "./broadcast-reel.js";
@@ -70,7 +70,7 @@ import "./management-ui.css";
 import {ratingMeter,ratingLegend,inspectRating} from "./rating-meter.js";
 import {attributeCeiling} from "./training-caps.js";
 import {renderTraining,updateTraining,completedTraining} from "./training-ui.js";
-import {callAdvice,spaceRead} from './call-context.js';
+import {reserveOption,callAdvice,spaceRead} from './call-context.js';
 import {callIcon} from './play-icons.js';
 import {highlightDetails,highlightLabel,watchLabels,watchDescriptions,clutchBenchWindow,planClip,moment,progressAt,timeAt,matchKey} from "./watch-playback.js";
 import {getLanguage,setLanguage,localize,translateTree} from "./i18n.js";
@@ -1720,7 +1720,14 @@ function openCallSheet(side,timeout=false,automatic=false){
     side===1 && onRun && report.paint>=3 ? "2-3 Zone" : readCounter(side,scheme);
   const advice=callAdvice(m,side,scheme,primary,state.identity?.id==="motion",rosterText);
   const {fit,tactic:counter,symbol,label,level}=advice;
+  const reserve=reserveOption(m,fit);
   const goal=liveGoal(state,m,runCtx());
+  const objective=goal?gameGoal(state,m):null;
+  const route=objective&&!objective.hit?({
+    two:["컷인","Cut inside"],threeMade:["오픈 3점","Open 3"],bench:["벤치 활용","Use bench"],
+    ast:["패스","Pass"],ace:["에이스","Star"],oreb:["풋백","Putback"],
+    blk:["골밑 보호","Protect rim"],reb:["박스아웃","Box out"],tov:["볼 압박","Pressure"]
+  })[objective.key]:null;
   const note=onRun? [rosterText(report.points+"점 연속 실점",report.points+"–0 run"),runEvidence(report,2)].filter(Boolean).join(" · "):signal?.[getLanguage()];
   // A matchup tip can conflict with the chosen philosophy. Make that cost explicit.
   const conflict=side===0 && state.identity?.id==="motion" && counter==="Isolation";
@@ -1745,8 +1752,8 @@ function openCallSheet(side,timeout=false,automatic=false){
   const huddle=timeout?`<canvas class="timeout-floor" data-arena="timeout" role="img" aria-label="${rosterText("선수들이 벤치의 감독에게 모입니다","Players gathering around their coach at the bench")}"></canvas>`:"";
   modal(title,`${huddle}<p class="small">${timeout?rosterText("1회 지시 · 공수 첫 슛까지 효과 2배","One call · 2× first shot per side"):rosterText("한 번만 적용 · 반복 지시 보너스 없음","One play only · No bonus for repeats")}</p>
     ${counter?`<div class="filmRead" data-grade="${level}"><span>${rosterText("상대","Rival")} · ${h(pivot?planName(pivot,rosterText):localize(tacticLabels[scheme]))}</span><b>${symbol} ${label} · ${h(localize(tacticLabels[counter]))}</b></div>`:""}
-    ${goal?'<div class="callGoal">'+goal+'</div>':""}
-    ${fit?`<details class="callFit"><summary>${h(recent||(m.active?.[0]?.length?rosterText("출전 선수 최고치 비교","Compare floor leaders"):rosterText("선발 최고치 비교","Compare starters")))}</summary><div>${compareStat(fit.us)}${compareStat(fit.them)}</div></details>`:""}
+    ${goal?'<div class="callGoal">'+goal+(route?' · '+rosterText(...route):'')+'</div>':""}
+    ${fit?`<details class="callFit"><summary>${h(recent||(m.active?.[0]?.length?rosterText("출전 선수 최고치 비교","Compare floor leaders"):rosterText("선발 최고치 비교","Compare starters")))}</summary><div>${compareStat(fit.us)}${compareStat(fit.them)}</div>${reserve?'<small>'+rosterText("벤치 대안 ","Bench option ")+compareStat(reserve)+'</small>':""}</details>`:""}
     ${note?`<p class="bench-signal">${h(note)}</p>`:""}<div class="actions">${sideButton(0)}${sideButton(1)}</div><div class="call-choices">${plays.map(call).join("")}${compare}</div>
     ${timeout || automatic?btn("resumeCourt",rosterText("기존 전술로 재개","Keep tactics & resume")):""}`);
 }

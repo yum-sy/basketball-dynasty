@@ -32,7 +32,7 @@ try{
    const {identityFit}=await import('/src/identity.js');
    const {identityPlan}=await import('/src/identity-plan.js');
    // Natural growth-policy clear from the 36700 tower-sample wave.
-   let s=createGame('legendary','IND',36711);
+   let s=createGame('legendary','ORL',36721);
    for(let i=0;i<98;i++){
      const ids=draftOptions(s);
      if(ids.length){

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {callFit,spaceRead,callAdvice} from '../src/call-context.js';
+import {reserveOption,callFit,spaceRead,callAdvice} from '../src/call-context.js';
 import {createGame,command} from '../src/game.js';
 
 const t=(_,en)=>en;
@@ -37,4 +37,11 @@ test('a single call grade includes available personnel and preserves explicit de
   const answer=callAdvice(m,1,'Post Up','2-3 Zone',false,t);
   assert.equal(answer.tactic,'2-3 Zone');
   assert.equal(answer.level,'risk');
+});
+test('a stronger reserve is kept separate from the five and must be eligible',()=>{
+ const m={sides:[[{id:'a',name:'starter',attributes:{passing:94}},{id:'b',name:'guard',attributes:{passing:89}}]],active:[['a']],box:[{b:{pf:5}}]};
+ const fit={us:{key:'passing',value:78},edge:-1};
+ assert.equal(reserveOption(m,fit).name,'guard');
+ m.box[0].b.pf=6;
+ assert.equal(reserveOption(m,fit),undefined);
 });

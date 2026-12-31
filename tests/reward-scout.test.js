@@ -4,7 +4,7 @@ import {command,createGame,rewardGrowthTargets} from '../src/game.js';
 import {growthPick} from '../src/reward-scout.js';
 import {benchCoverage} from '../src/match.js';
 
-const initial=command(createGame('legendary','ATL',1),'skip');
+const initial=command(createGame('legendary','ATL',10),'skip');
 const five=s=>benchCoverage(s).cover.map(row=>row.starter);
 
 test('suggested growth uses actual improvement, preserves other choices and RNG, and matches the reward',()=>{

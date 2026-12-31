@@ -6,7 +6,7 @@ import {storyBeat} from '../src/broadcast-reel.js';
 
 const en=(_,value)=>value;
 test('a called zone steal remains visible after the timeout boosts both subsequent base shots',()=>{
-  let s=command(createGame('legendary','ATL',45),'step',{count:26});
+  let s=command(createGame('legendary','ATL',690),'step',{count:26});
   s=command(command(s,'timeout'),'callPlay',{side:1,tactic:'2-3 Zone'});
   s=command(s,'step',{count:3});
   const events=s.match.events;

@@ -28,7 +28,7 @@ test('court reads show the active five but never reveal a skipped-ahead shot or 
 });
 
 test('a last second game-winning shot remains unseen until the play finishes',()=>{
-  const s=command(createGame('legendary','DEN',58),'startMatch');
+  const s=command(createGame('legendary','DEN',140),'startMatch');
   const game=command(s,'skip').lastMatch;
   const prior=command(s,'step',{count:game.events.length-1});
   const final=planClip(prior,'FAST');

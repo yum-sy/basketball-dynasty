@@ -12,12 +12,15 @@ try {
     const page = await context.newPage();
     const act = name => page.locator(`[data-act="${name}"]`).first();
     const controlFits = async selector => {
-      const visible = await page.locator(selector).filter({visible:true}).first().evaluate(el => {
+      await page.locator(selector).filter({visible:true}).first().waitFor({state:"visible"});
+      const visible = await page.waitForFunction(selector => {
+        const el = [...document.querySelectorAll(selector)].find(node=>node.getClientRects().length);
+        if(!el)return false;
         const rect = el.getBoundingClientRect();
         const shell = document.querySelector(".game-page").getBoundingClientRect();
         return rect.top >= shell.top && rect.bottom <= shell.bottom + 1 &&
           document.documentElement.scrollHeight === innerHeight;
-      });
+      },selector,{timeout:2500}).then(handle=>handle.jsonValue(),()=>false);
       assert(visible,lang+" phone should show "+selector+" without scrolling");
     };
     await page.goto(server.resolvedUrls.local[0]);

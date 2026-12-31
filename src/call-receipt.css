@@ -16,3 +16,7 @@
 #modal .filmRead[data-grade=risk] b{color:#ffb38c}
 .callGoal{background:#163742;color:#f6daa1;padding:2px 5px;font-size:12px;line-height:1.2}
 .callGoal .onPace{color:#98edbd}
+#modal .callFit>small{display:block;color:#ffdc94;font-size:12px}
+#modal .callFit>small b{display:inline}
+#modal .callGoal{word-break:keep-all;text-wrap:balance}
+#modal .call-choices button[data-act=callPlay] :is(strong,small){word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}

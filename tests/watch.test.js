@@ -27,7 +27,8 @@ test("Fast watch compresses actual events while preserving the game's determinis
   assert.deepEqual(s.lastMatch,expected.lastMatch);
 });
 test("Highlights retain the setup, decisive play and follow-through in sequence",()=>{
-  let s=started(),through=0,context=0;
+  // Fixture with a multi-play highlight before a mandatory coverage cut.
+  let s=command(createGame("legendary","BOS",1),"startMatch"),through=0,context=0;
   for(let i=0;i<40&&s.match;i++){
     const prev=eventsOf(s).length,c=planClip(s,"SMART",through);
     const preview=eventsOf(command(s,"step",{count:22})).slice(prev);
