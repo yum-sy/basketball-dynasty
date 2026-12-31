@@ -50,7 +50,7 @@ try{
       }
     }
     await title.locator(".entryGate").click();
-    await title.locator('[data-act="finishStory"]').click();
+    await title.locator('.modeSelection').waitFor();
     await title.locator("#checkUpdate").click();
     await title.locator("#toast").filter({hasText:/최신|up to date/i}).waitFor();
     await ctx.setOffline(true);

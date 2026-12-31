@@ -70,6 +70,10 @@ try{
       await page.locator(".modeSelection").waitFor();
       await page.goBack();
       await page.locator(".entryGate").click();
+      await page.locator(".modeSelection").waitFor();
+      await page.goBack();
+      await page.evaluate(async()=> (await import('/src/preferences.js')).setPref('intro','always'));
+      await page.locator(".entryGate").click();
       await frame.waitFor();
     }else{
       assert(await page.locator(".storyWindow.staticStory").count());
