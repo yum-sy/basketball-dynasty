@@ -41,7 +41,7 @@ export function recruitHint(s,choice,{rosterText:t}){
   if(!s.reward || s.roster.length<8 || (choice!=='draw' && !choice.endsWith('Draw')) || choice==='upgradeDraw')return '';
   const cutoff=[...s.roster].sort((a,b)=>b.ovr-a.ovr)[7].ovr;
   const owned=new Set(s.roster.map(p=>p.identityId));
-  const need=choice==='draw'?weakestRole(s.roster):null;
+  const need=weakestRole(s.roster);
   let chance=0,depth=0;
   try{
     for(const {player,probability} of preview(opponentOptions(s.reward,choice))){
@@ -54,6 +54,7 @@ export function recruitHint(s,choice,{rosterText:t}){
     return '';
   }
   const pct=chance=>chance===0?'0':chance<.01?'<1':chance>=1-1e-9?'100':String(Math.min(99,Math.round(chance*100)));
-  const role=need?' · '+t('취약 ','Need ')+need+t(' 신규 ',' new ')+pct(depth)+'%':'';
+  const role=' · '+t('취약 ','Need ')+need+' '+pct(depth)+'%';
+  if(choice!=='draw')return ' · '+t('미보유 ','New ')+(Math.floor(cutoff)+1)+'+ '+pct(chance)+'%'+role;
   return ' · '+t('1회 미보유 ','Per pick · New ')+(Math.floor(cutoff)+1)+'+ OVR '+pct(chance)+'%'+role;
 }
