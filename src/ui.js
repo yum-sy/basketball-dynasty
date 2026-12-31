@@ -1706,7 +1706,7 @@ function benchPeriodKey(){
   const m=state.match,first=m.events[0];
   return [state.team,state.season,state.history.length,m.opponent,first?.clock,first?.playerId,m.quarter].join("|");
 }
-function openCallSheet(side,timeout=false,automatic=false){
+function openCallSheet(side,timeout=false,automatic=false,expanded=false){
   const m=readCourt();
   if(clutchBenchWindow(m)){
     const period=benchPeriodKey();
@@ -1741,6 +1741,23 @@ function openCallSheet(side,timeout=false,automatic=false){
   const note=onRun? [rosterText(report.points+"점 연속 실점",report.points+"–0 run"),runEvidence(report,2)].filter(Boolean).join(" · "):signal?.[getLanguage()];
   // A matchup tip can conflict with the chosen philosophy. Make that cost explicit.
   const conflict=side===0 && state.identity?.id==="motion" && counter==="Isolation";
+  const title=automatic?rosterText("클러치 작전판","Clutch play call"):timeout?rosterText("작전타임","Timeout"):rosterText("한 포제션 지시","Call one possession");
+  if(automatic && !expanded && counter){
+    const {icon,action,risk}=callIcon(counter,rosterText);
+    const cost=conflict?rosterText("무빙 파이브 약화","Moving Five penalty"):risk;
+    const rival=h(pivot?planName(pivot,rosterText):localize(tacticLabels[scheme]));
+
+    const period=m.quarter>4?"OT"+(m.quarter-4):"Q"+m.quarter;
+    const quick=btn("callPlay",icon+`<strong>${symbol} ${label} · ${action}</strong><small>${h(localize(tacticLabels[counter]))} · ${rosterText("1회","One play")}${cost?" · "+h(cost):""}</small>`,
+      level==="fit"?"primary":"",`data-side="${side}" data-grade="${level}" data-tactic="${counter}"`);
+    const keep=btn("resumeCourt",rosterText("그대로 경기 재개","Resume without a call"),level==="fit"?"":"primary");
+    modal(title,`<section class="clutchChoice"><div><b>${period} ${clockLabel(m.clock)}</b><strong>${m.score[0]} – ${m.score[1]}</strong></div>
+      <p>${nextSideLabel(side)} · ${rosterText("상대","Rival")} ${rival}</p>
+      ${level==="fit"?quick+keep:keep+quick}
+      ${btn("callSide",rosterText("전체 작전판","All plays")+" ›","compact",`data-side="${side}" data-automatic="1"`)}
+    </section>`);
+    return;
+  }
   const form=pivot?new Map():matchupForm(m.events,side,scheme,rosterText);
   const latest=form.keys().next().value;
   const compare=latest?btn("compareCalls",`<strong>${rosterText("맞대결 기록","Matchup log")}</strong><small>${h(localize(tacticLabels[latest]))} · ${h(form.get(latest).at(-1))} ›</small>`,
@@ -1758,7 +1775,6 @@ function openCallSheet(side,timeout=false,automatic=false){
     return btn("callPlay",`${icon}<strong>${counter===tactic?symbol+" ":""}${action}</strong><small>${h(localize(tacticLabels[tactic]))}${tactic===base?'<span class="scheme-base">'+rosterText("기본","Base")+'</span>':""}${cost?" · "+h(cost):""}</small>${form.has(tactic)?`<small class="formLine" hidden>${h(form.get(tactic).join(" · "))}</small>`:""}`,"",
     `data-tip="${counter===tactic}" data-grade="${counter===tactic?level:""}" data-side="${side}" data-tactic="${h(tactic)}" aria-pressed="${(clip?.pending?.calls?.[side]??m.playCalls?.[side])===tactic}"`);
   };
-  const title=automatic?rosterText("클러치 작전판","Clutch play call"):timeout?rosterText("작전타임","Timeout"):rosterText("한 포제션 지시","Call one possession");
   const huddle=timeout?`<canvas class="timeout-floor" data-arena="timeout" role="img" aria-label="${rosterText("선수들이 벤치의 감독에게 모입니다","Players gathering around their coach at the bench")}"></canvas>`:"";
   modal(title,`${huddle}<p class="small">${timeout?rosterText("1회 지시 · 공수 첫 슛까지 효과 2배","One call · 2× first shot per side"):rosterText("한 번만 적용 · 반복 지시 보너스 없음","One play only · No bonus for repeats")}</p>
     ${counter?`<div class="filmRead" data-grade="${level}"><span>${rosterText("상대","Rival")} · ${h(pivot?planName(pivot,rosterText):localize(tacticLabels[scheme]))}</span><b>${symbol} ${label} · ${h(localize(tacticLabels[counter]))}</b></div>`:""}
@@ -4069,7 +4085,7 @@ async function click(a) {
     a.querySelector("small").textContent=show?rosterText("최근 3회 · 최신 →","Last 3 · Newest →"):a.dataset.preview;
     return;
   }
-  if(act==="callSide" && state.match){openCallSheet(Number(a.dataset.side),a.dataset.timeout==="1",a.dataset.automatic==="1");return;}
+  if(act==="callSide" && state.match){openCallSheet(Number(a.dataset.side),a.dataset.timeout==="1",a.dataset.automatic==="1",true);return;}
   if(act==="callPlay" && state.match){
     if(queueCoaching({call:{side:Number(a.dataset.side),tactic:a.dataset.tactic}},true))return;
     if(!(await apply("callPlay",{side:Number(a.dataset.side),tactic:a.dataset.tactic},false)))return;

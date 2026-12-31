@@ -20,3 +20,13 @@
 #modal .callFit>small b{display:inline}
 #modal .callGoal{word-break:keep-all;text-wrap:balance}
 #modal .call-choices button[data-act=callPlay] :is(strong,small){word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}
+
+#modal .clutchChoice{display:grid;gap:6px;word-break:keep-all;text-wrap:balance}
+#modal .clutchChoice>div{display:flex;align-items:center;justify-content:space-between;padding:4px 8px;background:#163742;color:#ffd783}
+#modal .clutchChoice>div strong{color:#fff3d8;font-size:22px}
+#modal .clutchChoice p{margin:0;font-size:14px;line-height:1.25}
+#modal .clutchChoice button{min-height:42px}
+#modal .clutchChoice [data-act=callPlay]{display:grid;grid-template-columns:36px 1fr;align-items:center;gap:2px 8px;text-align:left;line-height:1.2}
+#modal .clutchChoice svg{width:36px;grid-row:span 2}
+#modal .clutchChoice [data-act=callPlay] small{font-size:12px}
+#modal .clutchChoice [data-act=callSide]{background:transparent;box-shadow:none;border:none;text-decoration:underline}

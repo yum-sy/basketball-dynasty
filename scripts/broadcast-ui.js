@@ -74,7 +74,7 @@ try {
   const score=await page.evaluate(async()=>(await (await import("/src/storage.js")).load("career")).lastMatch.score);
   assert.deepEqual(score,expected.finish);
   // A one-possession final minute opens the optional board before the next unplayed action.
-  const bench = await browser.newPage({viewport:{width:360,height:640}});
+  const bench = await browser.newPage({viewport:{width:320,height:568}});
   await bench.goto(server.resolvedUrls.local[0]);
   await bench.locator(".hero").waitFor();
   const before = await bench.evaluate(async()=>{
@@ -93,6 +93,19 @@ try {
   await bench.click('[data-act="watchMode"][data-mode="FAST"]');
   await bench.click('[data-act="play"]');
   await bench.locator('[data-act="resumeCourt"]').waitFor();
+  const quick=bench.locator(".clutchChoice");
+  assert.equal(await quick.locator("[data-act=callPlay]").count(),1);
+  assert.equal(await quick.locator(".callGoal").count(),0);
+  assert(await quick.locator("button").evaluateAll(buttons=>buttons.length===3 && buttons.every(button=>{
+    const box=button.getBoundingClientRect();
+    return box.top>=0 && box.bottom<=innerHeight && box.left>=0 && box.right<=innerWidth;
+  })));
+  await quick.locator("[data-act=callSide]").click();
+  assert.equal(await bench.locator(".call-choices [data-act=callPlay]").count(),7);
+  assert.equal(await bench.locator(".callGoal").count(),1);
+  await bench.locator('[data-act=callSide][data-side="1"]').click();
+  assert.equal(await bench.locator('.call-choices [data-act=callPlay][data-side="1"]').count(),7);
+  assert.equal(await bench.locator('[data-act=resumeCourt]').count(),1);
   const paused=await bench.evaluate(async()=>{
     const {match}=await (await import("/src/storage.js")).load("legendary");
     return {count:match.events.length,timeouts:match.timeouts[0]};
