@@ -114,6 +114,7 @@ try{
   await page.click('[data-act="benchCall"]');
   await page.click('[data-act="callSide"][data-side="0"]');
   await page.click('[data-act="callPlay"][data-tactic="Run and Gun"]');
+  await page.locator(".court-instruction").getByText("이번 공격").waitFor();
   await page.locator(".instruction-receipt").filter({hasText:"런 앤 건"}).waitFor();
   const status=await page.evaluate(async()=>{
     const s=await (await import("/src/storage.js")).load("career");
