@@ -257,6 +257,12 @@ function rotation(m, k) {
   }
   return selected.map((p) => p.id);
 }
+// Only allocate an already earned assist. Keep one draw and the original score.
+function pickPasser(s,players){
+  const weights=players.map(p=>clamp(skill(p,'passing')-35,12,65));
+  let roll=random(s)*weights.reduce((a,b)=>a+b,0);
+  return players.find((_,i)=>(roll-=weights[i])<0)??players.at(-1);
+}
 const choose = (s, list) => list[Math.floor(random(s) * list.length)];
 function skill(p, key) {
   const value = Number(p.attributes?.[key] ?? p.ovr);
@@ -690,7 +696,7 @@ export function possession(s, m) {
           // Use a real, active initiator for the two-man game or high-post feed.
           const creator=signature==='tandem'?atk.find(x=>x.identityId==='h-stockjo01')?.id:
             ['relay','snake'].includes(signature) && atk.some(x=>x.id===rivalLead)?rivalLead:style?.creatorId;
-          assistId = creator && creator!==p.id && random(s)<.62 ? creator : post?.passer?.id ?? choose(
+          assistId = creator && creator!==p.id && random(s)<.62 ? creator : post?.passer?.id ?? pickPasser(
             s,
             atk.filter((x) => x !== p),
           ).id;

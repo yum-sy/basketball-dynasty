@@ -40,3 +40,7 @@
 .runGuide,.moreGoals>summary,.career-final details>summary{min-width:0;background:#102d34;color:#fff0ce}
 .runGuide>summary,.moreGoals>summary,.career-final details>summary{padding:9px 8px;color:#ffda87;cursor:pointer;line-height:1.35}
 .runGuide[open]>summary{border-bottom:1px solid #41645e}
+.film .filmFilter:has(button:nth-child(3)){grid-template-columns:repeat(3,minmax(0,1fr))}
+.film .filmFilter button{min-width:0;overflow-wrap:anywhere}
+.linkPreview{padding:5px 7px;color:#fff2cc;background:#133b43;font-size:13px;line-height:1.4}
+.linkPreview button{margin-left:5px}

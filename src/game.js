@@ -1,3 +1,4 @@
+import {rememberGains,attachGains,recordBench} from './team-story.js';
 import {filmOptions,startFilmPlan} from './film-room.js';
 import {draftOptions,scoutCost} from './run-plan.js';
 import {legacyMemory} from './legacy-memory.js';
@@ -125,6 +126,7 @@ function startMatch(s){
   s.aiTactics=coachPlan(s,chosen.filter(available));
   const trial=startFilmPlan(s);
   s.match=openMatch(s,chosen);
+  attachGains(s);
   if(trial){
     s.match.filmTrial=trial;
     s.match.playCalls=[null,null];
@@ -164,6 +166,7 @@ function campRest(s,days){
 function settle(s){
   const m=s.match,won=wonMatch(m),opponent=s.opponent;
   const memory=matchMemory(s,m,won);
+  recordBench(s,m);
   s.lastMatch=m;s.match=null;s.trainingDay++;s.familiarity=Math.min(100,(s.familiarity??0)+1);
   if(s.mode==='career'){
     settleOpponent(s,opponent,!won,m);
@@ -961,6 +964,7 @@ export function command(state,type,o={}){
   else if(s.rotationPlan && ['release','sign','emergency','nextSeason','event'].includes(type))setRosterPlan(s,rosterAssignments(s));
   if(s.match && ['rotationStrategy','rotation','autoLineup','assignRole','lineup'].includes(type))
     applyRotationStrategy(s,s.match.sides[0]);
+  if(['train','reward','sign'].includes(type))rememberGains(state,s);
   reviewClubMilestones(state,s);
   return s;
 }

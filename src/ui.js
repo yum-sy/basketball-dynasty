@@ -1,3 +1,4 @@
+import {bestLink} from './team-story.js';
 import {formDecision} from './form-swap.js';
 import {matchupForm} from './playbook-form.js';
 import {atBoundary} from './coach-queue.js';
@@ -688,6 +689,34 @@ function finishStory(){
   location.replace("#modes");
 }
 const unreadable=new Set();
+function resumeBrief(s){
+  if(s.pending?.length)return rosterText("영입 결정 "+s.pending.length+"명","Recruit decisions · "+s.pending.length);
+  if(s.reward)return rosterText("경기 보상 선택","Choose a reward");
+  const last=s.history?.at(-1);
+  if(s.match)return localize(teamLabel(s.match.opponent))+" · "+periodLabel(s.match.quarter)+" "+clockLabel(s.match.clock)+" · "+s.match.score.join("–");
+  if(s.phase==="ended")return rosterText("도전 결산","Run summary");
+  if(s.phase==="offseason")return rosterText("시즌 결산","Season review");
+  const result=last?(last.won?rosterText("승 ","W "):rosterText("패 ","L "))+last.score.join("–")+" · ":"";
+  return result+rosterText("다음 상대 ","Next ")+localize(teamLabel(s.opponent));
+}
+function partnership(scheme,focus){
+  const pair=bestLink(projectedFive(),scheme,focus);
+  if(!pair)return rosterText("선발 조합 대기","No starter pair");
+  const {p,q,key,pass,finish}=pair;
+  return h(localize(p.name))+" · "+rosterText("패스 ","Pass ")+pass+" → "+h(localize(q.name))+" · "+h(localize(attrNames[key]))+" "+finish+
+    (focus?"":btn("pairFocus",rosterText("득점원으로 선택","Select scorer"),"compact",'data-id="'+h(q.id)+'"'));
+}
+function coachTrail(){
+  const trail=state.coachTrail;
+  if(!trail?.length)return "";
+  const count=new Map();
+  for(const r of trail)count.set(r.top,(count.get(r.top)??0)+1);
+  const [key,n]=[...count].sort((a,b)=>b[1]-a[1])[0];
+  const calls=trail.reduce((a,r)=>a+r.calls,0);
+  return '<details class="coachCareer"><summary>'+rosterText("내 경기 운영 · 최근 "+trail.length+"경기","My coaching · Last "+trail.length)+'</summary><b>'+
+    h(localize(tacticLabels[key]??key))+rosterText(" 중심 "+n+"경기 · 직접 지시 "+calls+"회"," led "+n+" games · "+calls+" calls")+
+    '</b><small>'+rosterText("경기별로 가장 자주 쓴 공격과 실제 실행된 한 번 지시를 집계합니다.","Most used offense per game and executed one-play calls.")+'</small></details>';
+}
 function modeSelection() {
   const cards = ["career","legendary"].map(mode => {
     const club = saves[mode];
@@ -707,7 +736,7 @@ function choose(m) {
   if (s) {
     modal(
       modeName[m],
-      `<p>${h(s.team)} 구단의 진행 기록이 있습니다.</p><div class="actions space">${btn("continue", "이어하기", "primary", `data-mode="${m}"`)}${btn("newsetup", "새 게임 설정", "", `data-mode="${m}"`)}</div>`,
+      `<p><b>${h(localize(teamLabel(s.team)))}</b> · ${h(resumeBrief(s))}</p><div class="actions space">${btn("continue", "이어하기", "primary", `data-mode="${m}"`)}${btn("newsetup", "새 게임 설정", "", `data-mode="${m}"`)}</div>`,
     );
   } else setup(m);
 }
@@ -2502,11 +2531,11 @@ function tacticsScreen() {
     `${careerDesk(state,runCtx())}<div class="playbookChoices">
       <div>${field("공격 전술","offense",select(rules.offense,t.offense,tacticLabels))}<small data-play-hint="offense">${h(tacticDescription(t.offense))}</small></div>
       <div>${field("수비 전술","defense",select(rules.defense,t.defense,tacticLabels))}<small data-play-hint="defense">${h(tacticDescription(t.defense))}</small></div>
-    </div><details class="playbookDetails"><summary>${rosterText("세부 지시","Game plan details")}</summary><div class="inputGrid">
+    </div><details class="playbookDetails"><summary>${rosterText("세부 지시 · 선발 호흡","Game plan · Pairs")}</summary><div class="inputGrid">
       ${field("공격 템포","tempo",select(["-1","0","1"],String(t.tempo??0),{"-1":"느리게",0:"균형",1:"빠르게"}))}
       ${field("외곽 공격 비중","outside",select(["-1","0","1"],String(t.outside??0),{"-1":"골밑 중심",0:"균형",1:"외곽 중심"}))}
       ${field("공격 중심 선수","focus",select(["",...state.roster.map(p=>p.id)],t.focusId??"",{"":"팀 중심",...Object.fromEntries(state.roster.map(p=>[p.id,p.name]))}))}
-    </div></details>${presetControls()}<div class="actions playbookActions">${btn("tactics","전술 적용","primary")}${state.roster.length?btn("lineup","라인업 설정"):""}${rotation}</div>${state.roster.length?btn("rotationPlan",rosterText("주전·벤치 운영","Rotation")+" · "+rotationTitle()+"<small>"+rosterText("벤치 공격 · ","Bench offense · ")+localize(tacticLabels[state.benchOffense]??rosterText("주전 전술 유지","Same as starters"))+"</small>","shiftOpen"):""}${tacticsBoard(state,projectedFive(),t.offense,runCtx())}${fitReport(projectedFive(),t)}${matchup}`, "playbook"
+    </div><div class="linkPreview">${partnership(t.offense,t.focusId)}</div></details>${presetControls()}<div class="actions playbookActions">${btn("tactics","전술 적용","primary")}${state.roster.length?btn("lineup","라인업 설정"):""}${rotation}</div>${state.roster.length?btn("rotationPlan",rosterText("주전·벤치 운영","Rotation")+" · "+rotationTitle()+"<small>"+rosterText("벤치 공격 · ","Bench offense · ")+localize(tacticLabels[state.benchOffense]??rosterText("주전 전술 유지","Same as starters"))+"</small>","shiftOpen"):""}${tacticsBoard(state,projectedFive(),t.offense,runCtx())}${fitReport(projectedFive(),t)}${matchup}`, "playbook"
   );
 }
 function trainingScreen() {
@@ -2676,7 +2705,7 @@ function recordsScreen() {
       )
     : "";
   return (
-    trophyRoom(state,runCtx())+careerDesk(state,runCtx(),true)+(isCareer()?clubHall(state,runCtx()):towerBook(state,runCtx()))+memoryBook(state,{h,teamLabel,seasonLabel}) + farewellBook(state,{h,seasonLabel}) + awardsPanel() +
+    coachTrail()+trophyRoom(state,runCtx())+careerDesk(state,runCtx(),true)+(isCareer()?clubHall(state,runCtx()):towerBook(state,runCtx()))+memoryBook(state,{h,teamLabel,seasonLabel}) + farewellBook(state,{h,seasonLabel}) + awardsPanel() +
     clubIssueHistory() +
     news +
     `<div class="two">${panel(
@@ -3832,7 +3861,8 @@ async function click(a) {
     return;
   }
   if (act === "continue") {
-    go(m + "/home");
+    const s=saves[m];
+    go(m + (s.pending?.length?"/gacha":s.match||s.reward?"/match":"/home"));
     return;
   }
   if (act === "start") {
@@ -4191,6 +4221,11 @@ async function click(a) {
       await apply("tactics",playbookInput())
     )
       toast("전술을 적용했습니다.");
+    return;
+  }
+  if(act==="pairFocus"){
+    $("focus").value=id;
+    $("focus").dispatchEvent(new Event("change",{bubbles:true}));
     return;
   }
   if (act === "availability") {
@@ -4641,6 +4676,9 @@ document.addEventListener("change", async (e) => {
       autoBench=el.checked;
       setPref("stop",autoBench?"clutch":"off",state.mode);
       return;
+    }
+    if(["offense","focus"].includes(el.id) && el.closest(".playbook")){
+      document.querySelector(".linkPreview").innerHTML=partnership(read("offense"),read("focus"));
     }
     if((el.id==="offense" || el.id==="defense") && el.closest(".playbook")){
       const map=el.closest(".playbook").querySelector(".schemeMap");

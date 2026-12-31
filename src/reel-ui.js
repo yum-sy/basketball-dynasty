@@ -1,3 +1,5 @@
+import {storyPlays} from './team-story.js';
+import {attrNames} from './ko.js';
 import {planName} from './dynasty.js';
 import {callReport,callSource,boostLabel} from './call-report.js';
 import {finishingMove} from './showcase.js';
@@ -43,7 +45,10 @@ export function openReel(match,{switches=null,court={},floor=0,modal,h,periodLab
   const events=match.events;
   const highlights=switches?[]:buildReel(events,match.forfeitSide!=null);
   const calls=switches?[]:calledPlays(events);
-  let reel=switches?.plays??(highlights.length?highlights:calls);
+  const stories=switches?[]:storyPlays(match);
+  const cuts={best:highlights,calls,team:stories};
+  const tabs=Object.keys(cuts).filter(k=>cuts[k].length);
+  let reel=switches?.plays??cuts[tabs[0]]??[];
   if(!reel.length)return false;
   const title=switches?planName(switches.plan,text):text('경기 하이라이트','Game highlights');
   // Keep completed reviews visible while the coach compares calls. This is
@@ -56,6 +61,14 @@ export function openReel(match,{switches=null,court={},floor=0,modal,h,periodLab
       const label=response?text('대응','Counter'):planName(switches.plan,text);
       const result=points?text(points+'실점',points+' PTS'):text('저지','Stop');
       return '<button type="button" data-seek="'+n+'"><small>'+periodLabel(e.quarter)+' '+clockLabel(e.clock)+'</small><span>'+h(label)+'<small>'+h(localize(tacticLabels[defense]??defense))+'</small></span><b>'+result+'</b></button>';
+    }
+    if(reel===stories){
+      const e=events[index],row=stories[n];
+      const name=id=>localize(find(match,0,id)?.name??'');
+      const label=row.passer?name(row.passer)+' → '+name(row.id):name(row.id);
+      const note=row.passer?text('도움 ','AST ')+row.count:localize(attrNames[row.key])+' '+(row.from!=null?row.from+' → '+row.to:text('영입 첫 경기','Debut'));
+      const action=localize(tacticLabels[e.court[e.side?'defense':'offense']]??'');
+      return '<button type="button" data-seek="'+n+'"><small>'+periodLabel(e.quarter)+' '+clockLabel(e.clock)+'</small><span>'+h(label)+'<small>'+h(note+' · '+action)+'</small></span><b>▶</b></button>';
     }
     if(tactic){
       const e=events[index];
@@ -70,7 +83,8 @@ export function openReel(match,{switches=null,court={},floor=0,modal,h,periodLab
     const label=category==="winner"?text("결승 득점","Game winner"):beat?headline(beat):special[move]??highlightLabel(hero,getLanguage());
     return '<button type="button" data-seek="'+n+'"><small>'+periodLabel(e.quarter)+' '+clockLabel(e.clock)+'</small><span>'+h(label)+' · '+h(localize(player?.name??e.name))+'</span><b>'+e.score.join('–')+'</b></button>';
   });
-  const filters=highlights.length&&calls.length?'<div class="filmFilter"><button data-cut="best" aria-pressed="true">'+text('주요 장면','Highlights')+'</button><button data-cut="calls" aria-pressed="false">'+text('내 작전','My calls')+' · '+calls.length+'</button></div>':'';
+  const labels={best:text('주요 장면','Highlights'),calls:text('내 작전','My calls')+' · '+calls.length,team:text('성장·호흡','Team plays')};
+  const filters=tabs.length>1?'<div class="filmFilter">'+tabs.map(k=>'<button data-cut="'+k+'" aria-pressed="'+(cuts[k]===reel)+'">'+labels[k]+'</button>').join('')+'</div>':'';
   modal(title,'<section class="film"><h2>'+title+'</h2><div class="filmScreen"><div class="filmScore"><b></b><span></span><b></b></div>'+
     '<canvas class="filmCourt" role="img" aria-label="'+title+'"></canvas><div class="filmBar"><i></i></div>'+
     '<div class="filmTools"><button data-prev aria-label="'+text('이전 장면','Previous play')+'">◀</button><button data-toggle></button><button data-rate>1×</button><button data-next aria-label="'+text('다음 장면','Next play')+'">▶</button></div></div>'+
@@ -137,7 +151,7 @@ export function openReel(match,{switches=null,court={},floor=0,modal,h,periodLab
     const b=e.target.closest('button');
     if(!b)return;
     if(b.hasAttribute('data-cut')){
-      reel=b.dataset.cut==='best'?highlights:calls;
+      reel=cuts[b.dataset.cut];
       for(const tab of root.querySelectorAll('[data-cut]'))tab.setAttribute('aria-pressed',String(tab===b));
       list.innerHTML=rows().join('');
       if(reel===calls)reviewed.forEach(showReceipt);

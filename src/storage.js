@@ -16,6 +16,13 @@ function validSeason(p) {
     Number.isFinite(p.ovr) && p.ovr > 0 && p.attributes && typeof p.attributes === 'object';
 }
 
+// Optional replay evidence. Older saves have no trail.
+/** @param {any} rows */
+function validGains(rows){
+  return rows==null || (Array.isArray(rows)&&rows.length<=12&&rows.every(row=>
+    typeof row?.id==='string' && row.gains && typeof row.gains==='object' &&
+    Object.values(row.gains).every(Number.isFinite)));
+}
 /** @param {any} m */
 function validMatch(m) {
   if (m === null) return true;
@@ -23,6 +30,7 @@ function validMatch(m) {
       !Array.isArray(m.score) || m.score.length !== 2 || !m.score.every(Number.isFinite) ||
       !Array.isArray(m.sides) || m.sides.length !== 2 || !Array.isArray(m.box) || m.box.length !== 2 ||
       !Array.isArray(m.events) || !Array.isArray(m.periods) || !Array.isArray(m.active) || m.active.length !== 2) return false;
+  if (!validGains(m.gains)||(m.newcomers!=null&&!Array.isArray(m.newcomers)))return false;
   if (m.forfeitSide != null && (!m.done || ![0,1].includes(m.forfeitSide))) return false;
   return (/** @type {any[]} */ (m.sides)).every((side,k) => {
     if (!Array.isArray(side) || side.length < 5 || side.filter(p=>!p?.temporary).length > 12) return false;
@@ -40,6 +48,9 @@ function validMatch(m) {
 // before a roster preview tries to resolve them against the local catalog.
 /** @param {Record<string,any>} state */
 function validCareerExtras(state){
+  if(!validGains(state.nextGains))return false;
+  const trail=state.coachTrail;
+  if(trail!=null&&(!Array.isArray(trail)||trail.length>5||!trail.every(r=>typeof r?.top==='string'&&Number.isSafeInteger(r.calls)&&r.calls>=0)))return false;
   if(state.coachStyle!=null && (state.mode!=='career'||!coachStyle(state.coachStyle)))return false;
   for(const game of state.history){
     const row=game?.coach;
