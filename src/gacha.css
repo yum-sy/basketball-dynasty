@@ -521,3 +521,21 @@
  .scoutDecision .budgetGame .budgetInfo{padding:0 2px;font-size:10px}
  .recruitDesk .scoutPaper:has(.officeComparison) .scoutStats{flex:1 1 auto}
 }
+.scoutActions .pickImpact{display:block;font:inherit;font-size:12px;line-height:1.15;color:inherit;margin-top:2px;overflow-wrap:anywhere}
+.recruitDesk .scoutActions button:has(.pickImpact){display:block;padding:4px;font-size:14px}
+@media(min-width:570px) and (max-height:480px){
+ .game-page .recruitDesk:has(.pickImpact){display:block;padding:3px}
+ .recruitDesk:has(.pickImpact) .recruitSelection{max-height:49px;overflow:auto}
+ .recruitDesk:has(.pickImpact) .trayHead,.recruitDesk:has(.pickImpact) .recruitTray{display:inline-flex;margin:0 5px 0 0;vertical-align:middle}
+ .recruitDesk:has(.pickImpact) .scoutSheet{margin:1px 0}
+ .recruitDesk:has(.pickImpact) .scoutPaper{display:grid;grid-template-columns:1fr 1.15fr;align-items:start;gap:1px 6px;padding:4px}
+ .recruitDesk:has(.pickImpact) .scoutPaper>*{grid-column:1}
+ .recruitDesk:has(.pickImpact) .scoutPaper>.scoutDecision{grid-area:1/2/7/3;align-self:start;display:block;border:0;padding:0}
+ .recruitDesk:has(.pickImpact) .scoutActions{display:flex}
+ .recruitDesk:has(.pickImpact) .scoutActions button{flex:1}
+ .recruitDesk:has(.pickImpact) .scoutPlayer canvas{width:34px}
+ .recruitDesk:has(.pickImpact) .scoutPlayer h3{font-size:15px}
+ .recruitDesk:has(.pickImpact) .scoutPlayer strong{font-size:22px}
+ .recruitDesk:has(.pickImpact) .scoutDetails[open]{max-height:100px}
+ .recruitDesk:has(.pickImpact) .scoutPaper:has(.recruitTarget) .scoutStats{display:block}
+}

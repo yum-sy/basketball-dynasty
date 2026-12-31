@@ -2957,7 +2957,14 @@ function reviewClass(optimize=false){
     (current.gaps.length?" · "+rosterText("미충원 ","Open ")+current.gaps.join(" · "):"");
   const materials=decisions.filter(d=>d.action==="star").length;
   const consumed=materials?'<b>'+rosterText("중복 카드 "+materials+"장 → ★ 강화 재료로 소모",materials+" duplicate(s) used for ★ progress")+'</b>':"";
-  const summary='<div class="classImpact"><b>'+rosterText("균형 ","Balanced ")+state.roster.length+' → '+next.roster.length+'/12 · '+rosterText("선발 평균 ","Starters OVR ")+(old.mean??"–")+' → '+(current.mean??"–")+'</b>'+coverage+consumed+'</div>';
+  const remaining=12-next.roster.length;
+  const draws=remaining>0 && next.coins<data.drawCost({machine:"general"})*Math.min(10,remaining)?1:Math.min(10,remaining);
+  const spend=data.drawCost({machine:"general"})*draws;
+  const passed=decisions.filter(d=>d.action==="pass").length;
+  const followUp=remaining?'<b>'+rosterText("빈자리 "+remaining+" · 일반 "+draws+"회 "+spend+"코인",remaining+" open · "+draws+" standard · "+spend+(spend===1?" coin":" coins"))+'</b>':"";
+  const balance='<span>'+rosterText("잔액 "+next.coins+"코인",next.coins+" coins left")+
+    (passed?rosterText(" · 포기 "+passed+"장"," · Pass "+passed):"")+'</span>';
+  const summary='<div class="classImpact"><b>'+rosterText("균형 ","Balanced ")+state.roster.length+' → '+next.roster.length+'/12 · '+rosterText("선발 평균 ","Starters OVR ")+(old.mean??"–")+' → '+(current.mean??"–")+'</b>'+coverage+consumed+followUp+balance+'</div>';
   const before=lineupFit(state.roster.slice(0,5),state.tactics);
   const linkUp=next.roster.length>=5 && lineupFit(next.roster.slice(0,5),next.tactics).find(f=>!f.warning &&
     !before.some(b=>b.key===f.key && b.ids.every(id=>f.ids.includes(id))));
@@ -3125,6 +3132,17 @@ function showSwapComparison(incoming,outgoing){
 function transferGain(change) {
   return change.gain<.005?"<0.01":"+"+num(change.gain);
 }
+// Mirror the default selection. Choosing a different player only updates this
+// candidate sheet, leaving the club and its pending rewards untouched.
+function recruitTradeoff(card,player,swap){
+  const name=courtNames([state.roster],localize)(player.name);
+  if(swap){
+    const diff=card.ovr-player.ovr;
+    return name+scoutingText(" 방출 · 종합 "," out · OVR ")+(diff>0?"+":"")+num(diff);
+  }
+  const [lesson]=exchangePreview(card,player);
+  return name+" · "+localize(attrNames[lesson.key])+" "+transferGain(lesson);
+}
 function transferSummary(card,player) {
   if(!player)return "";
   return exchangePreview(card,player).map(change=>{
@@ -3219,6 +3237,12 @@ function results(tray) {
     ? [["exchange",scoutingText("강점 전수","Pass on skills")]]
     : [["pass",transferable.length?scoutingText("배울 선수 없음 · 선수단 유지","No learner · Keep roster"):scoutingText("전수할 강점 없음 · 선수단 유지","No skill to transfer · Keep roster")]]);
   const other=state.scoutPair?.other;
+  const actionCaption=(choice,label)=>{
+    const swap=choice==="sign" && state.roster.length>=12;
+    const target=swap?suggestedSwap(state.roster,p):choice==="exchange"?rewardExchangeTargets(state,p)[0]:null;
+    if(!target)return label;
+    return (swap?scoutingText("교체 영입","Swap player"):label)+'<small class="pickImpact">'+h(recruitTradeoff(p,target,swap))+'</small>';
+  };
   const controls =
     (state.scoutPair?btn("comparePick",other?scoutingText("다른 후보 · ","Alternative · ")+h(localize(other.name))+" "+num(other.ovr)+" ↔":scoutingText("◆4 후보 추가 · 2명 중 1명","◆4 Add candidate · Pick one"),"compact pickPair"):"")+
     (!owned && isCareer()
@@ -3231,7 +3255,7 @@ function results(tray) {
       .map(([choice, label], n) =>
         btn(
           choice==="exchange" || (choice==="sign" && state.roster.length>=12) ? "chooseRecruitTarget" : "sign",
-          choice==="sign" && state.roster.length>=12 ? scoutingText("교체 영입","Swap player") : label,
+          actionCaption(choice,label),
           n === 0 ? "primary" : "",
           'data-index="' +
             i +
@@ -3316,7 +3340,8 @@ function gachaScreen() {
   } catch (e) {
     invalid = e.message;
   }
-  const recommended=openingWindow() && machine==="general"?Math.min(10,12-state.roster.length,Math.floor(state.coins/cost)):0;
+  const vacancies=12-state.roster.length;
+  const recommended=openingWindow() && machine==="general"?Math.min(10,vacancies,Math.floor(state.coins/cost)):0;
   const fill=recommended>1 && recommended<10 && recommended===12-state.roster.length;
   const featured=fill || recommended===10?recommended:1;
   const draws=[...new Set([featured,1,10])].map(n=>btn("draw",rosterText(n+"회 · "+cost*n+"코인",n+"× · "+cost*n+" coins"),
@@ -3324,7 +3349,7 @@ function gachaScreen() {
   return panel(
     "캡슐 영입 센터",
     (state.games===0 && state.phase==="regular" && !state.match ? '<div class="actions">'+(needsMatchRoster()?matchRosterNote():rosterProgress()+tipoffButton(rosterText("첫 경기 시작","Play opening game"),"primary",'data-autoplay="true"'))+'</div>' : "")+
-    (recommended?'<div class="draftGuide">'+rosterText(featured+"회 추첨 → 추천 편성 · 중복 가능","Draw "+featured+" → Auto draft · Duplicates possible")+'</div>':"")+
+    (recommended?'<div class="draftGuide">'+rosterText("빈자리 "+vacancies+" · "+featured+"회 → 추천 편성 · 중복 가능",vacancies+" open · Draw "+featured+" → Auto draft · Duplicates possible")+'</div>':"")+
     `<div class="machineWrap"><div class="machine"><canvas data-machine aria-label="레트로 캡슐 머신"></canvas></div><div>${field(
       "머신 선택",
       "machine",
@@ -4288,6 +4313,8 @@ async function click(a) {
     const swap = choice === "sign";
     const suggested=swap?suggestedSwap(state.roster,incoming):null;
     const candidates=swap?[suggested,...state.roster.filter(p=>p!==suggested)]:rewardExchangeTargets(state,incoming);
+    const remembered=candidates.findIndex(v=>v.id===a.dataset.target);
+    if(remembered>0)candidates.unshift(...candidates.splice(remembered,1));
     const actions = a.closest(".scoutActions");
     actions.hidden = true;
     const label = swap ? scoutingText("교체할 선수","Player to swap") : scoutingText("강점을 배울 선수","Choose a learner");
@@ -4306,9 +4333,15 @@ async function click(a) {
     const target = a.closest(".recruitTarget");
     const actions = target.previousElementSibling;
     const swap = !!target.querySelector("[data-swap-summary]");
+    const button=actions.querySelector('[data-choice="'+(swap?"sign":"exchange")+'"]');
+    const player=state.roster.find(p=>p.id===target.querySelector("select").value);
+    if(player){
+      button.dataset.target=player.id;
+      button.querySelector(".pickImpact").textContent=recruitTradeoff(state.pending[Number(button.dataset.index)],player,swap);
+    }
     target.remove();
     actions.hidden = false;
-    actions.querySelector('[data-choice="'+(swap?"sign":"exchange")+'"]').focus();
+    button.focus();
     return;
   }
   if (act === "sign") {
