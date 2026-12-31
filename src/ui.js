@@ -1,4 +1,5 @@
-import {bestLink,storyPlays} from './team-story.js';
+import {focusPreview} from './focus-preview.js';
+import {storyPlays} from './team-story.js';
 import {formDecision} from './form-swap.js';
 import {matchupForm} from './playbook-form.js';
 import {atBoundary} from './coach-queue.js';
@@ -701,11 +702,31 @@ function resumeBrief(s){
   return result+rosterText("다음 상대 ","Next ")+localize(teamLabel(s.opponent));
 }
 function partnership(scheme,focus){
-  const pair=bestLink(projectedFive(),scheme,focus);
-  if(!pair)return rosterText("선발 조합 대기","No starter pair");
+  const t=rosterText;
+  const live=state.match?.active[0].length;
+  const unit=live?projectedFive():benchCoverage(state).cover.map(r=>r.starter);
+  const {reason,pair,slot,minutes,starter,onFloor,bench,activeBench}=focusPreview(state,unit,scheme,focus);
+  if(reason)return ({
+    incomplete:t("출전 가능 선수 5명 필요","Need five available players"),
+    idle:t("목표 0분 · 주전·벤치 운영에서 출전 시간을 확인하세요.","Target 0 min · Check Rotation before tipoff."),
+    out:t("부상 결장 · 다른 득점원을 선택하세요.","Injured · Choose another scorer."),
+    fouled:t("6반칙 퇴장 · 다른 득점원을 선택하세요.","Fouled out · Choose another scorer."),
+    rest:t("반칙 관리 중 · 복귀 후 적용","Resting for fouls · Active on return"),
+    missing:t("선수단에서 득점원을 다시 선택하세요.","Select a player on the roster.")
+  })[reason];
+  if(!pair)return t("출전 가능한 조합 없음","No eligible pairing");
   const {p,q,key,pass,finish}=pair;
-  return h(localize(p.name))+" · "+rosterText("패스 ","Pass ")+pass+" → "+h(localize(q.name))+" · "+h(localize(attrNames[key]))+" "+finish+
-    (focus?"":btn("pairFocus",rosterText("득점원으로 선택","Select scorer"),"compact",'data-id="'+h(q.id)+'"'));
+  const role=slot?rotationLabel(slot):t("선수","Player");
+  const status=live?(onFloor?t("코트 위","On court"):t("벤치 대기","On bench")):
+    starter?t("선발","Starter"):t("벤치","Bench");
+  const header=focus?'<b>'+h(status+(slot?.startsWith("starter-")&&starter?"":" · "+role))+
+    t(" · 목표 "+minutes+"분"," · Target "+minutes+" min")+'</b>':"";
+  const benefit=focus?t("코트에서 공격 우선","More touches on court"):
+    btn("pairFocus",t("득점원으로 선택","Select scorer"),"compact",'data-id="'+h(q.id)+'"');
+  const passer=h(localize(p.name))+' '+pass;
+  const scorer=(focus?"":h(localize(q.name))+" · ")+h(localize(attrNames[key]))+" "+finish;
+  const note=bench?'<small>'+t("벤치 2명 이상 · ","2+ reserves · ")+h(localize(tacticLabels[bench]))+(activeBench?t(" 적용 중"," active"):"")+'</small>':"";
+  return header+'<div>'+scorer+' · '+benefit+'</div><small>'+t("예상 패서 ","Likely passer ")+passer+t(" · 고정 아님"," · not locked")+'</small>'+note;
 }
 function coachTrail(){
   const trail=state.coachTrail;
@@ -2548,11 +2569,11 @@ function tacticsScreen() {
     `${careerDesk(state,runCtx())}<div class="playbookChoices">
       <div>${field("공격 전술","offense",select(rules.offense,t.offense,tacticLabels))}<small data-play-hint="offense">${h(tacticDescription(t.offense))}</small></div>
       <div>${field("수비 전술","defense",select(rules.defense,t.defense,tacticLabels))}<small data-play-hint="defense">${h(tacticDescription(t.defense))}</small></div>
-    </div><details class="playbookDetails"><summary>${rosterText("세부 지시 · 선발 호흡","Game plan · Pairs")}</summary><div class="inputGrid">
+    </div><details class="playbookDetails"><summary>${rosterText("세부 지시 · 선수 호흡","Game plan · Pairs")}</summary><div class="inputGrid">
       ${field("공격 템포","tempo",select(["-1","0","1"],String(t.tempo??0),{"-1":"느리게",0:"균형",1:"빠르게"}))}
       ${field("외곽 공격 비중","outside",select(["-1","0","1"],String(t.outside??0),{"-1":"골밑 중심",0:"균형",1:"외곽 중심"}))}
       ${field("공격 중심 선수","focus",select(["",...state.roster.map(p=>p.id)],t.focusId??"",{"":"팀 중심",...Object.fromEntries(state.roster.map(p=>[p.id,p.name]))}))}
-    </div><div class="linkPreview">${partnership(t.offense,t.focusId)}</div></details>${presetControls()}<div class="actions playbookActions">${btn("tactics","전술 적용","primary")}${state.roster.length?btn("lineup","라인업 설정"):""}${rotation}</div>${state.roster.length?btn("rotationPlan",rosterText("주전·벤치 운영","Rotation")+" · "+rotationTitle()+"<small>"+rosterText("벤치 공격 · ","Bench offense · ")+localize(tacticLabels[state.benchOffense]??rosterText("주전 전술 유지","Same as starters"))+"</small>","shiftOpen"):""}${tacticsBoard(state,projectedFive(),t.offense,runCtx())}${fitReport(projectedFive(),t)}${matchup}`, "playbook"
+    </div><div class="linkPreview" aria-live="polite">${partnership(t.offense,t.focusId)}</div></details>${presetControls()}<div class="actions playbookActions">${btn("tactics","전술 적용","primary")}${state.roster.length?btn("lineup","라인업 설정"):""}${rotation}</div>${state.roster.length?btn("rotationPlan",rosterText("주전·벤치 운영","Rotation")+" · "+rotationTitle()+"<small>"+rosterText("벤치 공격 · ","Bench offense · ")+localize(tacticLabels[state.benchOffense]??rosterText("주전 전술 유지","Same as starters"))+"</small>","shiftOpen"):""}${tacticsBoard(state,projectedFive(),t.offense,runCtx())}${fitReport(projectedFive(),t)}${matchup}`, "playbook"
   );
 }
 function trainingScreen() {
@@ -4728,7 +4749,9 @@ document.addEventListener("change", async (e) => {
       return;
     }
     if(["offense","focus"].includes(el.id) && el.closest(".playbook")){
-      document.querySelector(".linkPreview").innerHTML=partnership(read("offense"),read("focus"));
+      const playbook=el.closest(".playbook");
+      playbook.querySelector(".linkPreview").innerHTML=partnership(read("offense"),read("focus"));
+      if(el.id==="focus")playbook.querySelector(".playbookActions").scrollIntoView({block:"nearest"});
     }
     if((el.id==="offense" || el.id==="defense") && el.closest(".playbook")){
       const map=el.closest(".playbook").querySelector(".schemeMap");

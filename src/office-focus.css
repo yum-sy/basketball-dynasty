@@ -44,3 +44,7 @@
 .film .filmFilter button{min-width:0;overflow-wrap:anywhere}
 .linkPreview{padding:5px 7px;color:#fff2cc;background:#133b43;font-size:13px;line-height:1.4}
 .linkPreview button{margin-left:5px}
+.playbook .linkPreview{line-height:1.22;overflow-wrap:anywhere}
+.playbook .linkPreview b,.playbook .linkPreview small{display:block;color:#ffda87;font-size:13px}
+.playbook .linkPreview small{color:#b0eedf;font-size:12px;margin-top:2px}
+.playbook .playbookDetails .inputGrid>.field:last-child{grid-column:1/-1}
