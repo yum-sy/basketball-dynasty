@@ -104,3 +104,10 @@
 .risk-actions button{min-height:44px}
 .risk-actions button:first-child:nth-last-child(3){grid-column:1/-1}
 #dialogbody .risk-read p{color:#d6f5ef;font-size:14px;line-height:1.45}
+#modal .call-choices small[hidden]{display:none}
+#modal .call-choices .compareCalls{background:#183943;color:#a6f6dd;box-shadow:inset 0 0 0 1px #598079}
+#modal .compareCalls small{color:var(--cream)}
+#modal .call-choices .formLine{font-variant-numeric:tabular-nums;font-weight:bold}
+@media(orientation:portrait) and (max-height:680px){
+  #modal:has(.compareCalls) [data-act=resumeCourt]{grid-column:1/-1}
+}

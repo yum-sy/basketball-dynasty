@@ -1,3 +1,4 @@
+import {matchupForm} from './playbook-form.js';
 import {atBoundary} from './coach-queue.js';
 import {towerFilm} from './tower-film.js';
 import {towerStory,towerTwist} from './tower-story.js';
@@ -1582,7 +1583,7 @@ function benchPeriodKey(){
   return [state.team,state.season,state.history.length,m.opponent,first?.clock,first?.playerId,m.quarter].join("|");
 }
 function openCallSheet(side,timeout=false,automatic=false){
-  const m=state.match;
+  const m=readCourt();
   if(clutchBenchWindow(m)){
     const period=benchPeriodKey();
     lastBenchPeriod[state.mode]=period;
@@ -1599,13 +1600,17 @@ function openCallSheet(side,timeout=false,automatic=false){
   const counter=pivot?answerTo(pivot):side===1 && onRun && report.threes>=2 ? "3-2 Zone" :
     side===1 && onRun && report.paint>=3 ? "2-3 Zone" : readCounter(side,scheme);
   const note=onRun? [rosterText(report.points+"점 연속 실점",report.points+"–0 run"),runEvidence(report,2)].filter(Boolean).join(" · "):signal?.[getLanguage()];
-  const call=tactic=>btn("callPlay",`<strong>${counter===tactic?"★ ":""}${h(localize(tacticLabels[tactic]))}${tactic===base?'<span class="scheme-base">'+rosterText("기본","Base")+'</span>':""}</strong><small>${h(tacticDescription(tactic))}</small>`,"",
+  const form=pivot?new Map():matchupForm(m.events,side,scheme,rosterText);
+  const latest=form.keys().next().value;
+  const compare=latest?btn("compareCalls",`<strong>${rosterText("상대별 기록","Matchup log")}</strong><small>${h(localize(tacticLabels[latest]))} · ${h(form.get(latest).at(-1))} ›</small>`,
+    "compareCalls",'aria-pressed="false"'):"";
+  const call=tactic=>btn("callPlay",`<strong>${counter===tactic?"★ ":""}${h(localize(tacticLabels[tactic]))}${tactic===base?'<span class="scheme-base">'+rosterText("기본","Base")+'</span>':""}</strong><small>${h(tacticDescription(tactic))}</small><small class="formLine" hidden>${h(form.get(tactic)?.join(" · ")??rosterText("기록 없음","No plays"))}</small>`,"",
     `data-side="${side}" data-tactic="${h(tactic)}" aria-pressed="${(clip?.pending?.calls?.[side]??m.playCalls?.[side])===tactic}"`);
   const title=automatic?rosterText("클러치 작전판","Clutch play call"):timeout?rosterText("작전타임","Timeout"):rosterText("한 포제션 지시","Call one possession");
   const huddle=timeout?`<canvas class="timeout-floor" data-arena="timeout" role="img" aria-label="${rosterText("선수들이 벤치의 감독에게 모입니다","Players gathering around their coach at the bench")}"></canvas>`:"";
-  modal(title,`${huddle}<p class="small">${timeout?rosterText("지시는 한 번만 적용됩니다. 공격·수비 각각 첫 슛까지 두 배 효과가 유지됩니다.","Call one play. Double boost lasts until the first shot on each side."):rosterText("한 포제션 뒤 팀 전술로 돌아갑니다. 같은 작전을 반복하면 추가 보너스는 없습니다.","Call one possession, then return to the team scheme. Repeating a call gives no extra boost.")}</p>
-    ${counter?`<div class="filmRead">${rosterText("상대","Rival")} · ${h(pivot?planName(pivot,rosterText):localize(tacticLabels[scheme]))}<b>★ ${rosterText("코치 추천","Coach pick")}</b></div>`:""}
-    ${note?`<p class="bench-signal">${h(note)}</p>`:""}<div class="actions">${sideButton(0)}${sideButton(1)}</div><div class="call-choices">${plays.map(call).join("")}</div>
+  modal(title,`${huddle}<p class="small">${timeout?rosterText("지시는 한 번만 적용됩니다. 공격·수비 각각 첫 슛까지 두 배 효과가 유지됩니다.","Call one play. Double boost lasts until the first shot on each side."):rosterText("한 번만 적용 · 반복 지시 보너스 없음","One play only · No bonus for repeats")}</p>
+    ${counter?`<div class="filmRead">${rosterText("상대","Rival")} · ${h(pivot?planName(pivot,rosterText):localize(tacticLabels[scheme]))}<b>★ ${rosterText("상성 제안","Matchup tip")}</b></div>`:""}
+    ${note?`<p class="bench-signal">${h(note)}</p>`:""}<div class="actions">${sideButton(0)}${sideButton(1)}</div><div class="call-choices">${plays.map(call).join("")}${compare}</div>
     ${timeout || automatic?btn("resumeCourt",rosterText("기존 전술로 재개","Resume with current tactics")):""}`);
 }
 function reviewSides(){
@@ -3776,6 +3781,18 @@ async function click(a) {
     }
     openCallSheet(act==="runCall"?1:state.match.ball,act==="timeout");
     if(act==="timeout")playSound("buzzer");
+    return;
+  }
+  if(act==="compareCalls"){
+    const show=a.getAttribute("aria-pressed")!=="true";
+    a.setAttribute("aria-pressed",String(show));
+    for(const line of $("dialogbody").querySelectorAll(".formLine")){
+      line.previousElementSibling.hidden=show;
+      line.hidden=!show;
+    }
+    a.querySelector("strong").textContent=show?rosterText("작전 설명 ›","Play guide ›"):rosterText("상대별 기록","Matchup log");
+    if(!a.dataset.preview)a.dataset.preview=a.querySelector("small").textContent;
+    a.querySelector("small").textContent=show?rosterText("최근 3회 · 최신 →","Last 3 · Newest →"):a.dataset.preview;
     return;
   }
   if(act==="callSide" && state.match){openCallSheet(Number(a.dataset.side),a.dataset.timeout==="1",a.dataset.automatic==="1");return;}
