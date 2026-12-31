@@ -222,3 +222,4 @@
 #modal .call-choices [data-act=callPlay]{grid-template-columns:clamp(21px,6vw,32px) minmax(0,1fr);column-gap:4px;text-align:left}
 #modal .call-choices svg{width:100%;grid-row:1/span 2;align-self:center}
 #modal .call-choices .formLine{grid-column:1/-1}
+#modal .call-choices button[data-tip=true]{border-color:#ab5a13;box-shadow:inset 0 0 0 2px #ffbf54}

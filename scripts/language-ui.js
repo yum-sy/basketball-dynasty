@@ -69,7 +69,7 @@ try {
   await audit("reloaded title");
   for (const mode of ["career","legendary"]) {
     await page.locator(".entryGate").click();
-    await page.locator('[data-act="finishStory"]').click();
+    await page.locator('.modeSelection').waitFor();
     await act("choose",`[data-mode=${mode}]`);
     if(mode==="career"){
       assert.deepEqual(await page.locator("#difficulty option").evaluateAll(opts=>opts.map(o=>o.value)),["Easy","Normal","Hard","Legendary"]);

@@ -1661,7 +1661,7 @@ function openCallSheet(side,timeout=false,automatic=false){
     const {action,icon,risk}=callIcon(tactic,rosterText);
     const cost=conflict && tactic===counter?rosterText("무빙 파이브 약화","Moving Five penalty"):risk;
     return btn("callPlay",`${icon}<strong>${counter===tactic?"★ ":""}${action}</strong><small>${h(localize(tacticLabels[tactic]))}${tactic===base?'<span class="scheme-base">'+rosterText("기본","Base")+'</span>':""}${cost?" · "+h(cost):""}</small>${form.has(tactic)?`<small class="formLine" hidden>${h(form.get(tactic).join(" · "))}</small>`:""}`,"",
-    `data-side="${side}" data-tactic="${h(tactic)}" aria-pressed="${(clip?.pending?.calls?.[side]??m.playCalls?.[side])===tactic}"`);
+    `data-tip="${counter===tactic}" data-side="${side}" data-tactic="${h(tactic)}" aria-pressed="${(clip?.pending?.calls?.[side]??m.playCalls?.[side])===tactic}"`);
   };
   const title=automatic?rosterText("클러치 작전판","Clutch play call"):timeout?rosterText("작전타임","Timeout"):rosterText("한 포제션 지시","Call one possession");
   const huddle=timeout?`<canvas class="timeout-floor" data-arena="timeout" role="img" aria-label="${rosterText("선수들이 벤치의 감독에게 모입니다","Players gathering around their coach at the bench")}"></canvas>`:"";
