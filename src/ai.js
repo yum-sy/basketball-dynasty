@@ -1,4 +1,5 @@
-import {towerStyle} from './tower-style.js';
+import {baseCoverage,respondToRun} from './opponent-defense.js';
+import {towerStyle,historicalPlan} from './tower-style.js';
 import {available} from './health.js';
 import {matchBalance} from '../data/match-balance.js';
 import {clamp, positions, random, rules} from './rules.js';
@@ -136,16 +137,30 @@ export function coachPlan(state, roster, match) {
     }
     return plan;
   }
+  const vintage=state.mode==='legendary'&&state.phase==='regular'&&state.opponent&&Number.isInteger(state.opponentYear)?
+    historicalPlan(state.opponent,state.opponentYear,players):null;
+  const signature=vintage?.curated?vintage:null;
+  const base=signature?.defense??baseCoverage(players,state.mode==='career'?state.season:state.opponentYear);
+  const system=state.mode==='career'?state.aiAccounts?.[state.opponent]?.system:null;
   if (read > awareness) {
+    if(state.phase==='regular'||state.mode==='career'){
+      // Preserve two draws used by less prepared coaches. Prefer familiar
+      // offense and coverage, and occasionally test an alternative.
+      const attack=sample(state,rules.offense),cover=sample(state,rules.defense);
+      const fallback=cover==='Double Team'||cover==='Man to Man'?cover:vintage?.defense??base;
+      return {offense:signature?.offense??(match?.quarter>=2?state.aiTactics?.offense:null)??system??attack,
+        defense:signature?.defense??fallback,automated:true,
+        ...(signature?{tempo:signature.tempo,outside:signature.outside,focusId:signature.focusId}:{})};
+    }
     return {offense: sample(state, rules.offense), defense: sample(state, rules.defense), automated: true};
   }
   const star = players[0];
   const attacks = [
     ['Five Out', mean(players, 'threePoint') + (state.tactics.defense === '2-3 Zone' ? 6 : 0)],
     ['Pick and Roll', (mean(players, 'passing') + mean(players, 'insideScoring')) / 2 + 1],
-    ['Post Up', Math.max(...players.filter(p => ['C','PF'].includes(p.pos)).map(p => get(p, 'postScoring'))) - 3],
+    ['Post Up', (Math.max(...players.filter(p => ['C','PF'].includes(p.pos)).map(p => get(p, 'postScoring'))) + mean(players,'passing')) / 2 - 5],
     ['Run and Gun', (mean(players, 'speed') + mean(players, 'stamina')) / 2],
-    ['Isolation', get(star, 'ballHandling') + (star.ovr - mean(players, 'insideScoring')) * .35 - 5],
+    ['Isolation', (get(star,'ballHandling')+get(star,'driving')+mean(players,'offBallMovement'))/3 - 5],
     ['Triangle Offense', (mean(players, 'postScoring') + mean(players, 'passing')) / 2],
     ['Motion Offense', (mean(players, 'offBallMovement') + mean(players, 'passing')) / 2]
   ];
@@ -160,13 +175,21 @@ export function coachPlan(state, roster, match) {
       attacks.push(['Isolation',get(best,'ballHandling')+4]);
     }
   }
-  const system=state.mode==='career' && state.aiAccounts?.[state.opponent]?.system;
-  if(system){
-    const preferred=attacks.find(([key])=>key===system);
+  if(system||vintage){
+    const preferred=attacks.find(([key])=>key===(system??vintage.offense));
     if(preferred)preferred[1]+=match?2:6;
   }
-  const offense = attacks.sort((a, b) => b[1] - a[1])[0][0];
-  if (read < awareness * scoutingDepth(state)) return scoutingPlan(state,players,offense,star,match);
+  const offense = signature?.offense??attacks.sort((a, b) => b[1] - a[1])[0][0];
+  if (read < awareness * scoutingDepth(state)){
+    const report=scoutingPlan(state,players,offense,star,match);
+    if(state.phase==='regular' && report.defense==='Switch Defense')report.defense=respondToRun(base,match);
+    return report;
+  }
+  if(state.phase==='regular'||state.mode==='career'){
+    const defense=respondToRun(base,match);
+    return {offense,defense,focusId:signature?.focusId??(offense==='Isolation'?creator.id:null),
+      ...(signature?{tempo:signature.tempo,outside:signature.outside}:{}),automated:true};
+  }
   const counters = {
     'Five Out':'3-2 Zone', 'Pick and Roll':'Switch Defense', 'Post Up':'2-3 Zone',
     'Isolation':'Double Team', 'Run and Gun':'Man to Man', 'Triangle Offense':'Drop Coverage',

@@ -52,6 +52,10 @@ function inferredStyle(players,year){
 export function towerStyle(s,roster,fixedId){
   const {opponent,opponentYear:year}=s;
   if(s.mode!=='legendary'||s.phase!=='tower'||!opponent||!Number.isInteger(year)||!roster?.length)return null;
+  return historicalPlan(opponent,year,roster,fixedId);
+}
+
+export function historicalPlan(opponent,year,roster,fixedId){
   const players=[...roster].sort((a,b)=>b.ovr-a.ovr||Number(a.id>b.id)-Number(a.id<b.id)).slice(0,8);
   const candidate=periods[opponent]?.find(([from,to])=>year>=from && year<=to);
   const id=Object.hasOwn(families,fixedId)?fixedId:candidate?.[2]??inferredStyle(players,year);
