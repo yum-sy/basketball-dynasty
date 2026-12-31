@@ -41,6 +41,7 @@ try {
     await page.reload();
     await page.locator(".rosterPlayer").first().waitFor();
     assert.equal(await page.locator(".rosterPlayer").count(),12);
+    assert.equal(await page.locator(".rosterPlayer .skillMark").count(),12);
     await page.locator(".rosterPlayer").first().click();
     const profileBars=page.locator(".profileBars .ratingMeter");
     assert.equal(await profileBars.count(),4);
@@ -99,7 +100,13 @@ try {
       const guide=page.locator(".drillGuide");
       assert.equal(await guide.locator("dd").count(),2);
       assert.doesNotMatch(await guide.innerText(),/%/);
-      if(category==="physical")assert.match(await guide.innerText(),lang==="ko"?/면역력/:/Immunity/i);
+      if(category==="physical"){
+        const expand=guide.locator("summary");
+        assert.doesNotMatch(await guide.innerText(),lang==="ko"?/면역력/:/Immunity/i);
+        await expand.click();
+        assert.match(await guide.innerText(),lang==="ko"?/면역력/:/Immunity/i);
+        await expand.click();
+      }
       await page.selectOption("#intensity","high");
       assert(await action("train").evaluate(el=>el.getBoundingClientRect().bottom<=document.querySelector(".game-page").getBoundingClientRect().bottom+1));
       await assertFits();

@@ -20,11 +20,14 @@ const draft={category:'shooting',intensity:'normal',trainingScope:'individual',t
 
 export function updateTraining(field,value){
   if(field==='trainingPlan'){
-    if(draft.showReport)draft.trainingPlayer='';
+    if(draft.showReport){draft.trainingPlayer='';draft.intensity='normal';}
     draft.showReport=false;
   }
   else if(field==='trainingReport'){draft.showReport=true;draft.trainingResultPlayer='';}
-  else if(Object.hasOwn(draft,field))draft[field]=value;
+  else if(Object.hasOwn(draft,field)){
+    if(((field==='trainingPlayer' && draft.trainingScope==='individual')||field==='trainingScope') && value!==draft[field])draft.intensity='normal';
+    draft[field]=value;
+  }
 }
 export function completedTraining(){
   draft.trainingResultPlayer='';
@@ -84,8 +87,8 @@ export function renderTraining(state,{h,num,select,field,btn,panel}){
     const categoryOptions='<optgroup label="'+text('능력치 훈련','Skill training')+'">'+select(Object.keys(types).filter(key=>Object.hasOwn(specialistDrills,key)),category,labels(types))+'</optgroup>'+
       '<optgroup label="'+text('팀 준비·회복','Preparation & recovery')+'">'+select(['tactics','recovery'],category,labels(types))+'</optgroup>';
     controls='<div class="trainingSelectors">'+
-      field(text('대상','Scope'),'trainingScope',select(['individual','team'],draft.trainingScope,{individual:text('개인','Individual'),team:text('선수단','Team')}))+
       playerSelect(team?text('선수별 예상','Player preview'):text('선수','Player'),'trainingPlayer',state.roster,athlete.id,category)+
+      field(text('대상','Scope'),'trainingScope',select(['individual','team'],draft.trainingScope,{individual:text('개인','Individual'),team:text('선수단','Team')}))+
       field(text('훈련 종류','Drill'),'category',categoryOptions)+
       (recovery?'':field(text('훈련 강도','Intensity'),'intensity',select(["normal","high"],draft.intensity,labels(loads))))+'</div>';
   }
@@ -94,8 +97,10 @@ export function renderTraining(state,{h,num,select,field,btn,panel}){
     const primary=specialistDrills[category];
     const related=[...new Set([...trainingBalance.related[category],...trainingBalance.common])].filter(key=>!primary.includes(key));
     const names=keys=>keys.map(key=>h(localize(attrNames[key]))).join(' · ');
+    const extra=related.length-2;
+    const joint=extra>0?'<details><summary>'+names(related.slice(0,2))+' · '+text('외 '+extra+'개','+'+extra+' more')+'</summary>'+names(related.slice(2))+'</details>':names(related);
     drillGuide='<dl class="drillGuide"><dt>'+text('주요 성장','Primary')+'</dt><dd>'+names(primary)+'</dd><dt>'+
-      text('동반 성장','Related')+'</dt><dd>'+names(related)+'</dd></dl>';
+      text('동반 성장','Related')+'</dt><dd>'+joint+'</dd></dl>';
   }
   const before=row?.before??athlete,after=row?.after??before;
   const statDrill=!recovery && category!=='tactics';

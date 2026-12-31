@@ -36,6 +36,7 @@ try{
       const cards=page.locator(".rewardCard");
       await cards.first().waitFor();
       assert.equal(await cards.count(),3);
+      assert.doesNotMatch(await cards.first().innerText(),/%/);
       for(const selector of [".club-strip",".legendResult","nav.tabs"])assert.equal(await page.locator(selector).count(),1);
       const art=await cards.locator("canvas").evaluateAll(nodes=>nodes.map(cv=>cv.toDataURL()));
       assert.equal(new Set(art).size,3);
