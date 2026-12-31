@@ -18,7 +18,10 @@ import {stars,orderedRoster,toggleStar,rosterMetrics,getPresets,savePreset} from
 import './coach-board.css';
 import './office-focus.css';
 import {filmLink,filmContent} from './film-room-ui.js';
+import {pairPanel} from './season-pair-ui.js';
+import {seasonPairs} from './season-pair.js';
 import {growthPick} from './reward-scout.js';
+import {coachStyle} from './coach-career.js';
 import {careerDesk} from './coach-career-ui.js';
 import './coach-career.css';
 import {routeCall,tacticsBoard,trophyRoom} from './coach-board.js';
@@ -1848,10 +1851,14 @@ function careerPostgame(m){
   }else{
     next='<div class="career-next">'+matchPanel()+'</div>';
   }
+  const record=state.history.at(-1)?.coach;
+  const style=coachStyle(record?.id);
+  const usage=style && record.total?'<small class="styleUsage">'+rosterText(...style.name)+
+    rosterText(" · 공수 전술 일치 "," · Scheme use ")+record.hits+"/"+record.total+"</small>":"";
   const closing=m.periods.at(-1);
   const recap=filmLink(state,rosterText,h)+sidelineRecap(m)|| (closing?'<div class="desk-recap"><small>'+h(periodLabel(m.periods.length)+" · "+closing.join(" – "))+'</small></div>':"");
   return '<section class="panel career-final">'+legendScore(wonMatch(m),m.opponent)+
-    recap+gameMemory(state,{h,teamLabel,seasonLabel})+next+lastMatchDetails(m)+'</section>';
+    recap+usage+gameMemory(state,{h,teamLabel,seasonLabel})+next+lastMatchDetails(m)+'</section>';
 }
 function lastMatchDetails(m){
   const quarters=m.periods.map((score,i)=>list(periodLabel(i+1),score.join(" – "))).join("");
@@ -2108,6 +2115,25 @@ function presetControls(){
     rosterText("현재 선택한 전술과 세부 지시를 이 기기에 저장합니다.","Save selected schemes and instructions on this device.")+
     '</small>'+slots.join("")+'</details>';
 }
+function openSeasonFilm(id){
+  const players=state.roster.filter(p=>seasonPairs(state,p).length);
+  const selected=players.find(p=>p.id===id)??(players.length===1?players[0]:null);
+  if(selected){
+    playerDetail(selected.id);
+    const film=$("dialogbody").querySelector(".seasonPair");
+    if(film){
+      film.open=true;
+      film.scrollIntoView({block:"center"});
+      film.querySelector("summary")?.focus({preventScroll:true});
+    }
+  }else if(players.length){
+    const options=players.map(player=>{
+      const years=[player.year,...seasonPairs(state,player).map(other=>other.year)].sort((a,b)=>a-b);
+      return btn("seasonFilm",h(localize(player.name))+"<small>"+years.join(" · ")+"</small>","",'data-id="'+h(player.id)+'"');
+    });
+    modal(rosterText("시즌 연구","Season film"),'<div class="filmRoster">'+options.join("")+'</div>');
+  }
+}
 function rosterScreen() {
   const labels=orderLabels();
   const shortName=courtNames([state.roster],localize);
@@ -2127,8 +2153,10 @@ function rosterScreen() {
     return `<tr><td>${opener}</td><td>${h(role)}</td><td><strong>${num(p.ovr)}</strong></td><td>${num(p.stars)}★</td><td>${h(status)}</td>${isCareer()?`<td>${num(p.salary)} M / ${num(p.years)}년</td>`:""}</tr>`;
   });
   const editors=state.roster.length?`<div class="rosterEditors">${btn("autoLineupEdit",rosterText("자동 편성","Auto lineup"),"primary")}${btn("lineup",rosterText("수동 편성","Manual lineup"))}</div>`:"";
+  const films=state.roster.filter(p=>seasonPairs(state,p).length).length;
+  const study=films?btn("seasonFilm",rosterText("시즌 연구 ","Film ")+films,"filmIndex"):"";
   const tools=state.roster.length?'<div class="rosterSort"><select aria-label="'+rosterText("정렬","Sort")+'" id="orderRoster">'+select(Object.keys(labels),rosterOrder,labels)+'</select>'+
-    btn("compareRoster",rosterText("선수 비교","Compare"),"",' '+(state.roster.length>1?'':'disabled'))+'</div>':"";
+    btn("compareRoster",rosterText("선수 비교","Compare"),"",' '+(state.roster.length>1?'':'disabled'))+study+'</div>':"";
   const resources=`<div class="rosterTools">${isCareer() && state.roster.length<12?btn("emergencyEdit","긴급 선수 영입"):""}${link("gacha","영입 센터")}${btn("archive","선수 도감")}</div>`;
   return panel("선수단 · "+state.roster.length+" / 12",editors+tools+
     (rows.length?`<div class="tableWrap"><table><thead><tr><th>선수</th><th>역할</th><th>OVR</th><th>별</th><th>상태</th>${isCareer()?"<th>계약</th>":""}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`:'<p class="empty">선수 영입 또는 긴급 영입으로 첫 선수단을 구성하세요.</p>')+resources,"rosterPanel");
@@ -2222,7 +2250,7 @@ function playerDetail(id) {
   $("modal").setAttribute("aria-labelledby", "dialogtitle");
   modal(
     p.name,
-    playerControls(p)+`<div class="player"><canvas data-person="${h(p.identityId)}"></canvas><b>${h(p.pos)} · OVR ${num(p.ovr)} · ${num(p.stars)}★</b></div>${profile}<div class="playerRole"><b>${h(rotationLabel(playerSlot(rosterAssignments(state),p.id)))}</b>${btn("lineup",rosterText("역할 변경","Change role"),"compact",`data-id="${h(id)}"`)}</div><div class="playerVitals">${list("컨디션 / 사기", num(p.condition ?? 100) + " / " + num(p.morale ?? 65)) + list("연령 / 잠재력", num(p.age) + "세 / " + num(p.potential))}</div><details><summary>선수 능력치</summary>${
+    playerControls(p)+`<div class="player"><canvas data-person="${h(p.identityId)}"></canvas><b>${h(p.pos)} · OVR ${num(p.ovr)} · ${num(p.stars)}★</b></div>${profile}${pairPanel(state,p,{h,btn,rosterText,localize})}<div class="playerRole"><b>${h(rotationLabel(playerSlot(rosterAssignments(state),p.id)))}</b>${btn("lineup",rosterText("역할 변경","Change role"),"compact",`data-id="${h(id)}"`)}</div><div class="playerVitals">${list("컨디션 / 사기", num(p.condition ?? 100) + " / " + num(p.morale ?? 65)) + list("연령 / 잠재력", num(p.age) + "세 / " + num(p.potential))}</div><details><summary>선수 능력치</summary>${
       ratings || "<p>개별 능력치 기록이 없습니다.</p>"
     }</details><details><summary>${rosterText("선수 정보 · 경력","Player profile & career")}</summary>${list("시즌 버전", versionName[p.version ?? source?.version] ?? "생성 선수")}${list("피로 / 부상", num(p.fatigue) + " / " + num(p.injury) + "경기")}${p.legendary ? list("명예의 전당", p.passive?.name ?? p.passive ?? "헌액") : ""}${isCareer() ? list("연봉 / 계약", num(p.salary) + " M / " + num(p.years) + "년") : ""}${p.styles?.length ? list("플레이 스타일", p.styles.join(", ")) : ""}${p.awards?.length ? list("수상", p.awards.join(", ")) : ""}${list("성장", num(p.growth))}</details>${playerMemories(state,{h,teamLabel,seasonLabel},p)}${evidenceDetails(p)}${healthDetails(p)}${isCareer() && !state.match ? btn("releaseEdit", "선수 방출", "danger", `data-id="${h(p.id)}"`) : ""}${isCareer() && state.phase === "offseason" && p.years === 1 && !(p.contractStartSeason>state.season) ? field("재계약 기간", "renewYears", select(["1", "2", "3", "4"], "2")) + btn("renew", "재계약", "primary", `data-id="${h(p.id)}"`) : ""}`,
   );
@@ -3051,6 +3079,12 @@ function results(tray) {
     tags.unshift('<span class="scoutHonor">'+h(line)+'</span>');
   }
   if(state.identity)tags.unshift(styleScout(state,p,rosterText));
+  if(owned && owned.year!==p.year){
+    const projected=action=>command(state,'sign',{action,index:i}).roster.find(v=>v.identityId===p.identityId).ovr;
+    const star=owned.stars<5?"★ "+projected("star")+" · ":"";
+    const note=scoutingText("시즌 연구","Season film")+" · "+star+scoutingText("교체 ","Swap ")+projected("replace")+" OVR";
+    tags.unshift('<span class="scoutHonor">'+h(note)+'</span>');
+  }
   const comparison=recommendationComparison(p);
   const stats=comparison || representativeRatings(p,Object.entries(ratings));
   const detailRating=key=>playerSkillRow(p,key,ratings[key]);
@@ -3984,6 +4018,7 @@ async function click(a) {
     }else toast(rosterText("저장 공간을 확인하세요.","Check device storage."));
     return;
   }
+  if(act==="seasonFilm"){openSeasonFilm(id);return;}
   if(act==="compareRoster"){compareRoster(id);return;}
   if(act==="savePlan"){
     if(savePreset(state,Number(choice),playbookInput())){
@@ -4024,6 +4059,35 @@ async function click(a) {
     const panel=$("teamForm");
     panel?.scrollIntoView({block:"center"});
     panel?.querySelector("button[data-id]")?.focus({preventScroll:true});
+    return;
+  }
+  if(["pairDrill","pairTactics","applyPair"].includes(act)){
+    if(state.match || state.pending.length || state.reward || state.phase==="ended")return;
+    const player=state.roster.find(p=>p.id===id);
+    const row=seasonPairs(state,player).find(r=>r.year===Number(a.dataset.year));
+    if(!row)return;
+    if(act==="pairDrill"){
+      if(!row.drill)return;
+      updateTraining("trainingPlan");
+      updateTraining("trainingScope","individual");
+      updateTraining("trainingPlayer",id);
+      updateTraining("intensity","normal");
+      updateTraining("category",row.drill);
+      go("career/training");return;
+    }
+    const field=rules.offense.includes(row.tactic)?"offense":"defense";
+    if(act==="applyPair"){
+      if(await apply("tactics",{[field]:row.tactic})){close();toast("전술을 적용했습니다.");}
+      return;
+    }
+    const old=state.tactics[field],now=state.familiarity??0;
+    const title=field==="offense"?rosterText("팀 공격","Team offense"):rosterText("팀 수비","Team defense");
+    const change=localize(tacticLabels[old])+" → "+localize(tacticLabels[row.tactic]);
+    const save=old===row.tactic?rosterText("현재 사용 중","Already active"):
+      btn("applyPair",rosterText("전술 적용","Apply tactic"),"primary",'data-id="'+h(id)+'" data-year="'+row.year+'"');
+    modal(title+" · "+row.year,'<b>'+h(change)+'</b><p>'+h(tacticDescription(row.tactic))+'</p>'+
+      (old!==row.tactic && now>0?list(rosterText("숙련도","Familiarity"),now+" → "+Math.max(0,now-12)):"")+
+      '<div class="actions">'+btn("player",rosterText("선수로 돌아가기","Back to player"),"",'data-id="'+h(id)+'"')+save+'</div>');
     return;
   }
   if(act==="formTraining"){

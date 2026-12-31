@@ -25,3 +25,13 @@ test('checksum, version rejection, v0 import',() => {
   assert.throws(()=>importSave(JSON.stringify({...file,schemaVersion:999})));
   assert.deepEqual(importSave(JSON.stringify({game:file.game,profile:file.profile,schemaVersion:0,state:base})),base);
 });
+
+test('older slots remain unassigned and invalid season film references and style totals are rejected',()=>{
+  assert.equal(importSave(exportSave(base)).coachStyle,undefined);
+  for(const extra of [
+    {coachStyle:'unavailable'},
+    {history:[{coach:{id:'arc',hits:5,total:4}}]},
+    {seasonCards:{'p:1':[null]}},
+    {seasonCards:{'p:1':Array(2).fill({id:'a',team:'ATL',year:2020})}}
+  ])assert.throws(()=>exportSave({...base,...extra}));
+});

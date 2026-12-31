@@ -13,6 +13,6 @@ export function pairPanel(s,p,{h,btn,rosterText:t,localize}){
     return '<div><span><b>'+row.year+' · OVR '+row.ovr+'</b><br>'+h(localize(attrNames[row.key]))+' '+row.source+
       t(' / 현재 ',' / Now ')+row.current+'</span>'+(actions?btn(action,h(name)+' ›','compact',args):'')+'</div>';
   });
-  return '<details class="seasonPair"><summary>'+t('시즌 연구','Season film')+' · '+p.year+' + '+pairs.length+
+  return '<details class="seasonPair"><summary>'+t('시즌 연구','Season film')+' · '+t('현재 ','Now ')+p.year+' · '+t((pairs.length+1)+'시즌',(pairs.length+1)+' seasons')+
     '</summary><section>'+rows.join('')+'</section></details>';
 }

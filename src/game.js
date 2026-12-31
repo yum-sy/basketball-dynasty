@@ -12,6 +12,7 @@ import {finishRoleGame,manageRoleTrial,reconcileRoleTrial,startRoleGame} from '.
 import {rememberClubIssueAtTipoff,respondToClubIssue,settleClubIssue} from './club-issues.js';
 import {respondToRelationship,settleRelationship} from './club-relationship.js';
 import {normalizeLegendPlayer} from './legend-cap.js';
+import {collectSeason} from './season-pair.js';
 import {legendaryPool} from './legend-rosters.js';
 import {applyTrainingGrowth,naturalAttributeCeiling,trainingRoom} from './training-caps.js';
 import {trainingSession} from './training.js';
@@ -88,7 +89,7 @@ function initializeGame(mode,team,seed,difficulty,serial,carry,previous){
   else s.roster=openingLegendRoster(s,carry,previous);
   if(mode==='legendary'){
     s.goalSeed=s.rng;s.runRulesVersion=1;
-    for(const p of s.roster)p.runBase=p.ovr;
+    for(const p of s.roster){p.runBase=p.ovr;collectSeason(s,p);}
   }
   seedLeague(s);setOpponent(s);return s;
 }
@@ -255,6 +256,8 @@ function drawPlayers(s,o){
   s.coins-=cost;s.pending=result;
 }
 function removeFromRoster(s,p){
+  // A pre-album save can lose a signed version before its first duplicate.
+  collectSeason(s,p);
   s.roster.splice(s.roster.indexOf(p),1);
   if(s.tactics.focusId===p.id)delete s.tactics.focusId;
   for(const [opponent,defender] of Object.entries(s.tactics.matchups??{})){
@@ -264,6 +267,12 @@ function removeFromRoster(s,p){
 function sign(s,o){
   const index=o.index??0;check(Number.isInteger(index)&&index>=0&&index<s.pending.length,'영입 결과를 선택하세요.');
   const p=s.pending[index],owned=s.roster.find(x=>x.identityId===p.identityId),action=o.action??'sign';
+  // Read the incumbent before replacement overwrites its source season.
+  // An invalid action throws away this command's private working copy.
+  if(action!=='pass' && (owned||action==='sign')){
+    if(owned)collectSeason(s,owned);
+    collectSeason(s,p);
+  }
   if(action==='sign'){
     check(!owned,'이미 같은 선수가 있습니다.');
     const newcomer=snapshot(p,s,initialContractYears(p.version));
@@ -611,6 +620,7 @@ function newSeason(s){
   s.seasonRecords={};s.season++;s.phase='regular';s.champion=null;s.event=null;
   const survivors=[];
   for(const p of s.roster){
+    collectSeason(s,p);
     if(p.contractStartSeason===s.season){survivors.push(p);continue;}
     p.age++;if(random(s)<retirementRisk(p)){
       const entry={id:p.identityId,name:p.name,age:p.age,year:s.season,road:'retired'};
@@ -699,6 +709,11 @@ function inherit(s,id){
     carry=random(s)<preview.retirementRisk?null:preview.player;
   }
   const next=initializeGame('legendary',s.team,s.rng,undefined,s.serial,carry,s.roster);
+  for(const player of s.roster)collectSeason(s,player);
+  if(s.seasonCards){
+    next.seasonCards=s.seasonCards;
+    for(const player of next.roster)collectSeason(next,player);
+  }
   if(carry)next.medicalDay=(s.medicalDay??0)+365*(s.reason==='clear'?7:2);
   next.towerCoachBonus=s.towerCoachBonus??0;
   const result={result:s.reason,wins:s.wins,losses:s.losses,floor:s.floor,...legacyMemory(s)};

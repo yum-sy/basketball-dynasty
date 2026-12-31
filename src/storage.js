@@ -1,4 +1,5 @@
 // @ts-check
+import {coachStyle} from './coach-career.js';
 import {profileName,teams} from './data.js';
 import {normalizeLegendPlayer} from './legend-cap.js';
 const schemaVersion = 1;
@@ -35,12 +36,30 @@ function validMatch(m) {
   });
 }
 
+// Missing fields are valid in earlier saves. Reject malformed references
+// before a roster preview tries to resolve them against the local catalog.
+/** @param {Record<string,any>} state */
+function validCareerExtras(state){
+  if(state.coachStyle!=null && (state.mode!=='career'||!coachStyle(state.coachStyle)))return false;
+  for(const game of state.history){
+    const row=game?.coach;
+    if(row!=null && (state.mode!=='career'||!coachStyle(row.id)||
+       !Number.isSafeInteger(row.hits)||!Number.isSafeInteger(row.total)||row.hits<0||row.hits>row.total))return false;
+  }
+  const album=state.seasonCards;
+  if(album==null)return true;
+  return typeof album==='object' && !Array.isArray(album) &&
+    Object.entries(album).every(([key,refs])=>key.startsWith('p:') && Array.isArray(refs) &&
+      refs.every(r=>typeof r?.id==='string' && Number.isSafeInteger(r.year) && teams.includes(r.team)) &&
+      new Set(refs.map(r=>r.year)).size===refs.length);
+}
+
 /** @param {unknown} input */
 function validate(input) {
   if (!input || typeof input !== 'object') throw Error('세이브 형식을 확인해 주세요.');
   const state = /** @type {Record<string,any>} */ (input);
   if (!['career','legendary'].includes(state.mode) || typeof state.team !== 'string' ||
-      !Array.isArray(state.roster) || !Array.isArray(state.history) ||
+      !Array.isArray(state.roster) || !Array.isArray(state.history) || !validCareerExtras(state) ||
       !Number.isSafeInteger(state.season) || !Number.isSafeInteger(state.games) || state.games < 0 ||
       !['regular','playoffs','offseason','tower','ended'].includes(state.phase) ||
       state.roster.length > 12 || !teams.includes(state.team) || !Number.isSafeInteger(state.rng) ||

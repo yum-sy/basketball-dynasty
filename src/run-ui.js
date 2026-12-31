@@ -76,9 +76,10 @@ export function identityDesk(s,ctx,selected){
   const draft=draftOptions(s), current=byId(s.identity?.id);
   const ids=draft.length?draft:current?[current.id]:identities.map(x=>x.id);
   const [picked,key]=(selected??'').split('/');
-  const id=ids.includes(picked)?picked:ids[0], x=byId(id);
   const lesson=towerLesson(s);
   const extra=draft.length===4;
+  const focus=extra && ids.includes(lesson?.style)?lesson.style:ids[0];
+  const id=ids.includes(picked)?picked:focus, x=byId(id);
   const stat={bench:['벤치 득점','Bench PTS'],threeMade:['3점','3PM'],reb:['리바운드','REB'],
     ast:['도움','AST'],tov:['실책','TO'],fta:['자유투 시도','FTA'],forfeit:['몰수','Forfeit']}[lesson?.key];
   const film=stat?t(...stat)+' → '+localized(byId(lesson.style),t):t('후보 하나 추가','Extra style');
@@ -101,7 +102,7 @@ export function identityDesk(s,ctx,selected){
     const item=byId(key),fit=identityFit(s,key);
     const bonus=extra && key===draft.at(-1);
     return btn('viewStyle','<i>'+(bonus?'+':badges[key])+'</i>'+localized(item,t)+'<b>'+fit+'%</b><meter min="0" max="100" value="'+fit+'"></meter>',bonus?'legacyChoice':'',`data-id="${key}" aria-pressed="${key===id}"`);
-  }).join('')+'</div><small>'+(extra?t('4개 중 1개 · 적합도는 승률과 별도','Pick one · Fit is not win rate'):evolve?t('★ 추천 기준 · 특기와 시즌 기록','★ Pick by skills and stats'):t('선수단·전술 적합도 · 승률과 별도','Fit measures roster and tactics'))+'</small>'+
+  }).join('')+'</div><small>'+(extra?t('+ 추가 후보 · 1개 선택 · %는 적합도','+ Extra pick · Choose one · % fit'):evolve?t('★ 추천 기준 · 특기와 시즌 기록','★ Pick by skills and stats'):t('선수단·전술 적합도 · 승률과 별도','Fit measures roster and tactics'))+'</small>'+
     '<h3>'+localized(x,t)+(evolve?' Ⅰ → Ⅱ':'')+'</h3><p>'+localized(x,t,'fit')+'</p><p class="perk">+ '+localized(x,t,'benefit')+'</p><p class="cost">− '+localized(x,t,'cost')+'</p>'+
     paths+planCard(s,id,draft.length,ctx)+
     (!draft.length&&current?identityEvidence(s,t):'')+

@@ -52,3 +52,8 @@
  .game-page .trainingBoard .trainingReadout{margin:2px 0}
  .game-page .trainingBoard .trainingFoot .trainingAttemptCost{padding:1px 0}
 }
+.rosterPanel .rosterSort:has(.filmIndex){grid-template-columns:minmax(0,1fr) auto auto}
+.rosterPanel .rosterSort .filmIndex{background:#18504d;color:#ffe6ae}
+.filmRoster{display:grid;gap:5px}
+.filmRoster button{display:flex;align-items:center;justify-content:space-between;gap:4px;text-align:left}
+.filmRoster small{max-width:55%;color:#164949}

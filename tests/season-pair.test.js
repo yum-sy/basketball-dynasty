@@ -39,3 +39,14 @@ test('legendary film has no career drill, normal tactic costs and survives inher
  assert(after.seasonCards['p:'+card.identityId].some(c=>c.year===pair.year));
  assert(!createGame('career','ATL',7).seasonCards);
 });
+
+test('an older save retains the known card on release and can study it after a later signing',()=>{
+ const first=players[0],next=players.find(v=>v.identityId===first.identityId && v.year!==first.year);
+ const s=command({...createGame('career','ATL',4),pending:[first]},'sign');
+ delete s.seasonCards;
+ const released=command(s,'release',{id:s.roster[0].id});
+ const returned=command({...released,pending:[next]},'sign');
+ assert.deepEqual(seasonPairs(returned,returned.roster[0]).map(row=>row.year),[first.year]);
+ assert.equal(returned.roster[0].stars,1);
+ assert.equal(s.seasonCards,undefined);
+});
