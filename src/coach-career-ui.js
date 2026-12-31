@@ -8,7 +8,7 @@ export function careerDesk(s,{h,rosterText:t,btn,localize,tacticLabels},archive=
   const title=archive?t('감독 경력','Coaching record')+' · '+record(wins,losses):
     t('감독 철학','Coach style')+' · '+(selected?t(...selected.name):t('선택하기','Choose'));
   const heading=archive?t('플레이오프 '+post+'승 · 우승 '+titles+'회','Playoff wins '+post+' · Titles '+titles):
-    t('공수·속도·슛 비중 적용 · 전술 숙련 '+(s.familiarity??0),'Sets both schemes, pace & shot mix · Familiarity '+(s.familiarity??0));
+    t('공수·속도·슛 비중 적용 · 전술 숙련 '+(s.familiarity??0),'Schemes, pace, shots · Familiarity '+(s.familiarity??0));
   const cards=coachStyles.map(plan=>{
     const row=rows.get(plan.id);
     if(archive&&!row)return '';
@@ -24,7 +24,7 @@ export function careerDesk(s,{h,rosterText:t,btn,localize,tacticLabels},archive=
       (archive?'':'<small>'+h(label)+'</small><small>'+t(...plan.detail)+'</small>')+'</span>'+click+'</div>';
   }).join('');
   const footer=archive?t('선택 후 경기만 철학별로 집계 · 일치율은 실제 공수 전술 기준','Only games with a chosen style are grouped. Usage counts matching plays.'):
-    t('시즌이 바뀌어도 유지 · 경기별 전술 수정 가능','Carries across seasons · Adjust tactics freely');
+    t('시즌이 바뀌어도 유지 · 경기별 전술 수정 가능','Persists · Tactics stay editable');
   return '<details class="coachCareer"><summary>'+title+'</summary><b>'+heading+'</b>'+cards+
     '<small>'+footer+'</small>'+(!archive&&selected?btn('coachStyle',t('철학 해제 · 현재 전술 유지','Clear style · keep tactics'),'compact','data-choice="clear"'):'')+'</details>';
 }

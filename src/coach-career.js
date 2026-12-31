@@ -2,13 +2,13 @@
 // accuracy modifier. A coach can adapt mid-game without rewriting history.
 export const coachStyles=[
  {id:'relay',name:['패스와 컷','Pass & cut'],offense:'Motion Offense',defense:'Switch Defense',tempo:0,outside:0,
-  detail:['균형 · 컷인과 패스 / 수비 미스매치','Balanced · cuts and passing / mismatches']},
+  detail:['균형 · 컷인과 패스 / 수비 미스매치','Cuts / mismatches']},
  {id:'pace',name:['속공과 압박','Pace & pressure'],offense:'Run and Gun',defense:'Full Court Press',tempo:1,outside:-1,
   detail:['빠른 골밑 공략 / 피로·파울 부담','Fast rim attacks / fatigue and fouls']},
  {id:'arc',name:['외곽 주도','Arc control'],offense:'Five Out',defense:'3-2 Zone',tempo:0,outside:1,
-  detail:['보통 속도 · 외곽 중심 / 골밑 노출','Normal pace · threes / exposed paint']},
+  detail:['균형 · 외곽 중심 / 골밑 노출','Normal pace · 3s / weak paint']},
  {id:'paint',name:['골밑 장악','Paint control'],offense:'Post Up',defense:'2-3 Zone',tempo:-1,outside:-1,
-  detail:['느린 골밑 공략 / 외곽 노출','Slow inside game / open threes']}
+  detail:['느린 골밑 공략 / 외곽 노출','Slow post / open 3s']}
 ];
 export const coachStyle=id=>coachStyles.find(style=>style.id===id);
 export function familiarityCost(state,plan){
