@@ -1,0 +1,4 @@
+.seasonPair summary{background:#174946;color:#ffe6ae;padding:6px}
+.seasonPair section{max-height:32dvh;overflow:auto}
+.seasonPair section>div{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:4px;border-bottom:1px solid #64736c;font-size:13px}
+.seasonPair button{max-width:43%;overflow-wrap:anywhere}
