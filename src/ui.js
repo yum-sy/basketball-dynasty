@@ -69,6 +69,7 @@ import "./management-ui.css";
 import {ratingMeter,ratingLegend,inspectRating} from "./rating-meter.js";
 import {attributeCeiling} from "./training-caps.js";
 import {renderTraining,updateTraining,completedTraining} from "./training-ui.js";
+import {callFit,spaceRead} from './call-context.js';
 import {callIcon} from './play-icons.js';
 import {highlightDetails,highlightLabel,watchLabels,watchDescriptions,clutchBenchWindow,planClip,moment,progressAt,timeAt,matchKey} from "./watch-playback.js";
 import {getLanguage,setLanguage,localize,translateTree} from "./i18n.js";
@@ -1686,16 +1687,24 @@ function openCallSheet(side,timeout=false,automatic=false){
   const latest=form.keys().next().value;
   const compare=latest?btn("compareCalls",`<strong>${rosterText("맞대결 기록","Matchup log")}</strong><small>${h(localize(tacticLabels[latest]))} · ${h(form.get(latest).at(-1))} ›</small>`,
     "compareCalls",'aria-pressed="false"'):"";
+  const fit=callFit(m,counter,rosterText);
+  const short=courtNames(m.sides,localize);
+  const fitTip=fit?short(fit.us.name)+" · "+fit.skill+(fit.edge>0?"▲":fit.edge<0?"▼":"≈"):"";
+  const compareStat=p=>short(p.name)+" "+localize(attrNames[p.key])+" "+p.value;
+  const seen=m.events.findLast(e=>e.side===side&&e.shotType&&e.court?.defense&&e.type!=="free");
+  const lastGap=spaceRead(seen,m.sides,rosterText);
+  const recent=lastGap?rosterText("직전 슛 ","Last shot ")+oppositionRead(seen,rosterText)+" · "+lastGap:"";
   const call=tactic=>{
     const {action,icon,risk}=callIcon(tactic,rosterText);
     const cost=conflict && tactic===counter?rosterText("무빙 파이브 약화","Moving Five penalty"):risk;
     return btn("callPlay",`${icon}<strong>${counter===tactic?"★ ":""}${action}</strong><small>${h(localize(tacticLabels[tactic]))}${tactic===base?'<span class="scheme-base">'+rosterText("기본","Base")+'</span>':""}${cost?" · "+h(cost):""}</small>${form.has(tactic)?`<small class="formLine" hidden>${h(form.get(tactic).join(" · "))}</small>`:""}`,"",
-    `data-tip="${counter===tactic}" data-side="${side}" data-tactic="${h(tactic)}" aria-pressed="${(clip?.pending?.calls?.[side]??m.playCalls?.[side])===tactic}"`);
+    `data-tip="${counter===tactic}" data-caution="${counter===tactic&&fit?.edge<0}" data-side="${side}" data-tactic="${h(tactic)}" aria-pressed="${(clip?.pending?.calls?.[side]??m.playCalls?.[side])===tactic}"`);
   };
   const title=automatic?rosterText("클러치 작전판","Clutch play call"):timeout?rosterText("작전타임","Timeout"):rosterText("한 포제션 지시","Call one possession");
   const huddle=timeout?`<canvas class="timeout-floor" data-arena="timeout" role="img" aria-label="${rosterText("선수들이 벤치의 감독에게 모입니다","Players gathering around their coach at the bench")}"></canvas>`:"";
   modal(title,`${huddle}<p class="small">${timeout?rosterText("1회 지시 · 공수 첫 슛까지 효과 2배","One call · 2× first shot per side"):rosterText("한 번만 적용 · 반복 지시 보너스 없음","One play only · No bonus for repeats")}</p>
-    ${counter?`<div class="filmRead">${rosterText("상대","Rival")} · ${h(pivot?planName(pivot,rosterText):localize(tacticLabels[scheme]))}<b>★ ${rosterText("상성 추천","Matchup tip")}</b></div>`:""}
+    ${counter?`<div class="filmRead">${rosterText("상대","Rival")} · ${h(pivot?planName(pivot,rosterText):localize(tacticLabels[scheme]))}<b>${fit?.edge<0?rosterText("주의","Risk"):"★"} ${h(fitTip||rosterText("상성","Counter"))}</b></div>`:""}
+    ${fit?`<details class="callFit"><summary>${h(recent||rosterText("코트 위 강점 비교","Compare floor leaders"))}</summary><small>${h(rosterText("출전 중 최고치 · ","Best on floor · ")+compareStat(fit.us)+" / "+compareStat(fit.them))}</small></details>`:""}
     ${note?`<p class="bench-signal">${h(note)}</p>`:""}<div class="actions">${sideButton(0)}${sideButton(1)}</div><div class="call-choices">${plays.map(call).join("")}${compare}</div>
     ${timeout || automatic?btn("resumeCourt",rosterText("기존 전술로 재개","Keep tactics & resume")):""}`);
 }
@@ -1713,9 +1722,10 @@ function instructionReceipt(events){
   const time=(e.quarter>4?periodLabel(e.quarter):t(e.quarter+"Q","Q"+e.quarter))+" "+clockLabel(e.clock);
   const source=e.court.playCall?t("직전 지시","Last call"):callSource(e,t);
   const shot=shotLabel(e,t);
-  const info=[source,time,label,oppositionRead(e,t),path,path===report.path && shot!==path?shot:"",result,boostLabel(e,t)].filter(Boolean);
+  const gap=spaceRead(e,state.match.sides,t);
+  const info=[source,time,label,oppositionRead(e,t),gap,path,path===report.path && shot!==path?shot:"",result,boostLabel(e,t)].filter(Boolean);
   return '<button type="button" data-act="callDetails" class="instruction-receipt" data-tone="'+tone+'" aria-label="'+h(info.join(" "))+'">'+
-    '<span>'+h(source+' · '+time)+'</span> <b>'+h(label)+'</b> '+h([shot,result].filter(Boolean).join(' '))+' ›</button>';
+    '<span>'+h(gap||source+' · '+time)+'</span> <b>'+h(label)+'</b> '+h([shot,result].filter(Boolean).join(' '))+' ›</button>';
 }
 function readCourt(){
   return viewedMatch(state,clip,clip && clipTime>=clip.duration);
@@ -1741,7 +1751,7 @@ function callDetails(){
     const play=[localize(tacticLabels[tactic]??tactic),path,path===report.path && shot!==path?shot:'',result].filter(Boolean).join(' → ');
     const phase=e.side?t('수비','Defense'):t('공격','Offense');
     const caption=[periodLabel(e.quarter)+' '+clockLabel(e.clock),phase,callSource(e,t)].join(' · ');
-    const notes=[boostLabel(e,t),matchup?t('상대 전술 ','Against ')+matchup:'',fitLine].filter(Boolean).join(' / ');
+    const notes=[spaceRead(e,m.sides,t),boostLabel(e,t),matchup?t('상대 전술 ','Against ')+matchup:'',fitLine].filter(Boolean).join(' / ');
     return '<article data-tone="'+tone+'"><small>'+h(caption)+'</small><b>'+h(play)+'</b>'+h(outcome)+'<small>'+h(notes)+'</small></article>';
   });
   modal(t('최근 작전 결과','Recent calls'),'<section class="callLog">'+rows.join('')+'</section>');
