@@ -1,3 +1,4 @@
+import {routePair} from './run-advice.js';
 import {secondPlan,planName,answerTo} from './dynasty.js';
 import {rivalReport} from './tower-report.js';
 import {runRule,freshDuo,isRevenge,rivalTeam} from './run-rules.js';
@@ -129,21 +130,26 @@ export function scoutDesk(s,{rosterText:t,btn,localize,h,tacticLabels}){
 export function routeDesk(s,{h,btn,teamLabel,seasonLabel,localize,rosterText:t}){
   const style=branchOf(s.identity)??byId(s.identity?.id);
   const owned=new Set(s.roster.map(p=>p.identityId));
+  let first;
   const tile=({team,year},swap)=>{
     const pool=legendOdds(team,year);
     const score=p=>style?.keys?.length?specialty(style,p):p.ovr;
     const fresh=pool.filter(x=>!owned.has(x.player.identityId));
     const best=(fresh.length?fresh:pool).sort((a,b)=>score(b.player)-score(a.player))[0];
     const p=best.player;
+    const pair=routePair(s,pool,first);
+    if(!swap)first=pair;
+    const idea=pair?'<aside><small>'+t('예상 ','Est. ')+t(...pair.target.read)+' '+Math.round(pair.resistance)+'</small><b>'+t(...pair.target.action)+'</b>'+
+      h(localize(pair.a.name))+'<br>→ '+h(localize(pair.b.name))+'</aside>':'';
     const revenge=s.phase==='regular'&&team===rivalTeam(s);
     return '<article><small>'+(revenge?t('설욕 ◆1 · ','Revenge ◆1 · '):'')+h(seasonLabel(year))+'</small><b>'+h(localize(teamLabel(team)))+
-      '</b><span>'+t('주력 8인 ','Top eight ')+rotationStrength({team,year}).toFixed(1)+'</span><strong>'+
+      '</b><span>'+t('주력 8인 ','Top eight ')+rotationStrength({team,year}).toFixed(1)+'</span>'+idea+'<strong>'+
       h(localize(p.name))+'</strong><span>'+h(p.pos)+' · '+t('종합 ','OVR ')+p.ovr+'</span><small>'+
       (style?localized(style,t)+' '+Math.round(score(p))+' · ':'')+(best.probability*100).toFixed(1)+'%</small>'+
       btn(swap?'changeOpponent':'keepOpponent',swap?t('변경 확정','Switch'):t('유지','Keep'),swap?'primary':'')+'</article>';
   };
   return '<div class="routePair">'+tile({team:s.opponent,year:s.opponentYear},false)+tile(s.alternate,true)+
-    '</div><p>'+t('승리 시 일반 가챠 후보와 개별 확률입니다. 패배하면 해당 구단 역대 선수 중 추첨합니다.','Shown odds are for one recruit after a win. A loss opens the franchise archive.')+
+    '</div><p>'+t('상대 주력 8인 중 해당 수비 상위 3명 평균과 추천 조합입니다. 아래는 승리 시 일반 가챠 후보입니다. 패배하면 해당 구단 역대 선수 중 추첨합니다.','Duo suggestion vs. their best 3 defenders in that skill among the top 8. Odds after a win. A loss opens the franchise archive.')+
     '</p><small>'+t('변경은 한 번만 가능하며 경기 전 지시는 초기화됩니다. 상대 분석 시 대진이 확정됩니다.','Switch once. Switching clears your pregame instruction. Scouting locks the matchup.')+'</small>';
 }
 export function seasonRace(s,t){

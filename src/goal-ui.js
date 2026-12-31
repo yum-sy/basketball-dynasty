@@ -1,3 +1,4 @@
+import {shotHint,priorPlay} from './run-advice.js';
 import {weakestRole} from './office-insights.js';
 import {opponentOptions,preview} from './data.js';
 import {gameGoal,spotlight,refreshCost} from './tower-goals.js';
@@ -6,16 +7,24 @@ import './goal-ui.css';
 const number=(g,n)=>g.unit==='rate'?n+'%':g.unit==='gap' && n>0?'+'+n:String(n);
 const tally=(g,t)=>t(g.ko,g.en)+' '+number(g,g.value)+'/'+number(g,g.target);
 
-export function challengeLine(s,{rosterText:t,btn,link}){
+export function challengeLine(s,ctx){
+  const {rosterText:t,btn,link,localize,h}=ctx;
   if(s.mode!=='legendary'||s.phase!=='regular')return '';
   const g=gameGoal(s), count=s.stamps??0;
-  const hint=t(g.hintKo,g.hintEn)+' ›';
+  const shooter=shotHint(s,g.key);
+  const hint=(shooter?t('전술','Tactics'):t(g.hintKo,g.hintEn))+' ›';
+  const action=g.key==='two'?t('컷인 노리기','Cut inside'):t('오픈 3점 노리기','Find an open 3');
+  const tip=shooter?'<small class="finishRead">'+h(localize(shooter.name))+' · '+action+'</small>':'';
+  const last=s.history.findLast(row=>row.opponent===s.opponent&&row.phase==='regular');
+  const prior=last&&!last.won?priorPlay(last.rivalPlay,ctx):'';
+  const rival=prior?'<small class="rivalRead">'+t('지난 패배 · ','Last loss · ')+last.opponentYear+' · '+prior+'</small>':'';
+
   const gain=Math.min(g.stamps??1,6-count);
   const prep=spotlight(s)?btn('spotlight',g.spotlight?t('도전 중 ↺','Active ↺'):t('★ 도전','★ Challenge'),'compact spotlightBtn'):['bench','oreb','reb'].includes(g.key)?btn('rotationPlan',hint,'compact'):link('tactics',hint);
   const message=s.games<5&&!count&&!g.spotlight?t('달성하면 보상 교체에 쓸 ◆ 획득','Earn ◆ to reroll rewards'):g.spotlight?t('후보 추가 또는 보상 교체','Extra pick or reroll'):count>=6?t('가챠 후보 추가 ◆4','Extra candidate ◆4'):t('보상 교체 ◆3 · 타워 이월','Reroll ◆3 · Carries to tower');
   return `<div class="towerGoal gameObjective"><section>
-    <b>${g.spotlight?t('승리 + ','Win + '):t('목표 · ','Goal · ')}${t(g.ko,g.en)} ${number(g,g.target)}${gain>0?' ◆+'+gain:''}</b>
-    <small>${message} · ${count}/6</small>
+    <b>${g.spotlight?t('승리 + ','Win + '):t('목표 · ','Goal · ')}${shooter?t(g.ko,g.key==='two'?'2PT%':'3PT%'):t(g.ko,g.en)} ${number(g,g.target)}${gain>0?' ◆+'+gain:''}</b>
+    ${tip}${rival}<small>${message} · ${count}/6</small>
   </section>${prep}</div>`;
 }
 

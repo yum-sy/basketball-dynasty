@@ -1,3 +1,4 @@
+import {rivalMemory} from './run-advice.js';
 // Keep a compact snapshot independent of later signings and the next run's roster.
 function contrast(match,clear){
   if(match.forfeitSide!=null)return {key:'forfeit',side:match.forfeitSide};
@@ -22,7 +23,7 @@ export function legacyMemory(s){
   if(s.mode!=='legendary'||s.phase!=='ended'||!s.lastMatch?.score)return {};
   const m=s.lastMatch;
   const lastDuel={
-    team:m.opponent,year:s.history.at(-1)?.opponentYear??s.opponentYear,
+    ...rivalMemory(m),team:m.opponent,year:s.history.at(-1)?.opponentYear??s.opponentYear,
     score:[...m.score],contrast:contrast(m,s.reason==='clear')
   };
   if(s.identity)lastDuel.identity={id:s.identity.id,level:s.identity.level,...(s.identity.branch?{branch:s.identity.branch}:{})};

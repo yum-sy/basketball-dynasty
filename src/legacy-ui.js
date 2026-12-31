@@ -1,3 +1,4 @@
+import {priorPlay} from './run-advice.js';
 import {inheritancePreview} from './game.js';
 import {heirChoices,legacyMemory,runLeaders} from './legacy-memory.js';
 import './legacy.css';
@@ -30,7 +31,7 @@ export function previousRun(s,ctx){
   const rematch=duel.team===s.opponent;
   if(!rematch && s.games!==0)return '';
   const heading=rematch?t('재대결','Rematch'):t('지난 도전','Last run');
-  const line=insight(duel,ctx,last.result!=='clear');
+  const line=[rematch?priorPlay(duel.rivalPlay,ctx):'',insight(duel,ctx,last.result!=='clear')].filter(Boolean).join(' · ');
   const carry=last.inheritance;
   const note=!rematch && carry?ctx.h(ctx.localize(carry.name))+t(carry.retired?' 은퇴':' 계승',carry.retired?' retired':' returns'):'';
   return '<aside class="legacyFlash"><b>'+heading+' · '+last.floor+'F</b> '+duelLine(duel,ctx)+

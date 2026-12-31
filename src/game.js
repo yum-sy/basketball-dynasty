@@ -1,6 +1,7 @@
 import {rememberGains,attachGains,recordBench} from './team-story.js';
 import {filmOptions,startFilmPlan} from './film-room.js';
 import {draftOptions,scoutCost} from './run-plan.js';
+import {rivalMemory} from './run-advice.js';
 import {legacyMemory} from './legacy-memory.js';
 import {specializations,identities as playStyles} from './identity-play.js';
 import {settleRunGoal,gameGoal,entryFloor,spotlight,bonusPick,refreshCost} from './tower-goals.js';
@@ -180,7 +181,7 @@ function settle(s){
   stats(s,m);
   collectAwardGame(s,m);recordMilestones(s,m);
   s.history.push({...styleLog(s,m),season:s.season,phase:s.phase,opponent,...(s.phase==='tower' && s.towerDraw?{drawKind:s.towerDraw.kind}:{}),...(memory?{memory}:{}),
-    ...(s.mode==='legendary'?{opponentYear:s.opponentYear}:{}),...(m.forfeitSide!=null?{forfeitSide:m.forfeitSide}:{}),score:[...m.score],won,quarter:m.quarter});
+    ...(s.mode==='legendary'?{opponentYear:s.opponentYear,...rivalMemory(m)}:{}),...(m.forfeitSide!=null?{forfeitSide:m.forfeitSide}:{}),score:[...m.score],won,quarter:m.quarter});
   for(const p of s.roster){
     const mins=m.box[0][p.id].seconds/60;
     const played=m.sides[0].find(player=>player.id===p.id);

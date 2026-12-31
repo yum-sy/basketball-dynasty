@@ -113,3 +113,11 @@
 .styleDesk .legacyDraft i{font-size:15px}
 .styleDesk .legacyDraft meter{grid-column:1/-1;width:100%}
 .styleDesk .legacyDraft .legacyChoice{border-color:#ffb852}
+.routePair article:has(aside){grid-template-rows:auto auto auto auto 1fr auto auto auto}
+.routePair aside{word-break:keep-all;background:#102b35;font-size:12px;padding:3px 2px;align-self:stretch;line-height:1.28}
+.routePair aside b{display:block;color:#ffe08c}
+.gameObjective section .finishRead{color:#ffdf8d}
+.gameObjective section .rivalRead{color:#ffbfa5}
+@supports (grid-template-rows:subgrid){
+  .routePair article:has(aside){grid-row:span 8;grid-template-rows:subgrid}
+}
