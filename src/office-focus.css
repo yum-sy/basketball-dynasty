@@ -32,3 +32,8 @@
  .film .filmIndex:has(.filmFilter) .shotList{max-height:min(calc(92dvh - 106px),430px)}
 }
 .film .shotList span small{display:block;font:inherit;color:inherit;font-size:12px;line-height:1.3}
+.formReport>button.compact{width:calc(100% - 16px);margin:0 8px;padding:5px 4px;background:var(--green);color:var(--cream);line-height:1.32;overflow-wrap:anywhere}
+.formReport>button.compact small{color:#ffda87}
+.formReport>button.compact,.formReport>button.compact small{display:block;word-break:keep-all}
+.office .betweenGames h2:has(.formJump){display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:3px;padding-block:1px}
+.office .betweenGames button.formJump{background:transparent;box-shadow:none;border:none;color:#ffda87;font-size:13px;min-height:29px;padding:2px 4px}

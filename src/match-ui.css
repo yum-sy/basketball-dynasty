@@ -111,3 +111,5 @@
 @media(orientation:portrait) and (max-height:680px){
   #modal:has(.compareCalls) [data-act=resumeCourt]{grid-column:1/-1}
 }
+#modal .call-choices:has(.compareCalls[aria-pressed=true]) button:has(.formLine){background:#173d49;color:#ffedba}
+#modal .call-choices .formLine{color:#a6f6dd}
