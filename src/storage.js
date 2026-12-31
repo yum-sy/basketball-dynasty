@@ -50,7 +50,7 @@ function validMatch(m) {
 function validCareerExtras(state){
   if(!validGains(state.nextGains))return false;
   const trail=state.coachTrail;
-  if(trail!=null&&(!Array.isArray(trail)||trail.length>5||!trail.every(r=>typeof r?.top==='string'&&Number.isSafeInteger(r.calls)&&r.calls>=0)))return false;
+  if(trail!=null&&(!Array.isArray(trail)||trail.length>5||!trail.every(r=>typeof r?.top==='string'&&(r.defense==null||typeof r.defense==='string')&&Number.isSafeInteger(r.calls)&&r.calls>=0)))return false;
   if(state.coachStyle!=null && (state.mode!=='career'||!coachStyle(state.coachStyle)))return false;
   for(const game of state.history){
     const row=game?.coach;

@@ -24,6 +24,7 @@ export function attachGains(s){
   if(s.history.length)m.newcomers=s.roster.filter(p=>p.joinedAtGame===s.history.length).map(p=>p.id);
 }
 export function storyPlays(m){
+  if(!m?.sides?.[0]||!m.events?.length)return [];
   const seen=new Set(),links=new Map(),out=[];
   const roster=m.sides[0];
   function mark(id,key,index){
@@ -52,13 +53,17 @@ export function storyPlays(m){
 }
 export function recordBench(s,m){
   if(!m.events.length)return;
-  const attack=m.events.filter(e=>e.side===0&&e.court?.offense);
-  const calls=m.events.filter(e=>e.court?.playCall).length;
-  const tally=new Map();
-  for(const e of attack)tally.set(e.court.offense,(tally.get(e.court.offense)??0)+1);
-  const top=[...tally].sort((a,b)=>b[1]-a[1])[0]?.[0];
+  const usage=[new Map(),new Map()];
+  let calls=0;
+  for(const e of m.events){
+    if(e.type==='free'||!e.court)continue;
+    if(e.court.playCall)calls++;
+    const scheme=e.side===0?e.court.offense:e.court.defense;
+    if(scheme)usage[e.side].set(scheme,(usage[e.side].get(scheme)??0)+1);
+  }
+  const [top,defense]=usage.map(map=>[...map].sort((a,b)=>b[1]-a[1])[0]?.[0]);
   if(!top)return;
-  s.coachTrail=[...(s.coachTrail??[]),{top,calls}].slice(-5);
+  s.coachTrail=[...(s.coachTrail??[]),{top,defense,calls}].slice(-5);
 }
 export function bestLink(five,scheme,focus){
   const key=scheme==='Five Out'?'threePoint':scheme==='Post Up'?'postScoring':

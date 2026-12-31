@@ -695,7 +695,7 @@ function resumeBrief(s){
   if(s.reward)return rosterText("경기 보상 선택","Choose a reward");
   const last=s.history?.at(-1);
   if(s.match)return localize(teamLabel(s.match.opponent))+" · "+periodLabel(s.match.quarter)+" "+clockLabel(s.match.clock)+" · "+s.match.score.join("–");
-  if(s.phase==="ended")return rosterText("도전 결산","Run summary");
+  if(s.phase==="ended")return s.mode==="career"?rosterText("커리어 결산","Career summary"):rosterText("도전 결산","Run summary");
   if(s.phase==="offseason")return rosterText("시즌 결산","Season review");
   const result=last?(last.won?rosterText("승 ","W "):rosterText("패 ","L "))+last.score.join("–")+" · ":"";
   return result+rosterText("다음 상대 ","Next ")+localize(teamLabel(s.opponent));
@@ -710,13 +710,16 @@ function partnership(scheme,focus){
 function coachTrail(){
   const trail=state.coachTrail;
   if(!trail?.length)return "";
-  const count=new Map();
-  for(const r of trail)count.set(r.top,(count.get(r.top)??0)+1);
-  const [key,n]=[...count].sort((a,b)=>b[1]-a[1])[0];
+  const leaders=["top","defense"].map(key=>{
+    const count=new Map();
+    for(const r of trail)if(r[key])count.set(r[key],(count.get(r[key])??0)+1);
+    if(!count.size)return "";
+    const [id,n]=[...count].sort((a,b)=>b[1]-a[1])[0];
+    return '<b>'+h(localize(tacticLabels[id]??id))+rosterText(" 중심 "+n+"경기"," led "+n+" games")+'</b>';
+  }).join("");
   const calls=trail.reduce((a,r)=>a+r.calls,0);
-  return '<details class="coachCareer"><summary>'+rosterText("내 경기 운영 · 최근 "+trail.length+"경기","My coaching · Last "+trail.length)+'</summary><b>'+
-    h(localize(tacticLabels[key]??key))+rosterText(" 중심 "+n+"경기 · 직접 지시 "+calls+"회"," led "+n+" games · "+calls+" calls")+
-    '</b><small>'+rosterText("경기별로 가장 자주 쓴 공격과 실제 실행된 한 번 지시를 집계합니다.","Most used offense per game and executed one-play calls.")+'</small></details>';
+  return '<details class="coachCareer"><summary>'+rosterText("내 경기 운영 · 최근 "+trail.length+"경기","My coaching · Last "+trail.length)+'</summary>'+
+    leaders+'<small>'+rosterText("직접 지시 "+calls+"회 · 경기별 최다 사용 전술 기준",calls+" one-play calls · Most used schemes per game")+'</small></details>';
 }
 function modeSelection() {
   const cards = ["career","legendary"].map(mode => {
