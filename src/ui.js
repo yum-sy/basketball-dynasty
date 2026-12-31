@@ -19,6 +19,8 @@ import './coach-board.css';
 import './office-focus.css';
 import {filmLink,filmContent} from './film-room-ui.js';
 import {growthPick} from './reward-scout.js';
+import {careerDesk} from './coach-career-ui.js';
+import './coach-career.css';
 import {routeCall,tacticsBoard,trophyRoom} from './coach-board.js';
 import {venueFloor} from './showcase.js';
 import {ceremony,clubHall,liftCup} from './showcase-ui.js';
@@ -2422,7 +2424,7 @@ function tacticsScreen() {
 
   return panel(
     "감독 전술",
-    `<div class="playbookChoices">
+    `${careerDesk(state,runCtx())}<div class="playbookChoices">
       <div>${field("공격 전술","offense",select(rules.offense,t.offense,tacticLabels))}<small data-play-hint="offense">${h(tacticDescription(t.offense))}</small></div>
       <div>${field("수비 전술","defense",select(rules.defense,t.defense,tacticLabels))}<small data-play-hint="defense">${h(tacticDescription(t.defense))}</small></div>
     </div><details class="playbookDetails"><summary>${rosterText("세부 지시","Game plan details")}</summary><div class="inputGrid">
@@ -2599,7 +2601,7 @@ function recordsScreen() {
       )
     : "";
   return (
-    trophyRoom(state,runCtx())+(isCareer()?clubHall(state,runCtx()):towerBook(state,runCtx()))+memoryBook(state,{h,teamLabel,seasonLabel}) + farewellBook(state,{h,seasonLabel}) + awardsPanel() +
+    trophyRoom(state,runCtx())+careerDesk(state,runCtx(),true)+(isCareer()?clubHall(state,runCtx()):towerBook(state,runCtx()))+memoryBook(state,{h,teamLabel,seasonLabel}) + farewellBook(state,{h,seasonLabel}) + awardsPanel() +
     clubIssueHistory() +
     news +
     `<div class="two">${panel(
@@ -3990,6 +3992,11 @@ async function click(a) {
       parent.querySelector(".presetTray").open=true;
       toast(rosterText("전술을 저장했습니다.","Preset saved."));
     }else toast(rosterText("저장 공간을 확인하세요.","Check device storage."));
+    return;
+  }
+  if(act==="coachStyle"){
+    if(await apply("coachStyle",{id:choice==="clear"?null:choice}))
+      toast(choice==="clear"?rosterText("현재 전술을 유지합니다.","Current tactics kept."):rosterText("감독 철학과 전술 적용","Style and tactics applied"));
     return;
   }
   if(act==="loadPlan"){

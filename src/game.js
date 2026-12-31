@@ -4,6 +4,7 @@ import {legacyMemory} from './legacy-memory.js';
 import {specializations,identities as playStyles} from './identity-play.js';
 import {settleRunGoal,gameGoal,entryFloor,spotlight,bonusPick,refreshCost} from './tower-goals.js';
 import {matchMemory,signatureGame} from './game-memories.js';
+import {coachStyle,styleLog,familiarityCost} from './coach-career.js';
 import {rotationStrategies,applyRotationStrategy} from './rotation-strategy.js';
 import {recordHalfGame,allStarBreakReport,halfSeasonTarget} from "./all-star-break.js";
 import {finishMatchPrep,selectMatchPrep,startMatchPrep} from './match-prep.js';
@@ -174,7 +175,7 @@ function settle(s){
   finishRoleGame(s,m);
   stats(s,m);
   collectAwardGame(s,m);recordMilestones(s,m);
-  s.history.push({season:s.season,phase:s.phase,opponent,...(s.phase==='tower' && s.towerDraw?{drawKind:s.towerDraw.kind}:{}),...(memory?{memory}:{}),
+  s.history.push({...styleLog(s,m),season:s.season,phase:s.phase,opponent,...(s.phase==='tower' && s.towerDraw?{drawKind:s.towerDraw.kind}:{}),...(memory?{memory}:{}),
     ...(s.mode==='legendary'?{opponentYear:s.opponentYear}:{}),...(m.forfeitSide!=null?{forfeitSide:m.forfeitSide}:{}),score:[...m.score],won,quarter:m.quarter});
   for(const p of s.roster){
     const mins=m.box[0][p.id].seconds/60;
@@ -835,13 +836,22 @@ export function command(state,type,o={}){
       break;
     }
     case 'reward':chooseReward(s,o);break;
+    case 'coachStyle':
     case 'tactics':{
+      if(type==='coachStyle'){
+        career(s);
+        if(o.id===null){delete s.coachStyle;break;}
+        const plan=coachStyle(o.id);
+        check(plan,'전술을 확인하세요.');
+        s.coachStyle=plan.id;
+        o=plan;
+      }
       const attack=o.offense??s.tactics.offense, defense=o.defense??s.tactics.defense;
       check(rules.offense.includes(attack)&&rules.defense.includes(defense),'전술을 확인하세요.');
       // A timeout gives the coach time to walk through the new scheme.
       const prepared=s.match?.instructions?.every(value=>value===2);
       if(!prepared && (attack!==s.tactics.offense || defense!==s.tactics.defense))
-        s.familiarity=Math.max(0,(s.familiarity??0)-12);
+        s.familiarity=(s.familiarity??0)-familiarityCost(s,{offense:attack,defense});
       const previous=s.tactics;
       s.tactics={...previous,offense:attack,defense};
       if(o.focusId!==undefined)s.tactics.focusId=o.focusId?findPlayer(s,o.focusId).id:undefined;
