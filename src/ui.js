@@ -1,4 +1,4 @@
-import {bestLink} from './team-story.js';
+import {bestLink,storyPlays} from './team-story.js';
 import {formDecision} from './form-swap.js';
 import {matchupForm} from './playbook-form.js';
 import {atBoundary} from './coach-queue.js';
@@ -1612,7 +1612,7 @@ function rewardPanel() {
     return '<li><b>'+h(label)+'</b>'+h(hint)+'</li>';
   }).join("");
   const odds=chances?'<section class="rewardChances"><b>'+benchmark+rosterText("한 번 뽑을 때","Per pick")+'</b><ul>'+chances+'</ul></section>':"";
-  return `<section class="legendResult">${ceremony(state,rosterText)}${legendScore(r.won,r.team)}${filmLink(state,rosterText,h)}<h3 class="rewardHeading">${rewardGoal(state,r,runCtx())}${state.lastMatch?.events?.length?btn("replayGame",rosterText("▶ 다시 보기","▶ Replay"),"compact"):""}</h3>${legacyRewardNote(state,runCtx())}<div class="rewardPrompt" ${state.phase==="ended"?"hidden":""}>${rosterText("보상 하나 선택","Choose one reward")}${r.canRefresh && !r.refreshed && !bonusPick(r) && state.stamps>=3?rosterText(" · 기본 가챠 고정 · 보유 ◆ "," · Recruit stays · ◆ ")+state.stamps:""}</div><div class="rewardGrid" aria-label="${rosterText("보상 하나 선택","Choose one reward")}">${cards.join("")}</div><details class="resultDetails"><summary>${rosterText("확률 · 상세","Odds & details")} ${identityLine(state,rosterText)||""}</summary>${odds}${identityEvidence(state,rosterText)}${sidelineRecap(state.lastMatch)}${gameMemory(state,{h,teamLabel,seasonLabel})}<p class="small">${rosterText("선수의 잠재력과 시즌별 기본 능력이 각 능력치의 성장 한계를 정합니다. 최대는 100입니다.","Each skill has its own ceiling based on the player’s potential and season ratings, up to 100.")}</p><div class="actions">${btn("finalHighlights","경기 하이라이트")}${btn("finalStats","박스 스코어")}${btn("prob",rosterText("일반 가챠 확률","Recruit odds"))}${offers.filter(key=>key.endsWith("Draw")).map(key=>btn("prob",rosterText(supports[key][0]+" 확률",supports[key][1]+" odds"),"",'data-reward-draw="'+key+'"')).join("")}</div></details></section>`;
+  return `<section class="legendResult">${ceremony(state,rosterText)}${legendScore(r.won,r.team)}${filmLink(state,rosterText,h)}<h3 class="rewardHeading">${rewardGoal(state,r,runCtx())}${state.lastMatch?.events?.length?btn("replayGame",rosterText("▶ 다시 보기","▶ Replay"),"compact"):""}</h3>${legacyRewardNote(state,runCtx())}<div class="rewardPrompt" ${state.phase==="ended"?"hidden":""}>${rosterText("보상 하나 선택","Choose one reward")}${r.canRefresh && !r.refreshed && !bonusPick(r) && state.stamps>=3?rosterText(" · 기본 가챠 고정 · 보유 ◆ "," · Recruit stays · ◆ ")+state.stamps:""}</div><div class="rewardGrid" aria-label="${rosterText("보상 하나 선택","Choose one reward")}">${cards.join("")}</div><details class="resultDetails"><summary>${rosterText("확률 · 상세","Odds & details")} ${identityLine(state,rosterText)||""}</summary>${odds}${identityEvidence(state,rosterText)}${sidelineRecap(state.lastMatch)}${gameMemory(state,{h,teamLabel,seasonLabel})}<p class="small">${rosterText("선수의 잠재력과 시즌별 기본 능력이 각 능력치의 성장 한계를 정합니다. 최대는 100입니다.","Each skill has its own ceiling based on the player’s potential and season ratings, up to 100.")}</p><div class="actions">${btn("finalHighlights",storyPlays(state.lastMatch).some(r=>r.from!=null)?rosterText("▶ 하이라이트 · 성장","▶ Highlights · Growth"):"경기 하이라이트")}${btn("finalStats","박스 스코어")}${btn("prob",rosterText("일반 가챠 확률","Recruit odds"))}${offers.filter(key=>key.endsWith("Draw")).map(key=>btn("prob",rosterText(supports[key][0]+" 확률",supports[key][1]+" odds"),"",'data-reward-draw="'+key+'"')).join("")}</div></details></section>`;
 }
 function legendScore(won, opponent) {
   const match=state.lastMatch, score=match?.score;
@@ -1931,7 +1931,7 @@ function careerPostgame(m){
 function lastMatchDetails(m){
   const quarters=m.periods.map((score,i)=>list(periodLabel(i+1),score.join(" – "))).join("");
   return '<div class="period-strip">'+quarters+'</div><div class="actions">'+
-    btn("finalHighlights","경기 하이라이트")+btn("finalStats","박스 스코어")+'</div>';
+    btn("finalHighlights",storyPlays(m).some(r=>r.from!=null)?rosterText("▶ 하이라이트 · 성장","▶ Highlights · Growth"):"경기 하이라이트")+btn("finalStats","박스 스코어")+'</div>';
 }
 function lastMatch(m) {
   return (

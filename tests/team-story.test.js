@@ -19,8 +19,16 @@ test('draft, training and replay use the same players, with no double-count on r
   for(const r of plays){
     const e=after.lastMatch.events[r.index];
     if(r.passer)assert.equal(e.assistId,r.passer);
-    assert.equal(e.side,0);
-    assert.equal(e.type,'make');
+    if(r.key?.endsWith('Rebound')){
+      assert.equal(e.rebounderId,r.id);
+      assert.equal(e.reboundSide,0);
+    }else if(['steal','block'].includes(r.key)){
+      assert.equal(e.side,1);
+      assert.equal(e.defenderId,r.id);
+    }else{
+      assert.equal(e.side,0);
+      assert.equal(e.type,'make');
+    }
   }
   assert.equal(after.coachTrail.length,1);
   assert.deepEqual(storyPlays(JSON.parse(JSON.stringify(after.lastMatch))),plays);
